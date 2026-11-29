@@ -608,7 +608,7 @@
   "storage.title": "Memoria del dispositivo",
   "storage.used": "{{used}} di {{limit}} usati",
   "storage.available": "{{size}} disponibili",
-  "storage.note": "I giochi in cache si caricano più velocemente. I giochi rimossi vengono scaricati di nuovo quando li avvii.",
+  "storage.note": "I giochi in cache si caricano più velocemente. I giochi non avviati da {{days}} giorni vengono rimossi; i giochi rimossi vengono scaricati di nuovo quando li avvii.",
   "storage.empty": "Nessun gioco in cache",
   "storage.remove": "Rimuovi",
   "storage.clearAll": "Cancella tutto",

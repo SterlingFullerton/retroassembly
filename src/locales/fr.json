@@ -608,7 +608,7 @@
   "storage.title": "Stockage de l'appareil",
   "storage.used": "{{used}} sur {{limit}} utilisés",
   "storage.available": "{{size}} disponibles",
-  "storage.note": "Les jeux en cache se chargent plus vite. Les jeux supprimés sont retéléchargés au lancement.",
+  "storage.note": "Les jeux en cache se chargent plus vite. Les jeux non lancés depuis {{days}} jours sont supprimés ; les jeux supprimés sont retéléchargés au lancement.",
   "storage.empty": "Aucun jeu en cache",
   "storage.remove": "Supprimer",
   "storage.clearAll": "Tout effacer",

@@ -601,7 +601,7 @@
   "storage.title": "デバイスのストレージ",
   "storage.used": "{{limit}} 中 {{used}} 使用",
   "storage.available": "空き容量 {{size}}",
-  "storage.note": "キャッシュされたゲームは速く読み込まれます。削除したゲームはプレイ時に再ダウンロードされます。",
+  "storage.note": "キャッシュされたゲームは速く読み込まれます。{{days}}日間プレイしていないゲームは削除され、削除したゲームはプレイ時に再ダウンロードされます。",
   "storage.empty": "キャッシュされたゲームはありません",
   "storage.remove": "削除",
   "storage.clearAll": "すべて消去",

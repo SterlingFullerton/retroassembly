@@ -608,7 +608,7 @@
   "storage.title": "Device storage",
   "storage.used": "{{used}} of {{limit}} used",
   "storage.available": "{{size}} available",
-  "storage.note": "Cached games load faster. Removed games download again when played.",
+  "storage.note": "Cached games load faster. Games not played for {{days}} days are removed, and removed games download again when played.",
   "storage.empty": "No cached games",
   "storage.remove": "Remove",
   "storage.clearAll": "Clear all",

@@ -10,6 +10,7 @@ import {
   removeAllStoredGames,
   removeStoredGame,
   type StoredGame,
+  storageDays,
   storageLimit,
 } from '#@/emulator/game-storage.ts'
 import { formatBytes } from '#@/utils/client/format-bytes.ts'
@@ -124,7 +125,7 @@ export function DeviceStorageDialog({ onOpenChange, ...props }: Readonly<Dialog.
                   />
                 </div>
               </div>
-              <div className='mt-1 mb-3 text-xs text-(--gray-11)'>{t('storage.note')}</div>
+              <div className='mt-1 mb-3 text-xs text-(--gray-11)'>{t('storage.note', { days: storageDays })}</div>
 
               <ul>
                 {games.map((game) => (

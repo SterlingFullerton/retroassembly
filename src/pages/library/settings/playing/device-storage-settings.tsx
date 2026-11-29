@@ -1,6 +1,7 @@
 import { Button } from '@radix-ui/themes'
 import { lazy, Suspense, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { storageDays } from '#@/emulator/game-storage.ts'
 import { SettingsTitle } from '../settings-title.tsx'
 
 const DeviceStorageDialog = lazy(async () => {
@@ -26,7 +27,7 @@ export function DeviceStorageSettings() {
           {t('storage.manage')}
         </Button>
       </div>
-      <div className='text-xs text-(--gray-11)'>{t('storage.note')}</div>
+      <div className='text-xs text-(--gray-11)'>{t('storage.note', { days: storageDays })}</div>
       {opened ? (
         <Suspense fallback={null}>
           <DeviceStorageDialog onOpenChange={setOpen} open={open} />

@@ -608,7 +608,7 @@
   "storage.title": "Armazenamento do dispositivo",
   "storage.used": "{{used}} de {{limit}} usados",
   "storage.available": "{{size}} disponíveis",
-  "storage.note": "Jogos em cache carregam mais rápido. Jogos removidos são baixados novamente ao jogar.",
+  "storage.note": "Jogos em cache carregam mais rápido. Jogos não jogados há {{days}} dias são removidos; jogos removidos são baixados novamente ao jogar.",
   "storage.empty": "Nenhum jogo em cache",
   "storage.remove": "Remover",
   "storage.clearAll": "Limpar tudo",

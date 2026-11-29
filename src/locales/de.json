@@ -608,7 +608,7 @@
   "storage.title": "Gerätespeicher",
   "storage.used": "{{used}} von {{limit}} belegt",
   "storage.available": "{{size}} verfügbar",
-  "storage.note": "Zwischengespeicherte Spiele laden schneller. Entfernte Spiele werden beim Spielen erneut heruntergeladen.",
+  "storage.note": "Zwischengespeicherte Spiele laden schneller. Spiele, die {{days}} Tage nicht gespielt wurden, werden entfernt; entfernte Spiele werden beim Spielen erneut heruntergeladen.",
   "storage.empty": "Keine zwischengespeicherten Spiele",
   "storage.remove": "Entfernen",
   "storage.clearAll": "Alle löschen",

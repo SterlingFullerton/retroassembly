@@ -12,6 +12,9 @@ import {
 
 /** The most the stored games may take together; the least recently played go to make room */
 export const storageLimit = 4 * 1000 ** 3
+/** How long a game stays stored without being played */
+export const storageDays = 30
+const expireAfter = storageDays * 86_400_000
 const indexKey = 'retroassembly:stored-games'
 // The most read at once through shared memory; larger reads take several turns
 const readChunk = 4 * 1024 * 1024
@@ -108,12 +111,13 @@ export function getStoredGamesSnapshot() {
   }
 }
 
-/** The stored games, after dropping any whose file the browser has cleared */
+/** The stored games, after dropping any whose file the browser has cleared or that haven't been played for a while */
 export async function listStoredGames() {
-  const index = readIndex()
   if (typeof navigator.storage?.getDirectory !== 'function') {
     return []
   }
+  await attemptAsync(() => removeExpiredGames())
+  const index = readIndex()
   const directory = await getDirectory()
   let changed = false
   for (const name of Object.keys(index)) {
@@ -200,8 +204,25 @@ function forget(name: string) {
   writeIndex(index)
 }
 
-/** Removes the least recently played games until those left fit the limit, never `keep` */
+/** Removes the games not played for `storageDays`, never `keep` */
+export async function removeExpiredGames(keep?: string) {
+  const index = readIndex()
+  const oldest = Date.now() - expireAfter
+  const expired = Object.keys(index).filter((name) => name !== keep && index[name].lastPlayed < oldest)
+  if (expired.length === 0) {
+    return
+  }
+  const directory = await getDirectory()
+  for (const name of expired) {
+    await attemptAsync(() => directory.removeEntry(name))
+    delete index[name]
+  }
+  writeIndex(index)
+}
+
+/** Removes the games not played for a while, then the least recently played until those left fit the limit, never `keep` */
 async function makeRoom(keep: string, needed = 0) {
+  await removeExpiredGames(keep)
   const index = readIndex()
   const directory = await getDirectory()
   const others = Object.entries(index)
@@ -301,6 +322,7 @@ export async function keepGame(
   if (!kept) {
     kept = (async () => {
       try {
+        await attemptAsync(() => removeExpiredGames(name))
         if (!(await hasStoredGame(name, url))) {
           await storeGame(name, url, options)
         }
