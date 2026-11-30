@@ -266,7 +266,7 @@ export function useEmulatorSessionController({
   // emulator reads it whole from there when it's got ready. Where it can't be kept, it's downloaded into memory
   const { platform } = rom
   const keepGameFile = useCallback(
-    async (fileId: string, fileName: string) => {
+    async (fileId: string, fileName: string, shown = true) => {
       if (!canKeepGames()) {
         return
       }
@@ -274,7 +274,7 @@ export function useEmulatorSessionController({
       const [error] = await attemptAsync(() =>
         keepGame(name, getFileUrl(fileId), {
           about: { fileName, platform },
-          onProgress: (loaded, total) => report('game', { kind: 'game', loaded, total }),
+          onProgress: shown ? (loaded, total) => report('game', { kind: 'game', loaded, total }) : undefined,
         }),
       )
       if (error) {
@@ -286,16 +286,26 @@ export function useEmulatorSessionController({
     [platform, report],
   )
   const downloadGame = useCallback(
-    (fileId: string, fileName: string) => async () => {
-      const name = await keepGameFile(fileId, fileName)
-      if (name) {
-        const [, bytes] = await attemptAsync(() => readStoredGame(name, { fileName, platform }))
-        if (bytes) {
-          return bytes
+    // `shown` false for a disc put in while playing: its button shows it's loading, and the Start button's progress is
+    // only for what the start reads
+    (fileId: string, fileName: string, shown = true) =>
+      async () => {
+        const name = await keepGameFile(fileId, fileName, shown)
+        if (name) {
+          const [, bytes] = await attemptAsync(() => readStoredGame(name, { fileName, platform }))
+          if (bytes) {
+            return bytes
+          }
         }
-      }
-      return await download('game', 'game', getFileUrl(fileId))()
-    },
+        if (!shown) {
+          const response = await fetch(getFileUrl(fileId))
+          if (!response.ok) {
+            throw new Error(`Downloading ${fileName} failed: ${response.status}`)
+          }
+          return new Uint8Array(await response.arrayBuffer())
+        }
+        return await download('game', 'game', getFileUrl(fileId))()
+      },
     [download, keepGameFile, platform],
   )
   const { core } = preference.emulator.platform[rom.platform] || {}
@@ -324,9 +334,19 @@ export function useEmulatorSessionController({
           fileContent: new Blob([createDiscList(files.map(([, fileName]) => fileName))]),
           fileName: `${discGroup}.m3u`,
         },
-        // Only the first disc downloads at the start, so only its progress is shown
+        // Only the first disc is read at the start, so only its progress is shown. The others are read when they're
+        // put in the drive, each kept in storage like the first, so it downloads once. Starting the game counts as
+        // playing every disc, so a later disc isn't removed from storage while the first is still being played
         ...files.map(([fileId, fileName], index) => ({
-          fileContent: index === 0 ? downloadGame(fileId, fileName) : getFileUrl(fileId),
+          fileContent:
+            index === 0
+              ? async () => {
+                  for (const [otherId] of files.slice(1)) {
+                    markPlayed(getStoredName(otherId))
+                  }
+                  return await downloadGame(fileId, fileName)()
+                }
+              : downloadGame(fileId, fileName, false),
           fileName,
         })),
       ]
