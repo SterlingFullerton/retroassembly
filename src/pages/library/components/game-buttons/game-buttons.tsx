@@ -61,7 +61,7 @@ function GameButtonsContent({
   saves,
   stretch,
 }: Readonly<{ beforeSaves?: ReactNode; compact: boolean; saves: boolean; stretch: boolean }>) {
-  const { rom, startFromSave, state } = useLoaderData()
+  const { discs, rom, startFromSave, state } = useLoaderData()
   const { i18n, t } = useTranslation()
   const { error: prepareError, isDownloading, isPreparing, launch, loadingProgress, prepare, warmUp } = useSession()
   // Which button was pressed, while its game loads, and whether it's taken long enough to show how far it's got.
@@ -260,7 +260,7 @@ function GameButtonsContent({
   // The game's snapshots and own save, on its page. They stay when the game can't be played here, for downloading
   const savesShown = saves ? (
     <>
-      <OnDeviceLine rom={rom} />
+      <OnDeviceLine discs={discs} rom={rom} />
       {beforeSaves}
       <Snapshots
         disabled={isPreparing || Boolean(missingBioses?.length) || cannotIsolate}
