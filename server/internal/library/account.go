@@ -87,7 +87,11 @@ var ErrSavesQuotaReached = failure.New(http.StatusInsufficientStorage, "Save sto
 
 // CheckSavesQuota refuses a save of the given size that would take the user's save states and game saves past quota
 // bytes on disk. Admins have no limit, nor anyone when quota is 0. A player who made an account for themselves could
-// otherwise fill the disk the database is on, and the app would stop for everyone
+// otherwise fill the disk the database is on, and the app would stop for everyone.
+//
+// Only what a player uploads from their browser is checked. A restored version of a save, and the save a game on the
+// server keeps, are never refused: they count towards the quota, as everything on disk does, but refusing them would
+// lose the player's progress
 func CheckSavesQuota(storage files.Storage, user *auth.User, quota, size int64) error {
 	if quota <= 0 || user.IsAdmin() {
 		return nil

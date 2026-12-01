@@ -56,7 +56,7 @@ func init() {
 var (
 	videoTrack *webrtc.TrackLocalStaticSample
 	audioTrack *webrtc.TrackLocalStaticSample
-	api        *webrtc.API
+	webRTC     *webrtc.API
 	players    atomic.Int32
 	wantKey    atomic.Bool
 	stopping   atomic.Bool
@@ -689,7 +689,7 @@ func startNetwork() {
 		log.Fatal("ICE_INTERFACES or REACHABLE_AT is needed: where players reach the NAS")
 	}
 	settings.SetNetworkTypes([]webrtc.NetworkType{webrtc.NetworkTypeUDP4})
-	api = webrtc.NewAPI(webrtc.WithSettingEngine(settings))
+	webRTC = webrtc.NewAPI(webrtc.WithSettingEngine(settings))
 
 	http.HandleFunc("POST /players", handleNewPlayer)
 	http.HandleFunc("POST /players/{player}/answer", handlePlayerAnswer)

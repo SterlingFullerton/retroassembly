@@ -37,7 +37,9 @@ export function UploadDialog({ platform, toggleOpen }: Readonly<{ platform: Plat
     let message = ''
     if (files.length > maxFiles) {
       message = t('upload.maxFilesLimit', { maxFiles })
-    } else if (files.some((file) => !platformMap[platform].fileExtensions.some((ext) => file.name.endsWith(ext)))) {
+    } else if (
+      files.some((file) => !platformMap[platform].fileExtensions.some((ext) => file.name.toLowerCase().endsWith(ext)))
+    ) {
       message = `${t('upload.supportedExtensions')}\n${platformMap[platform].fileExtensions.join(', ')}`
     }
     return message

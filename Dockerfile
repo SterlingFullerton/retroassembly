@@ -55,7 +55,9 @@ RUN node --run=build:client
 FROM --platform=$BUILDPLATFORM ${GO_IMAGE} AS server
 ARG TARGETOS
 ARG TARGETARCH
-WORKDIR /src
+# The server, beside the API it shares with the game service (nas-games/api), which its go.mod points to as ../
+WORKDIR /src/server
+COPY nas-games/api /src/nas-games/api
 COPY server/go.mod server/go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod go mod download
 COPY server ./

@@ -27,6 +27,8 @@ import (
 	"time"
 
 	"nasgames/host/savezip"
+
+	"nasgames/api"
 )
 
 // The game service: what the app asks to run a game on the NAS, list the games running, and bring a player into one.
@@ -52,7 +54,7 @@ import (
 //
 // The app and the service come from the same commit: the app checks /version for api 1, and a service that answers
 // 404 there is an older one. "linked" is linked pairs, and POST /games/{id}/save. A save, given or collected, is at
-// most maxSave bytes, as the app's own limit
+// most api.MaxSave bytes, the app's MaxSave
 //
 // With "linked": true, POST /games starts two consoles linked as by a DS's local wireless and answers with both, the
 // starter's first: each a game of its own with its console (1 or 2) and the other's id (linkedWith). The pair pauses,
@@ -64,31 +66,8 @@ import (
 // is still collected when it's back. Asked to stop (SIGTERM), the service stops every game, each keeping its save.
 
 type runningGame struct {
-	Controls string `json:"controls"`
-	Core     string `json:"core"`
-	// Whether the game has ended. An ended game is kept until its last save is collected
-	Ended bool   `json:"ended"`
-	ID    string `json:"id"`
-	// Whose library the game is in, and its id there, for its save to be kept with the player's others
-	LibraryOwner string `json:"libraryOwner"`
-	Platform     string `json:"platform"`
-	Players      int    `json:"players"`
-	Rom          string `json:"rom"`
-	// The kind of file the emulator keeps its own save in, such as a DS's .dsv, or nothing for one whose save the
-	// frontend keeps
-	SaveType  string    `json:"saveType,omitempty"`
-	Started   time.Time `json:"started"`
-	StartedBy string    `json:"startedBy"`
-	Title     string    `json:"title"`
-	// A console of a linked pair: which one, 1 for the starter's and 2 for a friend's, and the other's id
-	Console    int    `json:"console,omitempty"`
-	LinkedWith string `json:"linkedWith,omitempty"`
-	// The emulator and kind of file the game's own save is kept as in the player's library, when not this game's own:
-	// as the app asked, for a save that's the same as another emulator's
-	KeepAsCore     string `json:"keepAsCore,omitempty"`
-	KeepAsFileType string `json:"keepAsFileType,omitempty"`
-	// For a friend's console of a linked pair, the player whose own save it was given, and whose it's kept as
-	KeepFor *keepFor `json:"keepFor,omitempty"`
+	// What the app is told of the game, and what's noted of it beside its saves (game.json)
+	api.Game
 
 	address string
 	command *exec.Cmd
@@ -129,21 +108,20 @@ var service = struct {
 }{games: map[string]*runningGame{}, reserved: map[int]bool{}}
 
 var (
-	errFull   = errors.New("the NAS is running as many games as it may")
-	errNoCore = errors.New("that emulator isn't on the NAS")
-	errNoGame = errors.New("no such game")
+	errFull   = api.Fail(api.CodeFull, "the NAS is running as many games as it may")
+	errNoCore = api.Fail(api.CodeNoEmulator, "that emulator isn't on the NAS")
+	errNoGame = api.Fail(api.CodeNotFound, "no such game")
 	// The player's own game already running: two would each keep the same save of it, turn about
-	errAlreadyRunning = errors.New("this player's game is already running")
-	errGiven          = errors.New("the console has been given its player's save")
-	errEnding         = errors.New("the game is ending")
-	errShuttingDown   = errors.New("the game service is stopping")
-	errSaveTooBig     = errors.New("the save is bigger than any game's")
+	errAlreadyRunning = api.Fail(api.CodeAlreadyPlaying, "this player's game is already running")
+	errGiven          = api.Fail(api.CodeGiven, "the console has been given its player's save")
+	errEnding         = api.Fail(api.CodeEnding, "the game is ending")
+	errShuttingDown   = api.Fail(api.CodeFull, "the game service is stopping")
+	errSaveTooBig     = api.Fail(api.CodeSaveTooBig, "the save is bigger than any game's")
 	// Saving or loading a state of one console of a linked pair
-	errLinkedStates = errors.New("a linked game has no save states")
-	errBadFile      = errors.New("no such game file")
+	errLinkedStates = api.Fail(api.CodeLinked, "a linked game has no save states")
+	errBadFile      = api.Fail(api.CodeNoGameFile, "no such game file")
 	validCore       = regexp.MustCompile(`^[a-z0-9_]{1,64}$`)
 	validPlayer     = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
-	validSaveType   = regexp.MustCompile(`^[a-z0-9]{1,8}$`)
 	// How long an ended game is kept that has no save waiting to be collected; one that has is kept until it's collected
 	keepEnded   = time.Hour
 	idAlphabet  = "abcdefghjkmnpqrstuvwxyz23456789"
@@ -164,13 +142,8 @@ var (
 	self string
 )
 
-// The most a game's save may be, given or collected: as the app's limit, and as a PSP's zip of saves may unpack to
-const maxSave = savezip.MaxSize
-
-// What the app checks it's talking to: the service's API, and what it can do beyond the first
-const apiVersion = 1
-
-var capabilities = []string{"linked"}
+// What the service can do beyond the API's first version, which the app checks
+var capabilities = []string{api.CapabilityLinked}
 
 func serve() {
 	key := os.Getenv("SERVICE_KEY")
@@ -215,7 +188,7 @@ func serve() {
 	mux.HandleFunc("POST /games/{id}/save", giveGameSave)
 	mux.HandleFunc("DELETE /users/{user}", forgetUser)
 	mux.HandleFunc("GET /version", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSONTo(w, http.StatusOK, map[string]any{"api": apiVersion, "capabilities": capabilities})
+		writeJSONTo(w, http.StatusOK, api.About{API: api.Version, Capabilities: capabilities})
 	})
 	mux.HandleFunc("POST /games/{id}/players", func(w http.ResponseWriter, r *http.Request) {
 		// Someone is joining: the game isn't idle, whatever the last look found
@@ -254,7 +227,7 @@ func serve() {
 	keyed := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		given, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 		if subtle.ConstantTimeCompare([]byte(given), []byte(key)) != 1 {
-			http.Error(w, "not allowed", http.StatusUnauthorized)
+			refuse(w, http.StatusUnauthorized, api.Fail(api.CodeRefused, "not allowed"))
 			return
 		}
 		mux.ServeHTTP(w, r)
@@ -311,51 +284,21 @@ func newID() string {
 	return string(id)
 }
 
-// startRequest is what the app asks a game to be started with
-type startRequest struct {
-	Controls     string            `json:"controls"`
-	Core         string            `json:"core"`
-	File         string            `json:"file"`
-	LibraryOwner string            `json:"libraryOwner"`
-	Options      map[string]string `json:"options"`
-	Platform     string            `json:"platform"`
-	Rom          string            `json:"rom"`
-	// The player's BIOS files for the console, put in the emulator's system folder as the browser does
-	Bioses []namedFile `json:"bioses"`
-	// The other discs of a game on several, in order, this one among them: played from a list of them all
-	Discs []discFile `json:"discs"`
-	// The game's own file name, which some emulators read its region or set from: arcade ones above all
-	FileName string `json:"fileName"`
-	// The player's latest save of the game, which it starts with: as bytes, so base64 in JSON
-	Save []byte `json:"save"`
-	// The kind of file the emulator keeps its own save in, beside the game's name: a DS's .dsv or .sav
-	SaveType  string `json:"saveType"`
-	StartedBy string `json:"startedBy"`
-	Title     string `json:"title"`
-	// Two consoles linked as by a DS's local wireless, each a game of its own with its own code, players and picture:
-	// the second for a friend, who joins it with its code
-	Linked bool `json:"linked"`
-	// The emulator and kind of file the game's own save is to be kept as in the player's library, passed back with
-	// the game: the app's to decide, for a save another emulator's are the same as
-	KeepAsCore     string `json:"keepAsCore"`
-	KeepAsFileType string `json:"keepAsFileType"`
-}
-
 func startGame(w http.ResponseWriter, r *http.Request) {
-	var request startRequest
-	if err := json.NewDecoder(io.LimitReader(r.Body, 128<<20)).Decode(&request); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+	var request api.Start
+	if err := json.NewDecoder(io.LimitReader(r.Body, api.MaxStartBody)).Decode(&request); err != nil {
+		refuse(w, http.StatusBadRequest, err)
 		return
 	}
 	if !request.Linked {
 		ports, err := reservePorts(1)
 		if err != nil {
-			http.Error(w, err.Error(), http.StatusServiceUnavailable)
+			refuse(w, http.StatusServiceUnavailable, err)
 			return
 		}
 		game, status, err := startConsole(request, newID(), nil, ports[0])
 		if err != nil {
-			http.Error(w, err.Error(), status)
+			refuse(w, status, err)
 			return
 		}
 		writeJSONTo(w, http.StatusOK, snapshot(game))
@@ -365,7 +308,7 @@ func startGame(w http.ResponseWriter, r *http.Request) {
 	// pair is ready in the time one console takes
 	ports, err := reservePorts(2)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusServiceUnavailable)
+		refuse(w, http.StatusServiceUnavailable, err)
 		return
 	}
 	first, second := newID(), newID()
@@ -390,9 +333,9 @@ func startGame(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if hostErr != nil {
-			http.Error(w, hostErr.Error(), hostStatus)
+			refuse(w, hostStatus, hostErr)
 		} else {
-			http.Error(w, guestErr.Error(), guestStatus)
+			refuse(w, guestStatus, guestErr)
 		}
 		return
 	}
@@ -436,7 +379,7 @@ func reservePorts(count int) ([]int, error) {
 
 // startConsole starts one console of a game on a port reservePorts held for it, linked to another if link says so,
 // and answers once it's ready
-func startConsole(request startRequest, id string, link *consoleLink, port int) (*runningGame, int, error) {
+func startConsole(request api.Start, id string, link *consoleLink, port int) (*runningGame, int, error) {
 	// The port is the game's once it runs; until then, and if it never does, it's let go here
 	defer func() {
 		service.Lock()
@@ -457,9 +400,9 @@ func startConsole(request startRequest, id string, link *consoleLink, port int) 
 		return nil, http.StatusNotFound, errBadFile
 	}
 	if !validPlayer.MatchString(request.StartedBy) {
-		return nil, http.StatusBadRequest, errors.New("no such player")
+		return nil, http.StatusBadRequest, api.Fail(api.CodeBadRequest, "no such player")
 	}
-	if len(request.Save) > maxSave {
+	if len(request.Save) > api.MaxSave {
 		return nil, http.StatusRequestEntityTooLarge, errSaveTooBig
 	}
 	// The game as the emulator sees it: under its own name, with its BIOS files, in a folder of the game's own
@@ -484,12 +427,17 @@ func startConsole(request startRequest, id string, link *consoleLink, port int) 
 		return nil, http.StatusInternalServerError, err
 	}
 	game := &runningGame{
-		Controls: request.Controls, Core: request.Core, ID: id, LibraryOwner: request.LibraryOwner,
-		Platform: request.Platform, Rom: request.Rom, SaveType: saves.saveType, Started: time.Now(), StartedBy: request.StartedBy,
-		Title: request.Title, KeepAsCore: request.KeepAsCore, KeepAsFileType: request.KeepAsFileType,
-		saveFolder: saves.folder, savePath: saves.path, saveRoot: saves.root,
-		address: fmt.Sprintf("127.0.0.1:%d", port+1000), done: make(chan struct{}), idleSince: time.Now(),
-		lastInput: time.Now(), port: port, workDir: workDir, link: link,
+		Game:       api.Game{Controls: request.Controls, Core: request.Core, ID: id, LibraryOwner: request.LibraryOwner, Platform: request.Platform, Rom: request.Rom, SaveType: saves.saveType, Started: time.Now(), StartedBy: request.StartedBy, Title: request.Title, KeepAsCore: request.KeepAsCore, KeepAsFileType: request.KeepAsFileType},
+		saveFolder: saves.folder,
+		savePath:   saves.path,
+		saveRoot:   saves.root,
+		address:    fmt.Sprintf("127.0.0.1:%d", port+1000),
+		done:       make(chan struct{}),
+		idleSince:  time.Now(),
+		lastInput:  time.Now(),
+		port:       port,
+		workDir:    workDir,
+		link:       link,
 	}
 	if link != nil {
 		game.Console, game.LinkedWith = link.console, link.partner
@@ -497,7 +445,7 @@ func startConsole(request startRequest, id string, link *consoleLink, port int) 
 	// A save of the player's game on the server that the app hasn't collected yet, from a game that ended moments
 	// ago, is newer than the app's latest: the game starts from it, and it's still collected from the game that made it
 	start := request.Save
-	if waiting := waitingSave(game); waiting != nil && len(waiting.content) <= maxSave {
+	if waiting := waitingSave(game); waiting != nil && len(waiting.content) <= api.MaxSave {
 		log.Printf("game %s (%s): starting from the save game %s left, not yet collected", id, request.Title, waiting.from)
 		start = waiting.content
 	}
@@ -507,7 +455,7 @@ func startConsole(request startRequest, id string, link *consoleLink, port int) 
 		if len(start) > 0 {
 			unzipped, err := savezip.Unzip(start, "SAVEDATA")
 			if err != nil {
-				return nil, http.StatusBadRequest, errors.New("the game's save couldn't be read: " + err.Error())
+				return nil, http.StatusBadRequest, api.Fail(api.CodeBadSave, "the game's save couldn't be read: "+err.Error())
 			}
 			files = unzipped
 			game.collected = checksum(savezip.Zip(files))
@@ -589,7 +537,7 @@ type gameSaves struct {
 func savesOf(root, gamePath, launchPath, saveType string) gameSaves {
 	saves := gameSaves{root: root, dir: root}
 	saves.path = filepath.Join(root, strings.TrimSuffix(filepath.Base(gamePath), filepath.Ext(gamePath))+".srm")
-	if validSaveType.MatchString(saveType) && saveType != "srm" && saveType != "zip" {
+	if api.SaveType.MatchString(saveType) && saveType != "srm" && saveType != "zip" {
 		saves.saveType = saveType
 		saves.path = filepath.Join(root, strings.TrimSuffix(filepath.Base(launchPath), filepath.Ext(launchPath))+"."+saveType)
 	}
@@ -782,7 +730,7 @@ func refuseLinked(w http.ResponseWriter, r *http.Request) bool {
 	if game == nil || game.LinkedWith == "" {
 		return false
 	}
-	http.Error(w, errLinkedStates.Error(), http.StatusConflict)
+	refuse(w, http.StatusConflict, errLinkedStates)
 	return true
 }
 
@@ -804,28 +752,18 @@ func findGame(id string) *runningGame {
 	return nil
 }
 
-// keepFor is a player's copy of a game in a library: whose library, the game's id there, and the player
-type keepFor struct {
-	LibraryOwner string `json:"libraryOwner"`
-	Rom          string `json:"rom"`
-	User         string `json:"user"`
-}
-
 // giveGameSave puts a player's own save into the friend's console of a linked pair, which started before its player
 // was known, and starts its game again so it reads it. The console's save is kept as that player's from then on. A
 // console is given a save once: asked again, or while it's starting again, it answers 409, and the save it has stays
 func giveGameSave(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Save    []byte  `json:"save"`
-		KeepFor keepFor `json:"keepFor"`
-	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, 128<<20)).Decode(&body); err != nil ||
+	var body api.GiveSave
+	if err := json.NewDecoder(io.LimitReader(r.Body, api.MaxStartBody)).Decode(&body); err != nil ||
 		body.KeepFor.LibraryOwner == "" || body.KeepFor.Rom == "" || body.KeepFor.User == "" {
-		http.Error(w, "whose save it is", http.StatusBadRequest)
+		refuse(w, http.StatusBadRequest, api.Fail(api.CodeBadRequest, "whose save it is"))
 		return
 	}
-	if len(body.Save) > maxSave {
-		http.Error(w, errSaveTooBig.Error(), http.StatusRequestEntityTooLarge)
+	if len(body.Save) > api.MaxSave {
+		refuse(w, http.StatusRequestEntityTooLarge, errSaveTooBig)
 		return
 	}
 	service.Lock()
@@ -836,19 +774,26 @@ func giveGameSave(w http.ResponseWriter, r *http.Request) {
 	case game == nil || game.Ended:
 		refused, status = errNoGame, http.StatusNotFound
 	case game.Console != 2:
-		refused = errors.New("only a friend's console of a linked pair is given a save")
+		refused = api.Fail(api.CodeBadRequest, "only a friend's console of a linked pair is given a save")
 	case game.KeepFor != nil || game.restarting:
 		refused = errGiven
 	case game.stopping || game.stopRequested || service.shuttingDown:
 		refused, status = errEnding, http.StatusGone
 	}
+	// Taken before the restart, so a second ask meanwhile is turned away. Not while another game keeps the same save:
+	// a player already playing the game here, joining a friend's, plays from a blank save that isn't kept, as a friend
+	// without the game does, rather than have two games keep their save in turns
+	if refused == nil {
+		game.KeepFor = &body.KeepFor
+		if runningAs(game) != nil {
+			game.KeepFor, refused = nil, errAlreadyRunning
+		}
+	}
 	if refused != nil {
 		service.Unlock()
-		http.Error(w, refused.Error(), status)
+		refuse(w, status, refused)
 		return
 	}
-	// Taken before the restart, so a second ask meanwhile is turned away
-	game.KeepFor = &body.KeepFor
 	game.restarting = len(body.Save) > 0
 	service.Unlock()
 	_ = writeNote(game)
@@ -858,7 +803,7 @@ func giveGameSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := restartWithSave(game, body.Save); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		refuse(w, http.StatusInternalServerError, err)
 		return
 	}
 	log.Printf("game %s (%s): started again with its player's save", game.ID, game.Title)
@@ -965,7 +910,7 @@ func gameSave(w http.ResponseWriter, r *http.Request) {
 	}
 	service.Unlock()
 	if game == nil {
-		http.Error(w, errNoGame.Error(), http.StatusNotFound)
+		refuse(w, http.StatusNotFound, errNoGame)
 		return
 	}
 	// A console starting again with its player's save has, for now, only what it had before them
@@ -977,7 +922,7 @@ func gameSave(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		// Not read this time, which isn't nothing new: the game is kept, to be asked again
 		log.Printf("game %s (%s): couldn't read its save: %v", game.ID, game.Title, err)
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		refuse(w, http.StatusInternalServerError, err)
 		return
 	}
 	if len(content) == 0 || checksum(content) == collected {
@@ -987,9 +932,9 @@ func gameSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Past what the app takes: not given, and the game is kept, its save on the server
-	if len(content) > maxSave {
+	if len(content) > api.MaxSave {
 		log.Printf("game %s (%s): its save is %d bytes, more than the app takes", game.ID, game.Title, len(content))
-		http.Error(w, errSaveTooBig.Error(), http.StatusRequestEntityTooLarge)
+		refuse(w, http.StatusRequestEntityTooLarge, errSaveTooBig)
 		return
 	}
 	w.Header().Set("Content-Type", "application/octet-stream")
@@ -1004,7 +949,7 @@ func saveCollected(w http.ResponseWriter, r *http.Request) {
 		Sha1 string `json:"sha1"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<10)).Decode(&body); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		refuse(w, http.StatusBadRequest, err)
 		return
 	}
 	service.Lock()
@@ -1019,7 +964,7 @@ func saveCollected(w http.ResponseWriter, r *http.Request) {
 	}
 	service.Unlock()
 	if game == nil {
-		http.Error(w, errNoGame.Error(), http.StatusNotFound)
+		refuse(w, http.StatusNotFound, errNoGame)
 		return
 	}
 	if ended {
@@ -1114,7 +1059,7 @@ func checksum(content []byte) string {
 func stopGameRequest(w http.ResponseWriter, r *http.Request) {
 	game := findGame(r.PathValue("id"))
 	if game == nil {
-		http.Error(w, errNoGame.Error(), http.StatusNotFound)
+		refuse(w, http.StatusNotFound, errNoGame)
 		return
 	}
 	// A linked pair ends together
@@ -1131,7 +1076,7 @@ func stopGameRequest(w http.ResponseWriter, r *http.Request) {
 func forgetUser(w http.ResponseWriter, r *http.Request) {
 	user := r.PathValue("user")
 	if !validPlayer.MatchString(user) {
-		http.Error(w, "no such player", http.StatusNotFound)
+		refuse(w, http.StatusNotFound, api.Fail(api.CodeNoPlayer, "no such player"))
 		return
 	}
 	service.Lock()
@@ -1155,7 +1100,7 @@ func forgetUser(w http.ResponseWriter, r *http.Request) {
 	}
 	service.Unlock()
 	if err := os.RemoveAll(filepath.Join(envOr("SAVE_DIR", "/config/saves"), user)); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		refuse(w, http.StatusInternalServerError, err)
 		return
 	}
 	log.Printf("player %s: games stopped, saves and states removed", user)
@@ -1234,7 +1179,7 @@ func endProcess(command *exec.Cmd, done chan struct{}) {
 func forward(w http.ResponseWriter, r *http.Request, path string) {
 	game := findGame(r.PathValue("id"))
 	if game == nil {
-		http.Error(w, errNoGame.Error(), http.StatusNotFound)
+		refuse(w, http.StatusNotFound, errNoGame)
 		return
 	}
 	body, _ := io.ReadAll(io.LimitReader(r.Body, 1<<20))
@@ -1245,7 +1190,7 @@ func forward(w http.ResponseWriter, r *http.Request, path string) {
 	request.Header.Set("Content-Type", "application/json")
 	response, err := http.DefaultClient.Do(request)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadGateway)
+		refuse(w, http.StatusBadGateway, err)
 		return
 	}
 	defer response.Body.Close()
@@ -1484,6 +1429,23 @@ func (p *prefixed) Write(data []byte) (int, error) {
 	return len(data), nil
 }
 
+// refuse answers a request the service won't do: its status, and the code of what went wrong (api.Failure), which the
+// app tells the player in their language, with a message for the logs. An error without a code is given its status's
+func refuse(w http.ResponseWriter, status int, err error) {
+	fallback := api.CodeBadRequest
+	switch {
+	case status >= 500:
+		fallback = api.CodeFailed
+	case status == http.StatusUnauthorized:
+		fallback = api.CodeRefused
+	case status == http.StatusNotFound:
+		fallback = api.CodeNotFound
+	case status == http.StatusConflict:
+		fallback = api.CodeBusy
+	}
+	writeJSONTo(w, status, api.Failure{Code: api.CodeOf(err, fallback), Message: err.Error()})
+}
+
 func writeJSONTo(w http.ResponseWriter, code int, value any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(code)
@@ -1497,16 +1459,6 @@ func envInt(name string, fallback int) int {
 	return fallback
 }
 
-type namedFile struct {
-	Content []byte `json:"content"`
-	Name    string `json:"name"`
-}
-
-type discFile struct {
-	File     string `json:"file"`
-	FileName string `json:"fileName"`
-}
-
 // A file name as given, if it's only a name: no folders, nothing hidden
 func plainName(name string) (string, bool) {
 	base := filepath.Base(name)
@@ -1517,7 +1469,7 @@ func plainName(name string) (string, bool) {
 // own name (a link to the library's copy), every disc and a list of them for a game on several, and the player's BIOS
 // files in a system folder of the game's own, with the emulators' support files. The BIOS files also sit beside the
 // game, where arcade emulators look for theirs. It answers with the file to start and the system folder
-func prepareGame(workDir, gamePath, romsDir, fileName string, bioses []namedFile, discs []discFile) (string, string, error) {
+func prepareGame(workDir, gamePath, romsDir, fileName string, bioses []api.File, discs []api.Disc) (string, string, error) {
 	gameDir := filepath.Join(workDir, "game")
 	systemDir := filepath.Join(workDir, "system")
 	for _, dir := range []string{gameDir, systemDir} {
@@ -1557,7 +1509,7 @@ func prepareGame(workDir, gamePath, romsDir, fileName string, bioses []namedFile
 			discName, ok := plainName(disc.FileName)
 			discPath := filepath.Join(romsDir, filepath.Clean("/"+disc.File))
 			if _, err := os.Stat(discPath); !ok || err != nil {
-				return "", "", errors.New("a disc of the game is missing")
+				return "", "", api.Fail(api.CodeNoGameFile, "a disc of the game is missing")
 			}
 			if discName != name {
 				if err := os.Symlink(discPath, filepath.Join(gameDir, discName)); err != nil {

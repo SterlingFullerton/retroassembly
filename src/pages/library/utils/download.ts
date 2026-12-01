@@ -1,5 +1,7 @@
 // Downloads that report how far they've got, so loading a game can show its progress
 
+import { checkReceived, expectedSize } from '#@/utils/isomorphic/response-size.ts'
+
 /** What a download is for, which is what the player is told when it's under way, or when it fails */
 export type DownloadKind = 'emulator' | 'files' | 'game'
 
@@ -29,10 +31,7 @@ export async function downloadWithProgress(
     if (!response.ok) {
       throw new Error(`${response.status} ${response.statusText}`)
     }
-    // A compressed response's length is of the compressed bytes, not of what's read here
-    const encoded = response.headers.get('Content-Encoding')
-    const length = Number(response.headers.get('Content-Length'))
-    const total = !encoded && length > 0 ? length : undefined
+    const total = expectedSize(response)
     onProgress?.(0, total)
     if (!response.body) {
       const buffer = await response.arrayBuffer()
@@ -57,6 +56,7 @@ export async function downloadWithProgress(
       loaded += value.length
       onProgress?.(loaded, total)
     }
+    checkReceived(loaded, total)
     onProgress?.(loaded, loaded)
     return loaded === buffer.length ? buffer.buffer : buffer.slice(0, loaded).buffer
   } catch (error) {

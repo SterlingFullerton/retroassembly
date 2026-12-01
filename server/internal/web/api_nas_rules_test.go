@@ -5,11 +5,14 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
+
+	"retroassembly/server/internal/nasgames"
 )
 
 // withNAS is the app with the fake game service as its NAS
@@ -68,8 +71,15 @@ func TestServerGameLimits(t *testing.T) {
 	adminStart := func(rom string) response {
 		return admin.json(http.MethodPost, "/api/v1/nas_games", map[string]string{"controls": "nes", "core": "fceumm", "rom": rom})
 	}
-	admin.expect(http.StatusOK, adminStart(admin.addGame("Balloon Fight (U) [!].nes").ID))
+	adminBalloon := admin.addGame("Balloon Fight (U) [!].nes")
+	admin.expect(http.StatusOK, adminStart(adminBalloon.ID))
 	admin.expect(http.StatusOK, adminStart(admin.addGame("Quest (USA).nes").ID))
+	// But not the same game twice, with another emulator either: both would keep the one save
+	said = failureOf(t, admin.expect(http.StatusConflict, admin.json(http.MethodPost, "/api/v1/nas_games",
+		map[string]string{"controls": "nes", "core": "nestopia", "rom": adminBalloon.ID})))
+	if said["code"] != "server_same_game" {
+		t.Fatalf("the same game with another emulator: %+v", said)
+	}
 
 	// A full server is told as one, with a code, about the server
 	nas.mu.Lock()
@@ -274,7 +284,7 @@ func TestServerGamesOfADeletedAccount(t *testing.T) {
 
 func TestServerVersions(t *testing.T) {
 	// A service that speaks another version of the API offers nothing, and starts nothing
-	nas := &fakeNAS{version: `{"api":2,"capabilities":["linked"]}`}
+	nas := &fakeNAS{version: fmt.Sprintf(`{"api":%d,"capabilities":["linked"]}`, nasgames.APIVersion-1)}
 	api := withNAS(t, nas)
 	player := api.register(t, "player")
 	balloon := player.addGame("Balloon Fight (U) [!].nes")
@@ -290,7 +300,7 @@ func TestServerVersions(t *testing.T) {
 	}
 
 	// One that doesn't link consoles doesn't offer games with a friend
-	nas = &fakeNAS{version: `{"api":1,"capabilities":[]}`}
+	nas = &fakeNAS{version: fmt.Sprintf(`{"api":%d,"capabilities":[]}`, nasgames.APIVersion)}
 	api = withNAS(t, nas)
 	player = api.register(t, "player")
 	player.expectJSON(http.StatusOK, &cores, player.get("/api/v1/nas_games/cores"))
@@ -347,5 +357,17 @@ func TestLinkedGamesWithADeSmuMESave(t *testing.T) {
 	content, err := os.ReadFile(stored)
 	if err != nil || string(content) != string(dsv("played onit")) || !strings.HasSuffix(saves[0].FileID, ".dsv") {
 		t.Fatalf("DeSmuME save %q, %v (%+v)", content, err, saves)
+	}
+}
+
+// A code for a game on the NAS is read however it's typed, as the browser reads it
+func TestNASGameIDTyped(t *testing.T) {
+	for _, typed := range []string{"0ABC23", " 0abc23 ", "0 ABC 23", "oabc23"} {
+		if id, found := nasGameID(typed); !found || id != "abc23" {
+			t.Errorf("nasGameID(%q) = %q, %v", typed, id, found)
+		}
+	}
+	if _, found := nasGameID("ABCDEF"); found {
+		t.Error("a person's code taken for a game on the NAS")
 	}
 }

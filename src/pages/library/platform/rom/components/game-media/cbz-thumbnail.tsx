@@ -31,7 +31,7 @@ export function CbzCover({ src }: Readonly<CbzCoverProps>) {
       .filter((entry) => !entry.directory)
       .filter((entry) => {
         const name = entry.filename.toLowerCase()
-        return imageExtensions.some((ext) => name.endsWith(ext))
+        return imageExtensions.some((ext) => name.toLowerCase().endsWith(ext))
       })
       .toSorted((a, b) => a.filename.localeCompare(b.filename, undefined, { numeric: true }))
       .at(0)

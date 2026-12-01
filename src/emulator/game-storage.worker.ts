@@ -4,6 +4,7 @@
 // - read: answers the emulator's reads of the game, as they come, through memory shared with the page
 
 import { attemptAsync } from 'es-toolkit'
+import { checkReceived, expectedSize } from '#@/utils/isomorphic/response-size.ts'
 import {
   dataOffset,
   type ReadMessage,
@@ -40,8 +41,7 @@ async function store({ name, url }: StoreMessage) {
     if (!response.ok || !response.body) {
       throw new Error(`${response.status} ${response.statusText}`)
     }
-    const length = Number(response.headers.get('Content-Length'))
-    const total = !response.headers.get('Content-Encoding') && length > 0 ? length : undefined
+    const total = expectedSize(response)
     reply({ loaded: 0, total, type: 'progress' })
     const reader = response.body.getReader()
     let loaded = 0
@@ -54,9 +54,7 @@ async function store({ name, url }: StoreMessage) {
       loaded += value.length
       reply({ loaded, total, type: 'progress' })
     }
-    if (total !== undefined && loaded !== total) {
-      throw new Error(`Received ${loaded} of ${total} bytes`)
-    }
+    checkReceived(loaded, total)
     handle.flush()
     reply({ etag: response.headers.get('ETag') ?? undefined, size: loaded, type: 'stored' })
   } finally {

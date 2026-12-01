@@ -231,3 +231,11 @@ func TestGamesShownToEveryone(t *testing.T) {
 		t.Fatalf("after their time: %+v", list)
 	}
 }
+
+func TestNormalize(t *testing.T) {
+	for typed, kept := range map[string]string{"ab cd ef": "ABCDEF", " 0abc d ": "0ABCD", "oabcd": "0ABCD"} {
+		if got := Normalize(typed); got != kept {
+			t.Errorf("Normalize(%q) = %q, want %q", typed, got, kept)
+		}
+	}
+}

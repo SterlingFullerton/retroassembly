@@ -13,6 +13,8 @@ import (
 
 	"github.com/pion/rtcp"
 	"github.com/pion/webrtc/v4"
+
+	"nasgames/api"
 )
 
 // Players joining from the app's join page. The app's guest code answers an offer, so here the game makes one for each
@@ -61,9 +63,6 @@ func closeConnections() {
 	})
 }
 
-// How long a player's place is held for their answer
-const answerWithin = 30 * time.Second
-
 // A player's place held for their answer: their connection, and how to give the place back
 type waitingPlayer struct {
 	connection *webrtc.PeerConnection
@@ -83,7 +82,7 @@ func negotiated(id uint16, ordered bool, retransmits *uint16) *webrtc.DataChanne
 func handleNewPlayer(w http.ResponseWriter, _ *http.Request) {
 	player := takeSlot()
 	if player < 0 {
-		http.Error(w, "four players already", http.StatusConflict)
+		refuse(w, http.StatusConflict, api.Fail(api.CodeGameFull, "four players already"))
 		return
 	}
 	// The player's number can move down (see connectSlot and freeSlot); `player` stays the place their answer is kept
@@ -104,9 +103,9 @@ func handleNewPlayer(w http.ResponseWriter, _ *http.Request) {
 	}
 	refuse := func(err error) {
 		leave()
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		refuse(w, http.StatusInternalServerError, err)
 	}
-	connection, err := api.NewPeerConnection(webrtc.Configuration{})
+	connection, err := webRTC.NewPeerConnection(webrtc.Configuration{})
 	if err != nil {
 		refuse(err)
 		return
@@ -179,7 +178,7 @@ func handleNewPlayer(w http.ResponseWriter, _ *http.Request) {
 	waitingFor.Unlock()
 	// A place nobody answers for, or whose player never connects, is given back. Only this player's: the same place
 	// may be another player's by now, given back and taken again
-	time.AfterFunc(answerWithin, func() {
+	time.AfterFunc(api.AnswerWithin, func() {
 		waitingFor.Lock()
 		if waiting, ok := waitingFor.connections[player]; ok && waiting.connection == connection {
 			delete(waitingFor.connections, player)
@@ -198,20 +197,20 @@ func handleNewPlayer(w http.ResponseWriter, _ *http.Request) {
 
 func handlePlayerAnswer(w http.ResponseWriter, r *http.Request) {
 	player, err := strconv.Atoi(r.PathValue("player"))
-	if err != nil || player < 1 || player > 4 {
-		http.Error(w, "no such player", http.StatusNotFound)
+	if err != nil || player < 1 || player > api.MaxPlayers {
+		refuse(w, http.StatusNotFound, api.Fail(api.CodeNoPlayer, "no such player"))
 		return
 	}
 	var body struct {
 		Answer string `json:"answer"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		refuse(w, http.StatusBadRequest, err)
 		return
 	}
 	var answer webrtc.SessionDescription
 	if err := json.Unmarshal([]byte(body.Answer), &answer); err != nil || answer.Type != webrtc.SDPTypeAnswer {
-		http.Error(w, "not an answer", http.StatusBadRequest)
+		refuse(w, http.StatusBadRequest, api.Fail(api.CodeBadRequest, "not an answer"))
 		return
 	}
 	waitingFor.Lock()
@@ -219,13 +218,13 @@ func handlePlayerAnswer(w http.ResponseWriter, r *http.Request) {
 	delete(waitingFor.connections, player-1)
 	waitingFor.Unlock()
 	if !ok {
-		http.Error(w, "that player's place has gone", http.StatusGone)
+		refuse(w, http.StatusGone, api.Fail(api.CodeEnding, "that player's place has gone"))
 		return
 	}
 	if err := waiting.connection.SetRemoteDescription(answer); err != nil {
 		// The place is given back at once: the player can't connect with it
 		waiting.leave()
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		refuse(w, http.StatusBadRequest, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

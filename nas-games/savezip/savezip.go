@@ -17,6 +17,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"nasgames/api"
 )
 
 // The earliest date a zip can hold, 1 January 1980 at midnight, as the zip format writes a date and a time
@@ -82,8 +84,8 @@ func Zip(files []File) []byte {
 // The most a zip of saves may hold, unpacked, and the most files: far more than any game's saves, and little enough
 // that a zip made to unpack into gigabytes is turned away rather than filling memory and the disk
 const (
-	MaxSize  = 64 << 20
-	MaxFiles = 1000
+	MaxSize  = api.MaxSaveUnpacked
+	MaxFiles = api.MaxSaveFiles
 )
 
 // ErrTooBig is a zip of saves past MaxSize or MaxFiles

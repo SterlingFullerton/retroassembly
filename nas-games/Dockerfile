@@ -27,6 +27,7 @@ RUN sed -Ei "s|http://deb.debian.org/(debian(-security)?)\$|http://snapshot.debi
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 COPY go.mod go.sum ./
+COPY api/go.mod api/
 RUN go mod download
 COPY . ./
 RUN go build -trimpath -o /host .

@@ -29,3 +29,8 @@ require (
 	golang.org/x/sys v0.41.0 // indirect
 	golang.org/x/time v0.14.0 // indirect
 )
+
+require nasgames/api v0.0.0
+
+// The API the app and the service share, a module of its own in this folder: see api/api.go
+replace nasgames/api => ./api

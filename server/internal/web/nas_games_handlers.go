@@ -10,11 +10,12 @@ import (
 	"fmt"
 	"log"
 	"net/http"
-	"regexp"
 	"slices"
 	"strings"
 	"sync"
 	"time"
+
+	"nasgames/api"
 
 	"retroassembly/server/internal/auth"
 	"retroassembly/server/internal/db"
@@ -37,7 +38,7 @@ const nasCodePrefix = "0"
 const nasListWait = 3 * time.Second
 
 // How long a player's place in a game waits for their answer: as long as the service holds it
-const nasAnswerWithin = 30 * time.Second
+const nasAnswerWithin = api.AnswerWithin
 
 // How many places in one game a player may have waiting for an answer at once: one for each of two devices. Each holds
 // one of the game's four players until it's answered or given back
@@ -57,6 +58,8 @@ var (
 		"Only players in the game can save or load its states")
 	errNASOneGame = failure.Coded(http.StatusConflict, "server_one_game",
 		"You already have a game on the server. Stop it first")
+	errNASSameGame = failure.Coded(http.StatusConflict, api.CodeAlreadyPlaying,
+		"You're already playing this game on the server")
 	errNASStarting       = failure.Coded(http.StatusTooManyRequests, "server_starting", "Your game is starting on the server")
 	errNASSaveUnreadable = failure.Coded(http.StatusInternalServerError, "server_save_missing",
 		"Your latest save of the game couldn't be read")
@@ -107,7 +110,7 @@ func nasCode(id string) string { return nasCodePrefix + strings.ToUpper(id) }
 
 // nasGameID is the id of the NAS game a code joins, and whether the code is one
 func nasGameID(code string) (string, bool) {
-	rest, found := strings.CutPrefix(strings.ToUpper(strings.TrimSpace(code)), nasCodePrefix)
+	rest, found := strings.CutPrefix(together.Normalize(code), nasCodePrefix)
 	return strings.ToLower(rest), found && rest != ""
 }
 
@@ -455,6 +458,10 @@ func (s *Server) startNASGame(w http.ResponseWriter, r *http.Request, scope libr
 	if check.Failed(w) {
 		return
 	}
+	if !library.ValidFileType(saveType) {
+		writeError(w, failure.New(http.StatusBadRequest, "saveFileType must be lower-case letters and digits"))
+		return
+	}
 	linked, isBool := object["linked"].(bool)
 	if _, present := object["linked"]; present && !isBool {
 		writeError(w, failure.New(http.StatusBadRequest, "linked must be true or false"))
@@ -505,23 +512,28 @@ func (s *Server) startNASGame(w http.ResponseWriter, r *http.Request, scope libr
 		writeError(w, err)
 		return
 	}
-	// A game of this ROM that this player started and is still running is joined again rather than started twice: a
-	// second press, or one after a connection that didn't come up, lands in the same game. Any other is a second game,
-	// which only an admin may start
+	// One game keeps a player's save of a game at a time, admins' too, whatever its emulator: two would each keep
+	// theirs as the newest version of the one save, turn about. The service refuses a second as well (runningAs); here
+	// it's told as what it is. The same game asked for again, a second press or one after a connection that didn't come
+	// up, is joined again: a linked game on the starter's console, and a game of one console only as one
 	for _, game := range games {
-		if game.Ended || game.StartedBy != scope.User.ID || game.Console == 2 {
+		if game.Ended || nasSaveOwner(game) != scope.User.ID || nasSaveRom(game) != romID {
 			continue
 		}
-		// A linked game is joined again on the starter's console, and a game of one console only as one
-		if game.LibraryOwner == scope.LibraryOwnerID && game.Rom == romID && game.Core == core &&
-			linked == (game.Console == 1) {
+		if game.StartedBy == scope.User.ID && game.Console != 2 && game.Core == core && linked == (game.Console == 1) {
 			writeJSON(w, http.StatusOK, nasCodes(game))
 			return
 		}
-		// One game on the server at a time, so one player can't take every slot. Admins may run several
-		if scope.User.Role != auth.RoleAdmin {
-			writeError(w, errNASOneGame)
-			return
+		writeError(w, errNASSameGame)
+		return
+	}
+	// One game on the server at a time, so one player can't take every slot. Admins may run several
+	if !scope.User.IsAdmin() {
+		for _, game := range games {
+			if !game.Ended && game.StartedBy == scope.User.ID && game.Console != 2 {
+				writeError(w, errNASOneGame)
+				return
+			}
 		}
 	}
 	// A save of an ended game of this player's that's still waiting to be kept is kept first, so the game starts from
@@ -934,7 +946,7 @@ func (s *Server) userInUse(ctx context.Context, user string) (bool, error) {
 }
 
 // A save state's id on the NAS: the date, time and millisecond it was saved
-var nasStateID = regexp.MustCompile(`^[0-9]{8}-[0-9]{9}$`)
+var nasStateID = api.StateID
 
 // The NAS game a request is about, from its code. Its states are kept for whoever started it, and are theirs, an
 // admin's, or those of a player who joined the game, to see, save and load, as anyone in the game may pause it
@@ -993,7 +1005,7 @@ func (s *Server) saveNASState(w http.ResponseWriter, r *http.Request, scope libr
 	writeJSON(w, http.StatusOK, state)
 }
 
-var errNASNoState = failure.Coded(http.StatusNotFound, "server_no_state", "No such state")
+var errNASNoState = failure.Coded(http.StatusNotFound, api.CodeNoState, "No such state")
 
 func (s *Server) loadNASState(w http.ResponseWriter, r *http.Request, scope library.Scope) {
 	state := r.PathValue("state")

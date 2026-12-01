@@ -23,28 +23,25 @@ import (
 	"sync"
 	"time"
 
+	"nasgames/api"
+
 	"retroassembly/server/internal/failure"
 )
 
-// The codes of the failures players are told of, for the browser to put in their own language
+// The codes of the failures players are told of, for the browser to put in their own language: the service's own
+// (api.Code…), and the app's of trouble reaching it
 const (
 	CodeOff         = "server_off"
 	CodeUnreachable = "server_unreachable"
-	CodeRefused     = "server_refused"
-	CodeFailed      = "server_failed"
-	CodeFull        = "server_full"
-	CodeNoEmulator  = "server_no_emulator"
-	CodeNoGameFile  = "server_no_game_file"
-	CodeNotFound    = "server_game_not_found"
-	CodeGameFull    = "server_game_full"
-	CodeLinked      = "server_linked_states"
-	CodeBusy        = "server_busy"
-	CodePlaceGone   = "server_place_gone"
-	CodeBadSave     = "server_save_unreadable"
-	CodeBadRequest  = "server_bad_request"
 	CodeTimeout     = "server_start_timeout"
 	CodeOutOfDate   = "server_out_of_date"
-	CodeSaveTooBig  = "server_save_too_large"
+	CodeRefused     = api.CodeRefused
+	CodeFailed      = api.CodeFailed
+	CodeFull        = api.CodeFull
+	CodeNotFound    = api.CodeNotFound
+	CodePlaceGone   = api.CodeEnding
+	CodeBadRequest  = api.CodeBadRequest
+	CodeSaveTooBig  = api.CodeSaveTooBig
 )
 
 var (
@@ -56,22 +53,20 @@ var (
 		"The game's save is too large to play on the server")
 )
 
-// MaxSave is the largest save a game on the service starts with or is collected with. The service takes a start of up
-// to 128 MiB of JSON, in which a save is base64, a third larger
-const MaxSave = 64 << 20
+// MaxSave is the largest save a game on the service starts with or is collected with, as the service keeps it
+const MaxSave = api.MaxSave
 
 // APIVersion is the version of the service's API this app speaks, which the service tells at GET /version. A service
 // without it is taken to speak it too: one from before the version was told
-const APIVersion = 1
+const APIVersion = api.Version
 
 // CapabilityLinked is a service that starts linked DS consoles and gives a friend's console its player's save
-const CapabilityLinked = "linked"
+const CapabilityLinked = api.CapabilityLinked
 
 // Version is what the service says of itself at GET /version. Known is false for a service that doesn't say
 type Version struct {
-	API          int      `json:"api"`
-	Capabilities []string `json:"capabilities"`
-	Known        bool     `json:"-"`
+	api.About
+	Known bool `json:"-"`
 }
 
 // Speaks is whether the service speaks the API this app does
@@ -92,77 +87,21 @@ func (v Version) Can(capability string) bool {
 	return false
 }
 
-// Game is a game running on the NAS, or one that ended in the last hour
-type Game struct {
-	Controls string `json:"controls"`
-	Core     string `json:"core"`
-	Ended    bool   `json:"ended"`
-	ID       string `json:"id"`
-	// Whose library the game is in, and its id there
-	LibraryOwner string    `json:"libraryOwner"`
-	Platform     string    `json:"platform"`
-	Players      int       `json:"players"`
-	Rom          string    `json:"rom"`
-	SaveType     string    `json:"saveType,omitempty"`
-	Started      time.Time `json:"started"`
-	StartedBy    string    `json:"startedBy"`
-	Title        string    `json:"title"`
-	// A console of a linked pair: 1 for the starter's, 2 for a friend's, and the other console's id
-	Console    int    `json:"console,omitempty"`
-	LinkedWith string `json:"linkedWith,omitempty"`
-	// The emulator and kind of file the game's own save is kept as in the player's library, when not its own
-	KeepAsCore     string `json:"keepAsCore,omitempty"`
-	KeepAsFileType string `json:"keepAsFileType,omitempty"`
-	// For a friend's console of a linked pair, the player whose save it was given, and whose it's kept as
-	KeepFor *KeepFor `json:"keepFor,omitempty"`
-}
-
-// KeepFor is a player's copy of a game: whose library it's in, its id there, and the player
-type KeepFor struct {
-	LibraryOwner string `json:"libraryOwner"`
-	Rom          string `json:"rom"`
-	User         string `json:"user"`
-}
-
-// Start is what the service needs to run a game: the emulator, and the game's file, relative to the games folder it
-// shares with the app
-type Start struct {
-	// The player's BIOS files for the console
-	Bioses   []File `json:"bioses,omitempty"`
-	Controls string `json:"controls"`
-	Core     string `json:"core"`
-	// Every disc of a game on several, in order, by its file in the games folder and its own name
-	Discs []Disc `json:"discs,omitempty"`
-	File  string `json:"file"`
-	// The game's own file name
-	FileName     string `json:"fileName"`
-	LibraryOwner string `json:"libraryOwner"`
-	// The player's settings for the emulator, as the browser gives it them
-	Options  map[string]string `json:"options,omitempty"`
-	Platform string            `json:"platform"`
-	Rom      string            `json:"rom"`
-	// The player's latest save of the game, which it starts with
-	Save []byte `json:"save,omitempty"`
-	// The kind of file the emulator keeps its save in, where it keeps it itself: a DS's .dsv or .sav
-	SaveType  string `json:"saveType,omitempty"`
-	StartedBy string `json:"startedBy"`
-	Title     string `json:"title"`
-	// The emulator and kind of file the game's own save is kept as in the player's library, when not its own
-	KeepAsCore     string `json:"keepAsCore,omitempty"`
-	KeepAsFileType string `json:"keepAsFileType,omitempty"`
-}
-
-// File is a file by its name, with its content
-type File struct {
-	Content []byte `json:"content"`
-	Name    string `json:"name"`
-}
-
-// Disc is one disc of a game on several
-type Disc struct {
-	File     string `json:"file"`
-	FileName string `json:"fileName"`
-}
+// The service's requests and answers (see the api package)
+type (
+	// Game is a game running on the service, or one that ended in the last hour
+	Game = api.Game
+	// KeepFor is a player's copy of a game: whose library it's in, its id there, and the player
+	KeepFor = api.KeepFor
+	// Start is what the service needs to run a game
+	Start = api.Start
+	// File is a file by its name, with its content
+	File = api.File
+	// Disc is one disc of a game on several
+	Disc = api.Disc
+	// State is a save state of a game on the service
+	State = api.State
+)
 
 // Client is the service at URL. A nil Client is one that isn't set up, and refuses everything
 type Client struct {
@@ -259,9 +198,9 @@ func (c *Client) send(ctx context.Context, within time.Duration, method, path st
 		c.fine()
 		return response, nil
 	}
-	message, _ := io.ReadAll(io.LimitReader(response.Body, 512))
+	said, _ := io.ReadAll(io.LimitReader(response.Body, 4<<10))
 	response.Body.Close()
-	return nil, c.refusal(method+" "+path, response.StatusCode, string(bytes.TrimSpace(message)))
+	return nil, c.refusal(method+" "+path, response.StatusCode, said)
 }
 
 // cancelOnClose is a response's body, whose request's time is up once it's read
@@ -276,10 +215,32 @@ func (c *cancelOnClose) Close() error {
 	return err
 }
 
-// refusal is what players are told of the service answering a request with status and message. The service's own
-// words name the NAS and are in English, so they're only logged, and only for trouble that isn't the player's doing
-func (c *Client) refusal(request string, status int, message string) error {
-	said := strings.ToLower(message)
+// What players are told of each of the service's refusals, by its code: in English here, and in their own language by
+// the browser. CodeGiven is the app's own business, and never reaches a player
+var refusals = map[string]string{
+	api.CodeNoEmulator:     "The server doesn't have that emulator",
+	api.CodeNoGameFile:     "The server can't find the game's file",
+	api.CodeNotFound:       "No game to join by that code",
+	api.CodeNoPlayer:       "Ask to join again",
+	api.CodeGameFull:       "That game has four players already",
+	api.CodeLinked:         "A game with a friend has no save states",
+	api.CodeBusy:           "The server can't do that now",
+	api.CodeAlreadyPlaying: "You're already playing this game on the server",
+	api.CodeGiven:          "That console has its player's save already",
+	api.CodeEnding:         "Ask to join again",
+	api.CodeBadSave:        "The server couldn't read the game's save",
+	api.CodeSaveTooBig:     "The game's save is too large to play on the server",
+	api.CodeNoState:        "No such state",
+	api.CodeNoPicture:      "No picture of that state",
+}
+
+// refusal is what players are told of the service answering a request with status and said, its api.Failure. Its
+// own trouble is logged, once while it lasts, and told as the server's; what it refuses is told by its code
+func (c *Client) refusal(request string, status int, said []byte) error {
+	var refused api.Failure
+	if err := json.Unmarshal(said, &refused); err != nil {
+		refused.Message = string(bytes.TrimSpace(said))
+	}
 	switch {
 	case status == http.StatusUnauthorized:
 		c.troubled("refuses the app's key", request)
@@ -288,33 +249,27 @@ func (c *Client) refusal(request string, status int, message string) error {
 		c.fine()
 		return failure.Coded(http.StatusServiceUnavailable, CodeFull, "The server is running as many games as it can")
 	case status == http.StatusGatewayTimeout:
-		c.troubled("couldn't start a game in time", fmt.Sprintf("%s: %s", request, message))
+		c.troubled("couldn't start a game in time", fmt.Sprintf("%s: %s", request, refused.Message))
 		return failure.Coded(http.StatusBadGateway, CodeTimeout, "The game didn't start on the server in time")
 	case status >= 500:
-		c.troubled(fmt.Sprintf("failed (%d)", status), fmt.Sprintf("%s: %s", request, message))
+		c.troubled(fmt.Sprintf("failed (%d)", status), fmt.Sprintf("%s: %s", request, refused.Message))
 		return failure.Coded(http.StatusBadGateway, CodeFailed, "The server couldn't do that")
 	}
 	c.fine()
-	switch {
-	case status == http.StatusNotFound && strings.Contains(said, "emulator"):
-		return failure.Coded(http.StatusNotFound, CodeNoEmulator, "The server doesn't have that emulator")
-	case status == http.StatusNotFound && strings.Contains(said, "game file"):
-		return failure.Coded(http.StatusNotFound, CodeNoGameFile, "The server can't find the game's file")
-	case status == http.StatusNotFound:
-		return failure.Coded(http.StatusNotFound, CodeNotFound, "No game to join by that code")
-	case status == http.StatusConflict && strings.Contains(said, "four players"):
-		return failure.Coded(http.StatusConflict, CodeGameFull, "That game has four players already")
-	case status == http.StatusConflict && strings.Contains(said, "save states"):
-		return failure.Coded(http.StatusConflict, CodeLinked, "A game with a friend has no save states")
-	case status == http.StatusConflict:
-		return failure.Coded(http.StatusConflict, CodeBusy, "The server can't do that now")
-	case status == http.StatusGone:
-		return failure.Coded(http.StatusGone, CodePlaceGone, "Ask to join again")
-	case status == http.StatusBadRequest && strings.Contains(said, "save"):
-		log.Printf("nas games: the game service couldn't use a save: %s: %s", request, message)
-		return failure.Coded(http.StatusBadRequest, CodeBadSave, "The server couldn't read the game's save")
+	if refused.Code == api.CodeBadSave {
+		log.Printf("nas games: the game service couldn't use a save: %s: %s", request, refused.Message)
 	}
-	log.Printf("nas games: the game service refused %s (%d): %s", request, status, message)
+	if words, known := refusals[refused.Code]; known {
+		return failure.Coded(status, refused.Code, words)
+	}
+	// A refusal without a code the app knows: told by its status
+	log.Printf("nas games: the game service refused %s (%d): %s", request, status, refused.Message)
+	switch status {
+	case http.StatusNotFound:
+		return failure.Coded(status, CodeNotFound, refusals[api.CodeNotFound])
+	case http.StatusConflict:
+		return failure.Coded(status, api.CodeBusy, refusals[api.CodeBusy])
+	}
 	return failure.Coded(http.StatusBadRequest, CodeBadRequest, "The server couldn't do that")
 }
 
@@ -394,10 +349,7 @@ func (c *Client) StartLinked(ctx context.Context, start Start) ([]Game, error) {
 // GiveSave puts a player's own save into the friend's console of a linked pair, which starts its game again with it,
 // and keeps that console's save as theirs from then on. A player with no save gives none, and keeps what it makes
 func (c *Client) GiveSave(ctx context.Context, id string, save []byte, keepFor KeepFor) error {
-	body := map[string]any{"keepFor": keepFor}
-	if len(save) > 0 {
-		body["save"] = save
-	}
+	body := api.GiveSave{KeepFor: keepFor, Save: save}
 	return c.callWithin(ctx, giveSaveWithin, http.MethodPost, "/games/"+url.PathEscape(id)+"/save", body, nil)
 }
 
@@ -438,13 +390,6 @@ func (c *Client) Save(ctx context.Context, id string) (content []byte, sum strin
 		return nil, "", failure.Coded(http.StatusBadGateway, CodeFailed, "The server's save didn't arrive whole")
 	}
 	return content, sum, nil
-}
-
-// State is a save state of a game on the NAS
-type State struct {
-	Created time.Time `json:"created"`
-	ID      string    `json:"id"`
-	Size    int64     `json:"size"`
 }
 
 // States is a game's save states, newest first

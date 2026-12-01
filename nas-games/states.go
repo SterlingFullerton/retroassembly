@@ -18,11 +18,12 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
 	"time"
 	"unsafe"
+
+	"nasgames/api"
 )
 
 // Save states of a game on the NAS: the game as it is at a moment, to go back to. They're kept on the NAS, in the
@@ -44,17 +45,6 @@ const (
 	keptStates     = 20
 	keptAutoStates = 3
 )
-
-var validStateID = regexp.MustCompile(`^[0-9]{8}-[0-9]{9}$`)
-
-type stateInfo struct {
-	ID      string    `json:"id"`
-	Created time.Time `json:"created"`
-	// Its size on the NAS, compressed
-	Size int64 `json:"size"`
-	// Kept by the service as it stopped the game, not by a player
-	Auto bool `json:"auto,omitempty"`
-}
 
 // A state is taken or put back between frames, and only that: compressing it and the files are done after, outside
 // the frame loop, so the game doesn't stall for them
@@ -98,24 +88,24 @@ func stateFile(id string) string {
 }
 
 // listStates is the game's states, the player's and the automatic ones, newest first
-func listStates() []stateInfo {
+func listStates() []api.State {
 	states := append(statesIn(false), statesIn(true)...)
 	sort.Slice(states, func(a, b int) bool { return states[a].ID > states[b].ID })
 	return states
 }
 
 // statesIn is the states in one folder, newest first
-func statesIn(auto bool) []stateInfo {
+func statesIn(auto bool) []api.State {
 	files, _ := filepath.Glob(filepath.Join(statesFolder(auto), "*.state*"))
-	states := make([]stateInfo, 0, len(files))
+	states := make([]api.State, 0, len(files))
 	for _, file := range files {
 		info, err := os.Stat(file)
 		name := filepath.Base(file)
 		id := strings.TrimSuffix(strings.TrimSuffix(name, ".gz"), ".state")
-		if err != nil || !validStateID.MatchString(id) {
+		if err != nil || !api.StateID.MatchString(id) {
 			continue
 		}
-		states = append(states, stateInfo{Auto: auto, Created: info.ModTime(), ID: id, Size: info.Size()})
+		states = append(states, api.State{Auto: auto, Created: info.ModTime(), ID: id, Size: info.Size()})
 	}
 	sort.Slice(states, func(a, b int) bool { return states[a].ID > states[b].ID })
 	return states
@@ -164,10 +154,10 @@ func putState(data []byte) stateResult {
 
 // keepState writes a state taken, compressed, with its picture, and lets the oldest of its kind go past the newest
 // few
-func keepState(taken stateResult, auto bool) (stateInfo, error) {
+func keepState(taken stateResult, auto bool) (api.State, error) {
 	folder := statesFolder(auto)
 	if err := os.MkdirAll(folder, 0o755); err != nil {
-		return stateInfo{}, err
+		return api.State{}, err
 	}
 	now := time.Now()
 	// The date, time and millisecond it was saved: yyyymmdd-hhmmssmmm, which sorts oldest first
@@ -176,18 +166,18 @@ func keepState(taken stateResult, auto bool) (stateInfo, error) {
 	// The fastest setting: states are mostly empty memory, which any setting packs small
 	writer, _ := gzip.NewWriterLevel(&compressed, gzip.BestSpeed)
 	if _, err := writer.Write(taken.data); err != nil {
-		return stateInfo{}, err
+		return api.State{}, err
 	}
 	if err := writer.Close(); err != nil {
-		return stateInfo{}, err
+		return api.State{}, err
 	}
 	// Written whole, then named, so a state is never seen half written
 	path := filepath.Join(folder, id+stateExtension)
 	if err := os.WriteFile(path+".part", compressed.Bytes(), 0o644); err != nil {
-		return stateInfo{}, err
+		return api.State{}, err
 	}
 	if err := os.Rename(path+".part", path); err != nil {
-		return stateInfo{}, err
+		return api.State{}, err
 	}
 	if taken.picture.data != nil {
 		_ = os.WriteFile(filepath.Join(folder, id+".jpg"), pictureJPEG(taken.picture), 0o644)
@@ -201,7 +191,7 @@ func keepState(taken stateResult, auto bool) (stateInfo, error) {
 		_ = os.Remove(stateFile(old.ID))
 		_ = os.Remove(filepath.Join(folder, old.ID+".jpg"))
 	}
-	return stateInfo{Auto: auto, Created: now, ID: id, Size: int64(compressed.Len())}, nil
+	return api.State{Auto: auto, Created: now, ID: id, Size: int64(compressed.Len())}, nil
 }
 
 // readState is a state kept, uncompressed
@@ -209,7 +199,7 @@ func readState(id string) ([]byte, error) {
 	path := stateFile(id)
 	file, err := os.Open(path)
 	if err != nil {
-		return nil, errors.New("no such state")
+		return nil, api.Fail(api.CodeNoState, "no such state")
 	}
 	defer file.Close()
 	if !strings.HasSuffix(path, ".gz") {
@@ -258,12 +248,12 @@ func handleListStates(w http.ResponseWriter, _ *http.Request) {
 func handleSaveState(w http.ResponseWriter, r *http.Request) {
 	taken := askFrameLoop(nil)
 	if taken.err != nil {
-		http.Error(w, taken.err.Error(), http.StatusConflict)
+		refuse(w, http.StatusConflict, taken.err)
 		return
 	}
 	info, err := keepState(taken, r.URL.Query().Get("auto") == "1")
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		refuse(w, http.StatusInternalServerError, err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -272,17 +262,17 @@ func handleSaveState(w http.ResponseWriter, r *http.Request) {
 
 func handleLoadState(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if !validStateID.MatchString(id) {
-		http.Error(w, "no such state", http.StatusNotFound)
+	if !api.StateID.MatchString(id) {
+		refuse(w, http.StatusNotFound, api.Fail(api.CodeNoState, "no such state"))
 		return
 	}
 	data, err := readState(id)
 	if err != nil || len(data) == 0 {
-		http.Error(w, "no such state", http.StatusNotFound)
+		refuse(w, http.StatusNotFound, api.Fail(api.CodeNoState, "no such state"))
 		return
 	}
 	if result := askFrameLoop(data); result.err != nil {
-		http.Error(w, result.err.Error(), http.StatusConflict)
+		refuse(w, http.StatusConflict, result.err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -290,13 +280,13 @@ func handleLoadState(w http.ResponseWriter, r *http.Request) {
 
 func handleStatePicture(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if !validStateID.MatchString(id) {
-		http.Error(w, "no such state", http.StatusNotFound)
+	if !api.StateID.MatchString(id) {
+		refuse(w, http.StatusNotFound, api.Fail(api.CodeNoState, "no such state"))
 		return
 	}
 	data, err := os.ReadFile(filepath.Join(filepath.Dir(stateFile(id)), id+".jpg"))
 	if err != nil {
-		http.Error(w, "no picture", http.StatusNotFound)
+		refuse(w, http.StatusNotFound, api.Fail(api.CodeNoPicture, "no picture"))
 		return
 	}
 	w.Header().Set("Content-Type", "image/jpeg")

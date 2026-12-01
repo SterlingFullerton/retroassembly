@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"time"
 
+	"retroassembly/server/internal/failure"
 	"retroassembly/server/internal/library"
 )
 
@@ -163,6 +164,10 @@ func (s *Server) createGameSave(w http.ResponseWriter, r *http.Request, scope li
 	check.File("file", upload, values, "Blob")
 	if value, present := field(values, "fileType"); present {
 		fileType, _ := check.OptionalString("fileType", value, present, 0, 8)
+		if !library.ValidFileType(fileType) {
+			writeError(w, failure.New(http.StatusBadRequest, "fileType must be lower-case letters and digits"))
+			return
+		}
 		input.FileType = &fileType
 	}
 	romValue, romPresent := field(values, "rom")

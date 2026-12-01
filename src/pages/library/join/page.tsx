@@ -909,6 +909,7 @@ export default function JoinPage() {
           <div className='pointer-events-none absolute inset-0 *:pointer-events-auto'>
             <ConsoleControls
               coin={gameConsole?.coin}
+              core={found.invitation.core}
               keypadOpen={keypadOpen}
               kind={found.invitation.controls}
               onKeypadClose={() => setKeypadOpen(false)}

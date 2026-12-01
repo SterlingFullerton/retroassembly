@@ -44,7 +44,7 @@ export function CbzViewer({ src }: Readonly<CbzViewerProps>) {
           .filter((entry) => !entry.directory)
           .filter((entry) => {
             const name = entry.filename.toLowerCase()
-            return imageExtensions.some((ext) => name.endsWith(ext))
+            return imageExtensions.some((ext) => name.toLowerCase().endsWith(ext))
           })
           .toSorted((a, b) => a.filename.localeCompare(b.filename, undefined, { numeric: true }))
 

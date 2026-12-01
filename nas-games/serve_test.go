@@ -15,6 +15,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"nasgames/api"
 )
 
 // The game service's tests run a stand-in for a game: this test program again, with NAS_GAMES_STUB set. "ready"
@@ -65,9 +67,14 @@ func stubGame(t *testing.T, mode string) *runningGame {
 	}
 	now := time.Now()
 	game := &runningGame{
-		ID: filepath.Base(root), Title: "Test", StartedBy: "player", LibraryOwner: "owner", Rom: "rom", Core: "melondsds",
-		Console: 2, LinkedWith: "gone", address: address, done: make(chan struct{}), idleSince: now, lastInput: now,
-		savePath: filepath.Join(root, "Game.srm"), saveRoot: root, workDir: t.TempDir(),
+		Game:      api.Game{ID: filepath.Base(root), Title: "Test", StartedBy: "player", LibraryOwner: "owner", Rom: "rom", Core: "melondsds", Console: 2, LinkedWith: "gone"},
+		address:   address,
+		done:      make(chan struct{}),
+		idleSince: now,
+		lastInput: now,
+		savePath:  filepath.Join(root, "Game.srm"),
+		saveRoot:  root,
+		workDir:   t.TempDir(),
 	}
 	command := exec.Command(os.Args[0], "-test.run=^$")
 	command.Env = append(os.Environ(), "NAS_GAMES_STUB="+mode, "HTTP_ADDRESS="+address)
@@ -129,7 +136,7 @@ func TestRestartThatCantWriteEndsTheGame(t *testing.T) {
 	resetService(t)
 	game := stubGame(t, "ready")
 	game.savePath = filepath.Join(t.TempDir(), "missing", "Game.srm")
-	game.KeepFor = &keepFor{LibraryOwner: "friend", Rom: "rom", User: "friend"}
+	game.KeepFor = &api.KeepFor{LibraryOwner: "friend", Rom: "rom", User: "friend"}
 	markRestarting(game)
 	if err := restartWithSave(game, []byte("save")); err == nil {
 		t.Fatal("restarted without its save")
@@ -201,10 +208,10 @@ func ask(t *testing.T, method, path string, body any) *httptest.ResponseRecorder
 
 func TestGiveGameSaveOnce(t *testing.T) {
 	resetService(t)
-	game := &runningGame{ID: "friend", Console: 2, saveRoot: t.TempDir()}
-	host := &runningGame{ID: "host", Console: 1, saveRoot: t.TempDir()}
+	game := &runningGame{Game: api.Game{ID: "friend", Console: 2}, saveRoot: t.TempDir()}
+	host := &runningGame{Game: api.Game{ID: "host", Console: 1}, saveRoot: t.TempDir()}
 	service.games[game.ID], service.games[host.ID] = game, host
-	keep := map[string]any{"keepFor": keepFor{LibraryOwner: "friend", Rom: "rom", User: "friend"}}
+	keep := map[string]any{"keepFor": api.KeepFor{LibraryOwner: "friend", Rom: "rom", User: "friend"}}
 	if code := ask(t, http.MethodPost, "/games/host/save", keep).Code; code != http.StatusConflict {
 		t.Fatalf("the starter's console was given a save: %d", code)
 	}
@@ -215,7 +222,7 @@ func TestGiveGameSaveOnce(t *testing.T) {
 		t.Fatalf("kept for %+v", game.KeepFor)
 	}
 	// Asked again, by them or anyone, the save it has stays
-	other := map[string]any{"keepFor": keepFor{LibraryOwner: "other", Rom: "rom", User: "other"}, "save": []byte("x")}
+	other := map[string]any{"keepFor": api.KeepFor{LibraryOwner: "other", Rom: "rom", User: "other"}, "save": []byte("x")}
 	if code := ask(t, http.MethodPost, "/games/friend/save", other).Code; code != http.StatusConflict || game.KeepFor.User != "friend" {
 		t.Fatalf("given again: %d, kept for %+v", code, game.KeepFor)
 	}
@@ -226,12 +233,37 @@ func TestGiveGameSaveOnce(t *testing.T) {
 	}
 }
 
+func TestGiveGameSaveAlreadyRunning(t *testing.T) {
+	resetService(t)
+	// The friend is playing the same copy of the game on the server already
+	playing := &runningGame{Game: api.Game{ID: "solo", Console: 1, StartedBy: "friend", LibraryOwner: "friend", Rom: "rom"}, saveRoot: t.TempDir()}
+	game := &runningGame{Game: api.Game{ID: "friend", Console: 2}, saveRoot: t.TempDir()}
+	service.games[playing.ID], service.games[game.ID] = playing, game
+	keep := map[string]any{"keepFor": api.KeepFor{LibraryOwner: "friend", Rom: "rom", User: "friend"}, "save": []byte("x")}
+	refused := ask(t, http.MethodPost, "/games/friend/save", keep)
+	var said api.Failure
+	_ = json.Unmarshal(refused.Body.Bytes(), &said)
+	if refused.Code != http.StatusConflict || said.Code != api.CodeAlreadyPlaying || game.KeepFor != nil {
+		t.Fatalf("given a save another game keeps: %d %+v, kept for %+v", refused.Code, said, game.KeepFor)
+	}
+	// Once that game has ended, it can be given
+	playing.Ended = true
+	if code := ask(t, http.MethodPost, "/games/friend/save", map[string]any{"keepFor": keep["keepFor"]}).Code; code != http.StatusNoContent {
+		t.Fatalf("not given after the other ended: %d", code)
+	}
+}
+
 func TestEndedGameSave(t *testing.T) {
 	saves := resetService(t)
 	root := filepath.Join(saves, "player", "games", "ended")
 	_ = os.MkdirAll(root, 0o755)
-	game := &runningGame{ID: "ended", Ended: true, endedAt: time.Now(), savePath: filepath.Join(root, "Game.srm"), saveRoot: root,
-		collected: checksum([]byte("older"))}
+	game := &runningGame{
+		Game:      api.Game{ID: "ended", Ended: true},
+		endedAt:   time.Now(),
+		savePath:  filepath.Join(root, "Game.srm"),
+		saveRoot:  root,
+		collected: checksum([]byte("older")),
+	}
 	service.games[game.ID] = game
 	_ = os.WriteFile(game.savePath, []byte("last"), 0o644)
 
@@ -257,7 +289,7 @@ func TestEndedGameSaveNotRead(t *testing.T) {
 	saves := resetService(t)
 	root := filepath.Join(saves, "player", "games", "ended")
 	// A save that can't be read: here a folder in its place
-	game := &runningGame{ID: "ended", Ended: true, savePath: filepath.Join(root, "Game.srm"), saveRoot: root}
+	game := &runningGame{Game: api.Game{ID: "ended", Ended: true}, savePath: filepath.Join(root, "Game.srm"), saveRoot: root}
 	_ = os.MkdirAll(game.savePath, 0o755)
 	service.games[game.ID] = game
 	if code := ask(t, http.MethodGet, "/games/ended/save", nil).Code; code != http.StatusInternalServerError {
@@ -276,8 +308,12 @@ func TestEndedGameSaveNotRead(t *testing.T) {
 func TestGameSaveWhileRestarting(t *testing.T) {
 	resetService(t)
 	root := t.TempDir()
-	game := &runningGame{ID: "friend", Console: 2, restarting: true, savePath: filepath.Join(root, "Game.srm"), saveRoot: root,
-		KeepFor: &keepFor{LibraryOwner: "friend", Rom: "rom", User: "friend"}}
+	game := &runningGame{
+		Game:       api.Game{ID: "friend", Console: 2, KeepFor: &api.KeepFor{LibraryOwner: "friend", Rom: "rom", User: "friend"}},
+		restarting: true,
+		savePath:   filepath.Join(root, "Game.srm"),
+		saveRoot:   root,
+	}
 	_ = os.WriteFile(game.savePath, []byte("the console's blank save"), 0o644)
 	service.games[game.ID] = game
 	if code := ask(t, http.MethodGet, "/games/friend/save", nil).Code; code != http.StatusNoContent {
@@ -289,8 +325,12 @@ func TestNotesTakenUpAgain(t *testing.T) {
 	saves := resetService(t)
 	root := filepath.Join(saves, "player", "games", "kept")
 	_ = os.MkdirAll(root, 0o755)
-	game := &runningGame{ID: "kept", Title: "Game", StartedBy: "player", LibraryOwner: "owner", Rom: "rom", Core: "snes9x",
-		collected: "abc", savePath: filepath.Join(root, "Game.srm"), saveRoot: root}
+	game := &runningGame{
+		Game:      api.Game{ID: "kept", Title: "Game", StartedBy: "player", LibraryOwner: "owner", Rom: "rom", Core: "snes9x"},
+		collected: "abc",
+		savePath:  filepath.Join(root, "Game.srm"),
+		saveRoot:  root,
+	}
 	service.games[game.ID] = game
 	if err := writeNote(game); err != nil {
 		t.Fatal(err)
@@ -313,11 +353,15 @@ func TestNotesTakenUpAgain(t *testing.T) {
 func TestWaitingSave(t *testing.T) {
 	resetService(t)
 	root := t.TempDir()
-	left := &runningGame{ID: "left", Ended: true, endedAt: time.Now(), StartedBy: "player", LibraryOwner: "owner", Rom: "rom",
-		Core: "snes9x", collected: checksum([]byte("collected")), savePath: filepath.Join(root, "Game.srm")}
+	left := &runningGame{
+		Game:      api.Game{ID: "left", Ended: true, StartedBy: "player", LibraryOwner: "owner", Rom: "rom", Core: "snes9x"},
+		endedAt:   time.Now(),
+		collected: checksum([]byte("collected")),
+		savePath:  filepath.Join(root, "Game.srm"),
+	}
 	service.games[left.ID] = left
 	_ = os.WriteFile(left.savePath, []byte("not collected"), 0o644)
-	next := &runningGame{StartedBy: "player", LibraryOwner: "owner", Rom: "rom", Core: "snes9x"}
+	next := &runningGame{Game: api.Game{StartedBy: "player", LibraryOwner: "owner", Rom: "rom", Core: "snes9x"}}
 	if waiting := waitingSave(next); waiting == nil || string(waiting.content) != "not collected" {
 		t.Fatalf("started from %+v", waiting)
 	}
@@ -335,17 +379,17 @@ func TestWaitingSave(t *testing.T) {
 
 func TestRunningAs(t *testing.T) {
 	resetService(t)
-	running := &runningGame{ID: "a", StartedBy: "player", LibraryOwner: "owner", Rom: "rom", Core: "melondsds", Console: 1, LinkedWith: "b"}
-	friend := &runningGame{ID: "b", StartedBy: "player", LibraryOwner: "owner", Rom: "rom", Core: "melondsds", Console: 2, LinkedWith: "a"}
+	running := &runningGame{Game: api.Game{ID: "a", StartedBy: "player", LibraryOwner: "owner", Rom: "rom", Core: "melondsds", Console: 1, LinkedWith: "b"}}
+	friend := &runningGame{Game: api.Game{ID: "b", StartedBy: "player", LibraryOwner: "owner", Rom: "rom", Core: "melondsds", Console: 2, LinkedWith: "a"}}
 	service.games["a"], service.games["b"] = running, friend
-	if runningAs(&runningGame{StartedBy: "player", LibraryOwner: "owner", Rom: "rom", Core: "melonds"}) != running {
+	if runningAs(&runningGame{Game: api.Game{StartedBy: "player", LibraryOwner: "owner", Rom: "rom", Core: "melonds"}}) != running {
 		t.Fatal("a second game of the player's same copy")
 	}
-	if runningAs(&runningGame{StartedBy: "friend", LibraryOwner: "friend", Rom: "rom", Core: "melonds"}) != nil {
+	if runningAs(&runningGame{Game: api.Game{StartedBy: "friend", LibraryOwner: "friend", Rom: "rom", Core: "melonds"}}) != nil {
 		t.Fatal("another player's game turned away")
 	}
 	running.Ended = true
-	if runningAs(&runningGame{StartedBy: "player", LibraryOwner: "owner", Rom: "rom", Core: "melonds"}) != nil {
+	if runningAs(&runningGame{Game: api.Game{StartedBy: "player", LibraryOwner: "owner", Rom: "rom", Core: "melonds"}}) != nil {
 		t.Fatal("turned away for a game that ended")
 	}
 }
@@ -353,7 +397,7 @@ func TestRunningAs(t *testing.T) {
 func TestReservePorts(t *testing.T) {
 	resetService(t)
 	gameSlots, firstPort = 3, 47900
-	service.games["a"] = &runningGame{ID: "a", port: 47900}
+	service.games["a"] = &runningGame{Game: api.Game{ID: "a"}, port: 47900}
 	ports, err := reservePorts(2)
 	if err != nil || fmt.Sprint(ports) != "[47901 47902]" {
 		t.Fatalf("held %v: %v", ports, err)
@@ -375,8 +419,12 @@ func TestShouldStop(t *testing.T) {
 	now := time.Now()
 	ago := func(d time.Duration) time.Time { return now.Add(-d) }
 	empty := func() *runningGame { return &runningGame{idleSince: ago(2 * time.Minute), lastInput: ago(time.Hour)} }
-	playing := func() *runningGame { return &runningGame{Players: 1, idleSince: now, lastInput: ago(time.Minute)} }
-	quiet := func() *runningGame { return &runningGame{Players: 1, idleSince: now, lastInput: ago(20 * time.Minute)} }
+	playing := func() *runningGame {
+		return &runningGame{Game: api.Game{Players: 1}, idleSince: now, lastInput: ago(time.Minute)}
+	}
+	quiet := func() *runningGame {
+		return &runningGame{Game: api.Game{Players: 1}, idleSince: now, lastInput: ago(20 * time.Minute)}
+	}
 	quietPaused := quiet()
 	quietPaused.paused = true
 	linked := func(game *runningGame) *runningGame { game.LinkedWith = "other"; return game }
@@ -395,7 +443,7 @@ func TestShouldStop(t *testing.T) {
 		{"linked, the friend still in", linked(empty()), linked(playing()), false},
 		{"linked, both idle", linked(empty()), linked(quiet()), true},
 		{"linked, the friend's console starting again", linked(empty()), restartingGame, false},
-		{"linked, the other ended", linked(empty()), &runningGame{Ended: true}, true},
+		{"linked, the other ended", linked(empty()), &runningGame{Game: api.Game{Ended: true}}, true},
 	} {
 		if stop := shouldStop(test.game, test.partner, now); stop != test.stop {
 			t.Errorf("%s: stop %v", test.name, stop)
@@ -426,8 +474,8 @@ func TestPrepareGame(t *testing.T) {
 	_ = os.WriteFile(filepath.Join(roms, "Disc 2.cue"), []byte("2"), 0o644)
 	t.Setenv("SYSTEM_SOURCE", t.TempDir())
 	work := t.TempDir()
-	bioses := []namedFile{{Name: "bios.bin", Content: []byte("b")}, {Name: "../escape.bin"}, {Name: ".hidden"}}
-	discs := []discFile{{File: "Disc 1.cue", FileName: "Game (Disc 1).cue"}, {File: "Disc 2.cue", FileName: "Game (Disc 2).cue"}}
+	bioses := []api.File{{Name: "bios.bin", Content: []byte("b")}, {Name: "../escape.bin"}, {Name: ".hidden"}}
+	discs := []api.Disc{{File: "Disc 1.cue", FileName: "Game (Disc 1).cue"}, {File: "Disc 2.cue", FileName: "Game (Disc 2).cue"}}
 	launch, system, err := prepareGame(work, filepath.Join(roms, "Disc 1.cue"), roms, "Game (Disc 1).cue", bioses, discs)
 	if err != nil {
 		t.Fatal(err)
@@ -443,13 +491,13 @@ func TestPrepareGame(t *testing.T) {
 		t.Fatal("a BIOS file left its folder")
 	}
 	// A disc outside the games folder is read as one inside it, which isn't there
-	escaping := []discFile{{File: "Disc 1.cue", FileName: "a.cue"}, {File: "../../etc/passwd", FileName: "b.cue"}}
+	escaping := []api.Disc{{File: "Disc 1.cue", FileName: "a.cue"}, {File: "../../etc/passwd", FileName: "b.cue"}}
 	if _, _, err := prepareGame(t.TempDir(), filepath.Join(roms, "Disc 1.cue"), roms, "a.cue", nil, escaping); err == nil {
 		t.Fatal("a disc outside the games folder was taken")
 	}
 	// A disc name that's a path, or hidden, isn't taken
 	for _, name := range []string{"../b.cue", ".b.cue", "sub/b.cue"} {
-		bad := []discFile{{File: "Disc 1.cue", FileName: "a.cue"}, {File: "Disc 2.cue", FileName: name}}
+		bad := []api.Disc{{File: "Disc 1.cue", FileName: "a.cue"}, {File: "Disc 2.cue", FileName: name}}
 		if _, _, err := prepareGame(t.TempDir(), filepath.Join(roms, "Disc 1.cue"), roms, "a.cue", nil, bad); err == nil {
 			t.Fatalf("disc name %q taken", name)
 		}
@@ -486,15 +534,15 @@ func TestSaveSizeLimit(t *testing.T) {
 	saves := resetService(t)
 	root := filepath.Join(saves, "player", "games", "big")
 	_ = os.MkdirAll(root, 0o755)
-	game := &runningGame{ID: "big", Ended: true, savePath: filepath.Join(root, "Game.srm"), saveRoot: root}
+	game := &runningGame{Game: api.Game{ID: "big", Ended: true}, savePath: filepath.Join(root, "Game.srm"), saveRoot: root}
 	service.games[game.ID] = game
-	_ = os.WriteFile(game.savePath, make([]byte, maxSave+1), 0o644)
+	_ = os.WriteFile(game.savePath, make([]byte, api.MaxSave+1), 0o644)
 	if code := ask(t, http.MethodGet, "/games/big/save", nil).Code; code != http.StatusRequestEntityTooLarge || service.games["big"] == nil {
 		t.Fatalf("answered %d for a save past the limit, kept %v", code, service.games["big"] != nil)
 	}
-	friend := &runningGame{ID: "friend", Console: 2, saveRoot: t.TempDir()}
+	friend := &runningGame{Game: api.Game{ID: "friend", Console: 2}, saveRoot: t.TempDir()}
 	service.games[friend.ID] = friend
-	body := map[string]any{"keepFor": keepFor{LibraryOwner: "o", Rom: "r", User: "u"}, "save": make([]byte, maxSave+1)}
+	body := map[string]any{"keepFor": api.KeepFor{LibraryOwner: "o", Rom: "r", User: "u"}, "save": make([]byte, api.MaxSave+1)}
 	if code := ask(t, http.MethodPost, "/games/friend/save", body).Code; code != http.StatusRequestEntityTooLarge || friend.KeepFor != nil {
 		t.Fatalf("given a save past the limit: %d", code)
 	}

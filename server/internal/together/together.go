@@ -112,9 +112,11 @@ func newCode() string {
 	return string(bytes)
 }
 
-// Normalize is a code as it's kept, however the guest typed it: letters in either case, with or without spaces
+// Normalize is a code as it's kept, however the guest typed it: letters in either case, with or without spaces, and
+// an O for a zero. No code has an O: a person's has neither, and a game on the NAS's has a zero only at its start. As
+// the browser's normalizeCode (src/emulator/nas-games.ts)
 func Normalize(code string) string {
-	return strings.ToUpper(strings.Join(strings.Fields(code), ""))
+	return strings.ReplaceAll(strings.ToUpper(strings.Join(strings.Fields(code), "")), "O", "0")
 }
 
 // forget drops the invitations no guest came for in time. Called with the lock held

@@ -117,6 +117,12 @@ type NewGameSave struct {
 
 var fileTypePattern = regexp.MustCompile(`^[a-z\d]{1,8}$`)
 
+// ValidFileType is whether a save may be kept as this kind of file: lower-case letters and digits, as an emulator
+// names it, or none for srm. As the game service's api.SaveType
+func ValidFileType(fileType string) bool {
+	return fileType == "" || fileTypePattern.MatchString(fileType)
+}
+
 func findGameSaveByClientID(ctx context.Context, scope Scope, clientID string) (*GameSave, error) {
 	return noneFound(scanGameSave(scope.Database.QueryRowContext(ctx,
 		`SELECT `+gameSaveColumns+` FROM game_saves WHERE user_id = ? AND client_id = ? LIMIT 1`,
