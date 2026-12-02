@@ -160,13 +160,13 @@ func (s *Server) nasListings(ctx context.Context, user string) []together.Listin
 }
 
 // nasStarter is who a game on the NAS is shown as hosted by: the username of the player who started it, so that
-// games of the same title are told apart. "Server" for one whose player can't be found
+// games of the same title are told apart. None for one whose player can't be found: it's shown as on the server
 func (s *Server) nasStarter(ctx context.Context, game nasgames.Game) string {
 	var username string
 	err := s.database.QueryRowContext(ctx, `SELECT username FROM users WHERE id = ? AND status = ? LIMIT 1`,
 		game.StartedBy, db.StatusNormal).Scan(&username)
-	if err != nil || username == "" {
-		return "Server"
+	if err != nil {
+		return ""
 	}
 	return username
 }

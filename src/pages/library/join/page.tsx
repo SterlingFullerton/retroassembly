@@ -338,9 +338,15 @@ export default function JoinPage() {
     }
   })
 
-  /** Who a listed game is with: its host, or for the second console of a linked pair, that it's the second */
+  /** Under a listed game's name: who shared it, or started it on the NAS, or for a linked pair, the friend's DS */
   function hostLine(game: OpenGame) {
-    return game.secondConsole ? t('join.secondConsole', { host: game.host }) : game.host
+    if (game.secondConsole) {
+      return t('join.secondConsole', { host: game.host })
+    }
+    if (isNASCode(game.code)) {
+      return game.host ? t('join.startedBy', { host: game.host }) : t('pauseMenu.onTheServer')
+    }
+    return t('join.sharedBy', { host: game.host })
   }
 
   async function rejoin() {
