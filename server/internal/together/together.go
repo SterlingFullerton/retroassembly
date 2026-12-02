@@ -1,6 +1,6 @@
 // Package together introduces two browsers that are to play a game together: the host's, which runs it, and a
-// guest's. The host leaves an invitation and gets a short code for it; the guest finds the invitation by the code and
-// leaves an answer, which the host collects. After that the two talk straight to each other, and the server has no
+// guest's. The host leaves an invitation, listed for anyone signed in under a short code it's given; the guest picks it
+// and leaves an answer, which the host collects. After that the two talk straight to each other, and the server has no
 // further part. Nothing is kept: an invitation lives in memory while its host waits for a guest, and is gone when the
 // server restarts.
 package together
@@ -52,12 +52,8 @@ type Invitation struct {
 	Host  string `json:"host"`
 	Offer string `json:"offer"`
 	Title string `json:"title"`
-	// Whether the game is shown to everyone signed in, to join without a code. Otherwise only its code finds it
-	Listed bool `json:"-"`
-	// A console of a linked pair on the server, which has no save states; for the starter's, the code that joins the
-	// friend's console
-	Linked     bool   `json:"linked,omitempty"`
-	FriendCode string `json:"friendCode,omitempty"`
+	// A console of a linked pair on the server, which has no save states
+	Linked bool `json:"linked,omitempty"`
 	// A game on the server that the player looking it up started, so they get its starter's menu however they came back
 	// to it. Never taken from a person's own invitation
 	StartedHere bool `json:"startedHere,omitempty"`
@@ -69,6 +65,8 @@ type Listing struct {
 	Controls string `json:"controls"`
 	Host     string `json:"host"`
 	Title    string `json:"title"`
+	// The second console of a linked pair on the NAS, for a friend of its starter
+	SecondConsole bool `json:"secondConsole,omitempty"`
 }
 
 // Guest is who answers an invitation: their account, and its name, which the host is told
@@ -112,9 +110,8 @@ func newCode() string {
 	return string(bytes)
 }
 
-// Normalize is a code as it's kept, however the guest typed it: letters in either case, with or without spaces, and
-// an O for a zero. No code has an O: a person's has neither, and a game on the NAS's has a zero only at its start. As
-// the browser's normalizeCode (src/emulator/nas-games.ts)
+// Normalize is a code as it's kept, however it arrives in an address: letters in either case, with or without spaces,
+// and an O for a zero. No code has an O: a person's has neither, and a game on the NAS's has a zero only at its start
 func Normalize(code string) string {
 	return strings.ReplaceAll(strings.ToUpper(strings.Join(strings.Fields(code), "")), "O", "0")
 }
@@ -157,7 +154,7 @@ func (i *Invitations) Open(hostID string, invitation Invitation) (string, error)
 	return code, nil
 }
 
-// List is the games anyone signed in may join, oldest first: those shown to everyone that no guest has joined yet
+// List is the games anyone signed in may join, oldest first: those no guest has joined yet
 func (i *Invitations) List() []Listing {
 	i.mu.Lock()
 	defer i.mu.Unlock()
@@ -168,7 +165,7 @@ func (i *Invitations) List() []Listing {
 	}
 	found := []dated{}
 	for code, each := range i.waiting {
-		if each.Listed && each.answer == "" {
+		if each.answer == "" {
 			found = append(found, dated{Listing{Code: code, Controls: each.Controls, Host: each.Host, Title: each.Title}, each.expires})
 		}
 	}
@@ -267,12 +264,18 @@ func (i *Invitations) WaitForAnswer(ctx context.Context, code, hostID string, wa
 	return found.answer, found.guest, nil
 }
 
-// Close withdraws a host's invitation
-func (i *Invitations) Close(code, hostID string) {
+// Close withdraws a host's invitation, or gives back a guest's hold on one they found and didn't answer
+func (i *Invitations) Close(code, userID string) {
 	code = Normalize(code)
 	i.mu.Lock()
 	defer i.mu.Unlock()
-	if found := i.waiting[code]; found != nil && found.hostID == hostID {
+	found := i.waiting[code]
+	switch {
+	case found == nil:
+	case found.hostID == userID:
 		delete(i.waiting, code)
+	// A guest who found it and went without answering gives it back, for someone else to join straight away
+	case found.guest.ID == userID && found.answer == "":
+		found.guest, found.reservedUntil = Guest{}, time.Time{}
 	}
 }

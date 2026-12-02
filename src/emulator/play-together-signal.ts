@@ -2,9 +2,9 @@ import { attemptAsync } from 'es-toolkit'
 import { client, parseResponse } from '#@/api/client.ts'
 import { DetailedError } from '#@/api/request.ts'
 
-// How a host and a guest swap the two pieces of text that let their browsers find each other: through the server,
-// behind a short code. The host leaves an invitation and is given the code, which they tell the guest; the guest finds
-// the invitation by it and leaves their answer, which the host collects. After that the server has no part
+// How a host and a guest swap the two pieces of text that let their browsers find each other: through the server. The
+// host leaves an invitation, which is listed in Join a game under a short code the server gives it; the guest picks it
+// there and leaves their answer, which the host collects. After that the server has no part
 
 /** What a host hands a guest: how to reach the game, and what it is */
 export interface Invitation {
@@ -21,8 +21,6 @@ export interface Invitation {
   title: string
   /** A console of a linked pair on the server, which has no snapshots */
   linked?: boolean
-  /** For the starter's console of a linked pair, the code that joins the friend's */
-  friendCode?: string
   /** For a game on the server, the place in it kept for this browser, which its answer is for */
   place?: string
   /** A game on the server that the player looking it up started, who can end it */
@@ -45,7 +43,7 @@ export async function getOwnAddress() {
 /** A game anyone signed in may join: what it is, whose, and the code that joins it */
 export type OpenGame = Awaited<ReturnType<typeof listOpenGames>>[number]
 
-/** The games being shared that anyone signed in may join without being told a code */
+/** The games being shared that anyone signed in may join */
 export function listOpenGames() {
   return parseResponse(client.play_together.invitations.$get())
 }
@@ -101,18 +99,17 @@ function pause(ms: number, signal: AbortSignal) {
 }
 
 /**
- * Leaves `invitation` for a guest. Listed, it's shown to everyone signed in; otherwise only its code finds it. `code`
- * is what the guest joins by, and `answer` is their answer once they have; it never comes if `withdraw()` is called
- * first, which also takes the invitation back
+ * Leaves `invitation` for a guest: it's listed in Join a game for everyone signed in. `answer` is the guest's answer
+ * once they've joined; it never comes if `withdraw()` is called first, which also takes the invitation back
  */
-export async function invite(invitation: Invitation, listed: boolean) {
-  const { code } = await parseResponse(client.play_together.invitations.$post({ json: { ...invitation, listed } }))
+export async function invite(invitation: Invitation) {
+  const { code } = await parseResponse(client.play_together.invitations.$post({ json: invitation }))
   const param = { code }
   const stop = new AbortController()
 
   async function waitForAnswer(): Promise<Answer> {
     // The server keeps each request waiting a while for the answer, then says to ask again. A request that fails, as
-    // one does while a phone has the page in the background to send the code, is made again: only the server no longer
+    // one does while a phone has the page in the background, is made again: only the server no longer
     // having the invitation, its time over, ends the wait
     let failures = 0
     while (!stop.signal.aborted) {
@@ -139,7 +136,6 @@ export async function invite(invitation: Invitation, listed: boolean) {
 
   return {
     answer: waitForAnswer(),
-    code,
     async withdraw() {
       stop.abort()
       try {
@@ -151,9 +147,12 @@ export async function invite(invitation: Invitation, listed: boolean) {
   }
 }
 
-/** The invitation left under `code`, and a way to answer it. Throws when there's none by that code */
+/**
+ * The invitation left under `code`, and ways to answer it, or to give it back unanswered for someone else to join at
+ * once. Throws when there's none by that code
+ */
 export async function findInvitation(code: string) {
-  const param = { code: code.replaceAll(/\s/gu, '').toUpperCase() }
+  const param = { code }
   const invitation: Invitation = await parseResponse(client.play_together.invitations[':code'].$get({ param }))
   return {
     async answer(text: string) {
@@ -161,6 +160,9 @@ export async function findInvitation(code: string) {
       await parseResponse(
         client.play_together.invitations[':code'].answer.$post({ json: { answer: text, place }, param }),
       )
+    },
+    async giveBack() {
+      await attemptAsync(() => parseResponse(client.play_together.invitations[':code'].$delete({ param })))
     },
     invitation,
   }

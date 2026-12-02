@@ -150,7 +150,6 @@ function ServerStates({
 
 export function ServerPauseMenu({
   code,
-  friendCode,
   linked,
   onClose,
   onEnd,
@@ -162,8 +161,6 @@ export function ServerPauseMenu({
   title,
 }: Readonly<{
   code: string
-  /** On the starter's console of a linked pair, the code that joins the friend's console */
-  friendCode?: string
   /** A console of a linked pair: two consoles can't be put back in step, so there are no snapshots */
   linked: boolean
   onClose: () => void
@@ -354,10 +351,14 @@ export function ServerPauseMenu({
           ),
           together: (
             <div className='flex flex-col gap-3' data-testid='server-together'>
-              <div className='font-mono text-3xl font-semibold tracking-[0.3em]'>{friendCode ?? code}</div>
-              <p className='text-sm text-white/70'>
-                {friendCode ? t('pauseMenu.friendJoinHint') : t('pauseMenu.joinHint')}
-              </p>
+              {/* Others join from Join a game, where the game is listed. Of a linked pair, the friend's console is
+                  listed until they've joined it, and the starter's isn't */}
+              {linked ? null : <p className='text-sm text-white/70'>{t('pauseMenu.joinHint')}</p>}
+              {/* The starter's console can't tell whether the friend has joined theirs, so the hint stays */}
+              {linked && startedHere ? <p className='text-sm text-white/70'>{t('pauseMenu.friendJoinHint')}</p> : null}
+              {linked && !startedHere ? (
+                <p className='text-sm text-white/70'>{t('pauseMenu.onSecondConsole')}</p>
+              ) : null}
               {players && players > 1 ? <p className='text-sm'>{t('pauseMenu.players', { count: players })}</p> : null}
             </div>
           ),

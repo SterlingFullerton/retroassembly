@@ -1,21 +1,13 @@
 import { clsx } from 'clsx'
 import { delay, noop } from 'es-toolkit'
-import {
-  type PointerEvent as ReactPointerEvent,
-  type SubmitEvent,
-  useEffect,
-  useEffectEvent,
-  useMemo,
-  useRef,
-  useState,
-} from 'react'
+import { type PointerEvent as ReactPointerEvent, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { resolveConsole } from '#@/consoles/registry.ts'
 import { goesFullscreen } from '#@/constants/preference.ts'
 import { followVolume } from '#@/emulator/audio.ts'
 import { getPictureLayout, type PictureArea } from '#@/emulator/game-picture.ts'
-import { failureWordsFor, isGameGone, isNASCode, normalizeCode, stopNASGame } from '#@/emulator/nas-games.ts'
+import { failureWordsFor, isGameGone, isNASCode, stopNASGame } from '#@/emulator/nas-games.ts'
 import { connectGuestOnScreenGamepad } from '#@/emulator/on-screen-gamepad.ts'
 import { findInvitation, getOwnAddress, listOpenGames, type OpenGame } from '#@/emulator/play-together-signal.ts'
 import { encodePadState, joinGame, type NASCommand, type NASNumbers, type Stylus } from '#@/emulator/play-together.ts'
@@ -56,8 +48,8 @@ import { canSetVolume, closeSound, contextReady, playThroughContext, readySound 
 // A game on the NAS is played here too, by everyone in it: whoever starts it from its page arrives with its code, and
 // joins first. Such a game has a pause menu, which pauses it for everyone in it
 //
-// The games being shared are listed, to join with one press: a code is awkward to type with a controller. A host who
-// asked for a code is joined by typing it instead
+// The games being shared are listed, to join with one press: every game shared, and every game on the NAS but the
+// starter's console of a linked pair, which its starter joins from the game's page
 
 // The controller is sent when it changes, and again this often in case a message was lost on the way
 const resendEvery = 100
@@ -75,13 +67,6 @@ type Stage = 'choosing' | 'connecting' | 'ended' | 'lost' | 'playing' | 'unreach
 
 type Found = Awaited<ReturnType<typeof findInvitation>>
 
-// A join that didn't work: what's said, and whether it was about a code typed in the box
-interface Failure {
-  typed: boolean
-  words: string
-}
-
-const codeLength = 6
 const pill =
   'flex min-h-12 items-center gap-3 rounded-full border border-solid border-white px-5 py-2 hover:bg-white/15 disabled:opacity-50'
 const focusStyle = JSON.stringify({ backgroundColor: 'rgba(255, 255, 255, 0.2)', borderRadius: '24px' })
@@ -109,6 +94,11 @@ function goFullscreen(fullscreen: Parameters<typeof goesFullscreen>[0]) {
     // oxlint-disable-next-line promise/prefer-await-to-then -- not waited for: the game is joined all the same
     document.body.requestFullscreen?.().catch(noop)
   }
+}
+
+/** A listed game's name, as its page shows it for a game on the NAS, whose listing has its file's */
+function gameTitle(game: OpenGame) {
+  return isNASCode(game.code) ? serverGameTitle(game.title) : game.title
 }
 
 function leaveFullscreen() {
@@ -154,13 +144,22 @@ export default function JoinPage() {
   const gamepadMapping = useGamepadMapping()
   const [stage, setStage] = useState<Stage>('choosing')
   const [games, setGames] = useState<OpenGame[]>()
-  const [code, setCode] = useState('')
-  // The code being looked up, while it is: the list and the box wait for it, so a second press can't join twice
+  // The last look at the list failed: it's looked at again, and said meanwhile
+  const [listFailed, setListFailed] = useState(false)
+  // The code being looked up, while it is: the list waits for it, so a second press can't join twice
   const [pending, setPending] = useState<string>()
   const joining = useRef(false)
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
   // The starter's End under way: the game stopping is then no news, and the menu stays up until the page is left
   const ending = useRef(false)
-  const [failure, setFailure] = useState<Failure>()
+  // What's said of a join that didn't work
+  const [failure, setFailure] = useState<string>()
   const [found, setFound] = useState<Found>()
   // Where the game's picture is in what the host sends, which is their whole screen
   const [area, setArea] = useState<PictureArea>()
@@ -235,38 +234,54 @@ export default function JoinPage() {
     }
     let stopped = false
     let shown = ''
+    // One look at a time, the next a while after the last ends, so an older answer can't take the place of a newer
+    let looking = false
+    let timer: ReturnType<typeof setTimeout> | undefined
     async function look() {
-      if (document.visibilityState !== 'visible') {
+      if (stopped || looking) {
         return
       }
-      try {
-        const list = await listOpenGames()
-        const listed = JSON.stringify(list)
-        if (!stopped && listed !== shown) {
-          shown = listed
-          setGames(list)
+      clearTimeout(timer)
+      if (document.visibilityState === 'visible') {
+        looking = true
+        try {
+          const list = await listOpenGames()
+          const listed = JSON.stringify(list)
+          if (!stopped) {
+            setListFailed(false)
+            if (listed !== shown) {
+              shown = listed
+              setGames(list)
+            }
+          }
+        } catch {
+          if (!stopped) {
+            setListFailed(true)
+          }
+        } finally {
+          looking = false
         }
-      } catch {
-        // Looked at again shortly
+      }
+      if (!stopped) {
+        timer = setTimeout(look, listEvery)
       }
     }
     // oxlint-disable-next-line typescript/no-floating-promises -- look() answers for its own failures
     look()
-    const timer = setInterval(look, listEvery)
     const abortController = new AbortController()
     document.addEventListener('visibilitychange', look, { signal: abortController.signal })
     return () => {
       stopped = true
-      clearInterval(timer)
+      clearTimeout(timer)
       abortController.abort()
     }
   }, [joined])
 
   /**
-   * Joins a game: the guest's own press, which sound can't start without. `arrived` is one started from its page, whose
-   * code was never typed; `rejoin` is one whose connection was lost
+   * Joins a game: the guest's own press, which sound can't start without. `arrived` is one started from its page;
+   * `rejoin` is one whose connection was lost
    */
-  async function join(joinCode: string, { arrived = false, rejoin = false, started = false, typed = false } = {}) {
+  async function join(joinCode: string, { arrived = false, rejoin = false, started = false } = {}) {
     if (joining.current) {
       return
     }
@@ -275,15 +290,19 @@ export default function JoinPage() {
     if (!arrived) {
       goFullscreen(preference.emulator.fullscreen)
     }
-    const normalized = normalizeCode(joinCode)
-    setPending(normalized)
+    setPending(joinCode)
     setFailure(undefined)
     try {
-      const joining = await findInvitation(normalized)
+      const joining = await findInvitation(joinCode)
+      // Left while it was looked up: given back, for someone else to join at once
+      if (!mounted.current) {
+        await joining.giveBack()
+        return
+      }
       setFound(joining)
-      setJoinedCode(normalized)
+      setJoinedCode(joinCode)
       // The server says whether this player started a game on it, however they came back to it
-      setStartedHere(isNASCode(normalized) && (started || Boolean(joining.invitation.startedHere)))
+      setStartedHere(isNASCode(joinCode) && (started || Boolean(joining.invitation.startedHere)))
       setStage('connecting')
     } catch (error) {
       leaveFullscreen()
@@ -292,13 +311,12 @@ export default function JoinPage() {
       if (rejoin && notFound) {
         words = 'playTogether.ended'
       } else if (arrived && (notFound || !words)) {
-        // A code never typed: the game started, but couldn't be joined
+        // The game started, but couldn't be joined
         words = 'join.joinFailedServer'
       }
-      setFailure({ typed, words: words ?? 'join.joinFailed' })
-      if (rejoin || arrived) {
-        setStage('choosing')
-      }
+      setFailure(words ?? 'join.joinFailed')
+      // The screen of the game before, ended or lost, gives way to the list and what went wrong
+      setStage('choosing')
     } finally {
       joining.current = false
       setPending(undefined)
@@ -320,9 +338,9 @@ export default function JoinPage() {
     }
   })
 
-  async function handleCode(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault()
-    await join(code, { typed: true })
+  /** Who a listed game is with: its host, or for the second console of a linked pair, that it's the second */
+  function hostLine(game: OpenGame) {
+    return game.secondConsole ? t('join.secondConsole', { host: game.host }) : game.host
   }
 
   async function rejoin() {
@@ -411,6 +429,8 @@ export default function JoinPage() {
       return
     }
     let closed = false
+    let answered = false
+    const element = video.current
     let timer: ReturnType<typeof setInterval> | undefined
     let session: Awaited<ReturnType<typeof joinGame>> | undefined
     // Never reaching the host is told apart from a game that was reached and then stopped
@@ -479,6 +499,7 @@ export default function JoinPage() {
         }
       })
       await joining.answer(session.answer)
+      answered = true
       // Left while the answer was on its way
       if (closed) {
         return
@@ -508,9 +529,14 @@ export default function JoinPage() {
     // joining it first, say
     // oxlint-disable-next-line promise/prefer-await-to-then -- an effect can't wait
     connect(found).catch((error: unknown) => {
+      // A join left behind, for another or for the list, has nothing more to say
+      if (closed) {
+        return
+      }
+      leaveFullscreen()
       const words = failureWordsFor(error)
-      if (words && !closed) {
-        setFailure({ typed: false, words })
+      if (words) {
+        setFailure(words)
         setStage('choosing')
       } else {
         setStage('unreachable')
@@ -525,6 +551,19 @@ export default function JoinPage() {
         session?.sendCommand('resume')
       }
       session?.close()
+      // A person's game left before it was answered is given back, for someone else to join at once
+      if (!answered && !onNAS) {
+        // oxlint-disable-next-line typescript/no-floating-promises -- giveBack() answers for its own failures
+        found.giveBack()
+      }
+      // The next game starts afresh: its own picture, where it is in what's sent, and its sound let in again
+      if (element) {
+        element.srcObject = null
+      }
+      picture.current = undefined
+      setArea(undefined)
+      setSound('off')
+      setStartBlocked(false)
       sendCommand.current = undefined
       sendNow.current = undefined
       setConnection(undefined)
@@ -845,7 +884,7 @@ export default function JoinPage() {
     if (stage === 'lost') {
       return t('join.connectionLost')
     }
-    return failure ? t(failure.words) : ''
+    return failure ? t(failure) : ''
   })()
   let connectingText = t('playTogether.connectingOther')
   if (onNAS) {
@@ -970,7 +1009,6 @@ export default function JoinPage() {
       {playing && onNAS && menuOpen && found ? (
         <ServerPauseMenu
           code={joinedCode}
-          friendCode={found.invitation.friendCode}
           linked={Boolean(found.invitation.linked)}
           onClose={() => setMenuOpen(false)}
           onEnd={endGame}
@@ -1027,6 +1065,19 @@ export default function JoinPage() {
           <span className='icon-[mdi--loading] size-8 animate-spin' />
           <p className='text-lg font-semibold'>{title}</p>
           <p className='text-white/70'>{connectingText}</p>
+          <button
+            className={pill}
+            data-sn-enabled
+            data-sn-focus-style={focusStyle}
+            data-testid='guest-connecting-cancel'
+            onClick={() => {
+              leaveFullscreen()
+              setStage('choosing')
+            }}
+            type='button'
+          >
+            {t('common.cancel')}
+          </button>
         </div>
       ) : null}
 
@@ -1056,16 +1107,16 @@ export default function JoinPage() {
               ) : null}
             </div>
           ) : null}
-          {failure && !failure.typed ? (
+          {failure ? (
             <p className='text-center text-[#ffc46b]' data-testid='guest-join-failed' role='alert'>
-              {t(failure.words)}
+              {t(failure)}
             </p>
           ) : null}
 
           <div className='flex flex-col gap-3' data-testid='guest-games'>
             {games?.map((game) => (
               <button
-                aria-label={`${game.title}, ${game.host}`}
+                aria-label={`${gameTitle(game)}, ${hostLine(game)}`}
                 className={pill}
                 data-sn-enabled
                 data-sn-focus-style={focusStyle}
@@ -1077,55 +1128,29 @@ export default function JoinPage() {
                 <span
                   className={clsx(
                     'size-6 shrink-0',
-                    pending === normalizeCode(game.code) ? 'icon-[svg-spinners--180-ring]' : 'icon-[mdi--play]',
+                    pending === game.code ? 'icon-[svg-spinners--180-ring]' : 'icon-[mdi--play]',
                   )}
                 />
                 <span className='min-w-0 text-left'>
-                  <span className='block truncate font-semibold'>
-                    {isNASCode(game.code) ? serverGameTitle(game.title) : game.title}
-                  </span>
-                  <span className='block truncate text-sm text-white/70'>{game.host}</span>
+                  <span className='block truncate font-semibold'>{gameTitle(game)}</span>
+                  <span className='block truncate text-sm text-white/70'>{hostLine(game)}</span>
                 </span>
               </button>
             ))}
-            {games?.length === 0 ? <p className='text-center text-white/70'>{t('playTogether.noGames')}</p> : null}
-          </div>
-
-          <form className='flex flex-col items-center gap-3 border-t border-white/15 pt-5' onSubmit={handleCode}>
-            <label className='flex flex-col items-center gap-2'>
-              <span className='text-sm text-white/70'>{t('playTogether.orCode')}</span>
-              <input
-                aria-describedby={failure?.typed ? 'guest-code-failure' : undefined}
-                aria-invalid={failure?.typed ? true : undefined}
-                autoCapitalize='characters'
-                autoComplete='off'
-                autoCorrect='off'
-                className='h-12 w-48 rounded-lg border border-solid border-white/60 bg-black text-center font-mono text-2xl tracking-[0.3em] uppercase'
-                data-testid='guest-code'
-                maxLength={codeLength + 1}
-                onChange={(event) => setCode(event.target.value)}
-                readOnly={Boolean(pending)}
-                spellCheck={false}
-                value={code}
-              />
-            </label>
-            {failure?.typed ? (
-              <p className='text-center text-[#ffc46b]' id='guest-code-failure' role='alert'>
-                {t(failure.words)}
+            {games === undefined && !listFailed ? (
+              <output aria-label={t('join.loadingGames')} className='self-center'>
+                <span className='icon-[svg-spinners--180-ring] block size-6' />
+              </output>
+            ) : null}
+            {listFailed ? (
+              <p className='text-center text-[#ffc46b]' data-testid='guest-list-failed' role='alert'>
+                {t('join.listFailed')}
               </p>
             ) : null}
-            <button
-              className={pill}
-              data-testid='guest-join'
-              disabled={Boolean(pending) || code.replaceAll(/\s/gu, '').length < codeLength}
-              type='submit'
-            >
-              {pending && pending === normalizeCode(code) ? (
-                <span className='icon-[svg-spinners--180-ring] size-5' />
-              ) : null}
-              {t('playTogether.joinWithCode')}
-            </button>
-          </form>
+            {games?.length === 0 && !listFailed ? (
+              <p className='text-center text-white/70'>{t('playTogether.noGames')}</p>
+            ) : null}
+          </div>
         </div>
       )}
 

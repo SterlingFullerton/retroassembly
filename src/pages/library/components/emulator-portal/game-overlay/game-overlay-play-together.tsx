@@ -8,8 +8,8 @@ import { useSharing } from '#@/pages/library/hooks/use-play-together.ts'
 import { useRom } from '#@/pages/library/hooks/use-rom.ts'
 import { getRomGoodcodes } from '#@/utils/client/library.ts'
 
-// Playing together, from the host's side: in the pause menu's Play together page, a button that shares the running game and
-// shows the code a guest joins by
+// Playing together, from the host's side: in the pause menu's Play together page, a button that shares the running game,
+// which lists it in Join a game for a guest to join
 
 const button =
   'flex h-12 shrink-0 items-center gap-3 rounded-full border border-solid border-white bg-black/30 px-4 text-white transition-colors hover:bg-white/15'
@@ -50,19 +50,9 @@ export function GameOverlayPlayTogether() {
   const idle = sharing.stage === 'idle' || sharing.stage === 'failed'
   return (
     <section className='game-overlay-peek-dim flex flex-col gap-2' data-testid='play-together'>
-      {sharing.stage === 'inviting' && !sharing.listed ? (
-        <div>
-          <div className='text-sm text-white/70'>{t('playTogether.codeFor')}</div>
-          <div className='font-mono text-3xl font-semibold tracking-[0.3em]' data-testid='play-together-code'>
-            {sharing.code}
-          </div>
-        </div>
-      ) : null}
       {sharing.stage === 'inviting' ? (
         <div className='text-sm text-white/70' data-testid='play-together-waiting'>
-          {sharing.listed
-            ? t('playTogether.waitingListed', { joinGame: t('nav.joinGame') })
-            : t('playTogether.waitingCode')}
+          {t('playTogether.waitingListed', { joinGame: t('nav.joinGame') })}
         </div>
       ) : null}
       {sharing.stage === 'connected' ? (

@@ -96,7 +96,7 @@ export interface ApiRoutes {
     cores: { $get: Endpoint<NoInput, string[]> }
     $post: Endpoint<
       { json: { controls: string; core: string; linked?: boolean; rom: string; saveFileType?: string } },
-      { code: string; friendCode?: string }
+      { code: string }
     >
   }
   play_together: {
@@ -121,9 +121,19 @@ export interface ApiRoutes {
           $post: Endpoint<{ json: { answer: string; place?: string }; param: { code: string } }, true>
         }
       }
-      $get: Endpoint<NoInput, { code: string; controls: string; host: string; title: string }[]>
+      $get: Endpoint<
+        NoInput,
+        {
+          code: string
+          controls: string
+          host: string
+          /** The second console of a linked pair on the server, listed for a friend until one joins it */
+          secondConsole?: boolean
+          title: string
+        }[]
+      >
       $post: Endpoint<
-        { json: { controls: string; core?: string; listed: boolean; offer: string; platform?: string; title: string } },
+        { json: { controls: string; core?: string; offer: string; platform?: string; title: string } },
         { code: string }
       >
     }

@@ -97,6 +97,7 @@ func TestLinkedDSGamesOnTheNAS(t *testing.T) {
 	api := newAPI(t)
 	owner := api.register(t, "owner")
 	friend := api.register(t, "friend")
+	stranger := api.register(t, "stranger")
 
 	// Only a DS game links
 	nes := owner.addGame("Balloon Fight (U) [!].nes")
@@ -117,7 +118,7 @@ func TestLinkedDSGamesOnTheNAS(t *testing.T) {
 	var codes map[string]string
 	start := map[string]any{"controls": "ds", "core": "desmume", "linked": true, "rom": ds.ID, "saveFileType": "dsv"}
 	owner.expectJSON(http.StatusOK, &codes, owner.json(http.MethodPost, "/api/v1/nas_games", start))
-	if codes["code"] != "0AAAAA" || codes["friendCode"] != "0BBBBB" {
+	if codes["code"] != "0AAAAA" || len(codes) != 1 {
 		t.Fatalf("codes %+v", codes)
 	}
 	asked := nas.starts[0]
@@ -134,27 +135,46 @@ func TestLinkedDSGamesOnTheNAS(t *testing.T) {
 
 	// Pressed again, the starter's console is joined again rather than another pair started
 	owner.expectJSON(http.StatusOK, &codes, owner.json(http.MethodPost, "/api/v1/nas_games", start))
-	if codes["code"] != "0AAAAA" || codes["friendCode"] != "0BBBBB" || len(nas.starts) != 1 {
+	if codes["code"] != "0AAAAA" || len(nas.starts) != 1 {
 		t.Fatalf("pressed again: %+v, %d starts", codes, len(nas.starts))
 	}
 
-	// Join a game lists neither console: the friend joins theirs with its code
-	var listed []map[string]string
+	// Join a game lists the friend's console, as the second one, until someone joins it; never the starter's, and not
+	// to the starter
+	var listed []map[string]any
 	friend.expectJSON(http.StatusOK, &listed, friend.get("/api/v1/play_together/invitations"))
-	if len(listed) != 0 {
+	if len(listed) != 1 || listed[0]["code"] != "0BBBBB" || listed[0]["secondConsole"] != true || listed[0]["host"] != "owner" {
 		t.Fatalf("listed %+v", listed)
 	}
-	// The starter's console tells them the friend's code; both say they're linked
+	owner.expectJSON(http.StatusOK, &listed, owner.get("/api/v1/play_together/invitations"))
+	if len(listed) != 0 {
+		t.Fatalf("listed to its starter %+v", listed)
+	}
+	// Both say they're linked
 	var found map[string]any
 	owner.expectJSON(http.StatusOK, &found, owner.get("/api/v1/play_together/invitations/0aaaaa"))
-	if found["linked"] != true || found["friendCode"] != "0BBBBB" {
+	if found["linked"] != true {
 		t.Fatalf("the starter's console %+v", found)
 	}
 	found = nil
 	friend.expectJSON(http.StatusOK, &found, friend.get("/api/v1/play_together/invitations/0bbbbb"))
-	if found["linked"] != true || found["friendCode"] != nil {
+	if found["linked"] != true {
 		t.Fatalf("the friend's console %+v", found)
 	}
+	// Joined, it's the friend's: still listed to them, to come back to, and to nobody else, who's told it's taken
+	friend.expectJSON(http.StatusOK, &listed, friend.get("/api/v1/play_together/invitations"))
+	if len(listed) != 1 || listed[0]["code"] != "0BBBBB" {
+		t.Fatalf("listed to the friend once joined %+v", listed)
+	}
+	stranger.expectJSON(http.StatusOK, &listed, stranger.get("/api/v1/play_together/invitations"))
+	if len(listed) != 0 {
+		t.Fatalf("listed to someone else once joined %+v", listed)
+	}
+	said := failureOf(t, stranger.expect(http.StatusConflict, stranger.get("/api/v1/play_together/invitations/0bbbbb")))
+	if said["code"] != "server_second_taken" {
+		t.Fatalf("someone else joining the taken console: %+v", said)
+	}
+	friend.expect(http.StatusOK, friend.get("/api/v1/play_together/invitations/0bbbbb"))
 	// The friend has the game in the library they use, with no save of it yet: their console keeps its blank one, and
 	// what's made of it is kept for them
 	if given := nas.given["bbbbb"]; len(given) != 1 || given[0]["save"] != nil {

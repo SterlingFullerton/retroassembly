@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { failureWordsFor, isGameGone, isNASCode, normalizeCode } from '#@/emulator/nas-games.ts'
+import { failureWordsFor, isGameGone, isNASCode } from '#@/emulator/nas-games.ts'
 import { standardButton } from '#@/input/guest-pad.ts'
 import { holdsShortcut, remapController, serverGameTitle } from '#@/pages/library/join/controller.ts'
 
@@ -16,9 +16,8 @@ function heldIn(source: { buttons?: readonly { pressed: boolean }[] } | undefine
 }
 
 await describe('the join page', async () => {
-  await it('reads a letter O in a code as the zero a game on the server starts with', () => {
-    assert.equal(normalizeCode(' ok7m 2p'), '0K7M2P')
-    assert.ok(isNASCode('OK7M2P'))
+  await it('tells a game on the server by the zero its code starts with', () => {
+    assert.ok(isNASCode('0K7M2P'))
     assert.ok(!isNASCode('K7M2PQ'))
   })
 

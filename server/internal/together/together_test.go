@@ -200,11 +200,8 @@ func TestGamesShownToEveryone(t *testing.T) {
 		t.Fatalf("nothing shared: %+v", list)
 	}
 
-	shown := Invitation{Controls: "nes", Host: "ann", Listed: true, Offer: "an offer", Title: "Balloon Fight"}
+	shown := Invitation{Controls: "nes", Host: "ann", Offer: "an offer", Title: "Balloon Fight"}
 	first, _ := invitations.Open("ann", shown)
-	now = now.Add(time.Second)
-	// One that asks for its code isn't shown
-	hidden, _ := invitations.Open("bob", Invitation{Host: "bob", Offer: "an offer", Title: "Contra"})
 	now = now.Add(time.Second)
 	later := shown
 	later.Host, later.Title = "cat", "Bubble Bobble"
@@ -214,10 +211,6 @@ func TestGamesShownToEveryone(t *testing.T) {
 	if len(list) != 2 || list[0] != (Listing{Code: first, Controls: "nes", Host: "ann", Title: "Balloon Fight"}) ||
 		list[1].Code != second || list[1].Title != "Bubble Bobble" {
 		t.Fatalf("list %+v", list)
-	}
-	// Its code still finds the hidden one
-	if found, err := invitations.Find(hidden, guest); err != nil || found.Title != "Contra" {
-		t.Fatalf("hidden: %+v, %v", found, err)
 	}
 
 	// A game someone has joined is no longer offered
@@ -237,5 +230,29 @@ func TestNormalize(t *testing.T) {
 		if got := Normalize(typed); got != kept {
 			t.Errorf("Normalize(%q) = %q, want %q", typed, got, kept)
 		}
+	}
+}
+
+// A guest who found a game and went without answering gives it back, for someone else to join at once
+func TestGuestGivesBack(t *testing.T) {
+	invitations := New()
+	code, _ := invitations.Open("host", Invitation{Host: "host", Offer: "an offer", Title: "Contra"})
+	if _, err := invitations.Find(code, guest); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := invitations.Find(code, other); !errors.Is(err, ErrJoining) {
+		t.Fatalf("found while held: %v", err)
+	}
+	// Someone else can't give it back for them, nor take it away
+	invitations.Close(code, other.ID)
+	if _, err := invitations.Find(code, other); !errors.Is(err, ErrJoining) {
+		t.Fatalf("given back by someone else: %v", err)
+	}
+	invitations.Close(code, guest.ID)
+	if _, err := invitations.Find(code, other); err != nil {
+		t.Fatalf("not given back: %v", err)
+	}
+	if len(invitations.List()) != 1 {
+		t.Fatal("the host's invitation went with the guest")
 	}
 }

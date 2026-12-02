@@ -1,22 +1,15 @@
 import { attemptAsync } from 'es-toolkit'
 import type { Nostalgist } from 'nostalgist'
-import { createDeviceSwitch } from '#@/utils/client/device-switch.ts'
 import { type Answer, getOwnAddress, type Invitation, invite } from './play-together-signal.ts'
 import { hostGame, type HostOptions } from './play-together.ts'
 
-// The game this device is sharing, if it is: one at a time, from the moment the host asks for a code until they stop
+// The game this device is sharing, if it is: one at a time, from the moment the host shares it until they stop
 // or leave the game. It outlives the pause menu that started it, so it's kept here and not in the menu
-
-/**
- * Whether a guest must be told a code to join. Off, the game is shown to everyone signed in, which suits a household:
- * a code is awkward to type with a controller. It's this device's own choice
- */
-export const joinCodeSwitch = createDeviceSwitch('retroassembly-play-together-code')
 
 export type Sharing =
   | { stage: 'failed' | 'idle' | 'starting' }
-  /** Waiting for a guest: one who's told `code`, or with the game listed, anyone signed in */
-  | { code: string; listed: boolean; stage: 'inviting' }
+  /** Waiting for a guest: the game is listed in Join a game for anyone signed in */
+  | { stage: 'inviting' }
   /** A guest has joined, as `player` (counting from 1), and by their username when the server says */
   | { guest?: string; player: number; stage: 'connected' }
 
@@ -34,12 +27,7 @@ export interface ShareOptions {
 export interface SharingParts {
   getOwnAddress: () => Promise<string>
   hostGame: (options: HostOptions) => Pick<ReturnType<typeof hostGame>, 'accept' | 'close' | 'connection' | 'offer'>
-  invite: (
-    invitation: Invitation,
-    listed: boolean,
-  ) => Promise<{ answer: Promise<Answer>; code: string; withdraw: () => Promise<void> }>
-  /** Whether the game is shown to everyone signed in, rather than found by its code alone */
-  isListed: () => boolean
+  invite: (invitation: Invitation) => Promise<{ answer: Promise<Answer>; withdraw: () => Promise<void> }>
 }
 
 /** One device's sharing: what it is now, and the ways to start and stop it */
@@ -85,7 +73,7 @@ export function createSharing(parts: SharingParts) {
     }
   }
 
-  /** Shares the game `emulator` runs with one guest, who joins by the code this arrives at */
+  /** Shares the game `emulator` runs with one guest, who joins it from Join a game */
   async function startSharing({ controls, core, emulator, platform, title }: ShareOptions) {
     stopSharing()
     set({ stage: 'starting' })
@@ -109,7 +97,6 @@ export function createSharing(parts: SharingParts) {
       }
     }
     try {
-      const listed = parts.isListed()
       const reachableAt = await parts.getOwnAddress()
       if (stopped) {
         return
@@ -125,10 +112,10 @@ export function createSharing(parts: SharingParts) {
             set({ guest, player, stage: 'connected' })
           } else if (connected || sharing.stage !== 'connected') {
             // Every controller's place is taken, or the guest answered but their device couldn't reach this one: the
-            // code is spent, and the host can invite again
+            // invitation is spent, and the host can invite again
             fail()
           } else {
-            // A guest who leaves ends the sharing: the code they joined by is spent
+            // A guest who leaves ends the sharing: the invitation they joined by is spent
             stopSharing()
           }
         },
@@ -139,14 +126,14 @@ export function createSharing(parts: SharingParts) {
       if (stopped) {
         return
       }
-      invitation = await parts.invite({ controls, core, offer, platform, title }, listed)
+      invitation = await parts.invite({ controls, core, offer, platform, title })
       if (stopped) {
         await invitation.withdraw()
         // Its answer, which can no longer come, is let go
         await attemptAsync(async () => await invitation?.answer)
         return
       }
-      set({ code: invitation.code, listed, stage: 'inviting' })
+      set({ stage: 'inviting' })
       const answered = await invitation.answer
       if (stopped) {
         return
@@ -165,5 +152,4 @@ export const { getSharing, getSharingConnection, startSharing, stopSharing, subs
   getOwnAddress,
   hostGame,
   invite,
-  isListed: () => !joinCodeSwitch.isEnabled(),
 })

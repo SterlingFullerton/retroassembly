@@ -50,7 +50,6 @@ function fakeParts() {
       invitations.push(invitation)
       return {
         answer: invitation.answer.promise,
-        code: `CODE${invitations.length}`,
         withdraw() {
           invitation.withdrawn = true
           invitation.answer.reject(new Error('withdrawn'))
@@ -58,7 +57,6 @@ function fakeParts() {
         },
       }
     },
-    isListed: () => false,
   }
   return { address, hosts, invitations, invited, parts }
 }
@@ -72,14 +70,14 @@ const game = {
 } satisfies ShareOptions
 
 await describe('sharing a game', async () => {
-  await it('shows the code, then who joined and as which player', async () => {
+  await it('waits for a guest, then shows who joined and as which player', async () => {
     const { address, hosts, invitations, invited, parts } = fakeParts()
     const sharing = createSharing(parts)
     const started = sharing.startSharing(game)
     address.resolve('')
     invited.resolve(undefined)
     await flush()
-    assert.deepEqual(sharing.getSharing(), { code: 'CODE1', listed: false, stage: 'inviting' })
+    assert.deepEqual(sharing.getSharing(), { stage: 'inviting' })
     invitations[0].answer.resolve({ answer: 'answer', guest: 'sam' })
     await started
     assert.equal(hosts[0].accepted, 'answer')
@@ -181,7 +179,7 @@ await describe('sharing a game', async () => {
     await flush()
     // The first guest's connection, closing, says they left
     hosts[0].onGuest(false)
-    assert.deepEqual(sharing.getSharing(), { code: 'CODE2', listed: false, stage: 'inviting' })
+    assert.deepEqual(sharing.getSharing(), { stage: 'inviting' })
     assert.equal(invitations[1].withdrawn, false)
     sharing.stopSharing()
     await second
@@ -211,7 +209,7 @@ await describe('waiting for a guest’s answer', async () => {
       assert.ok(next, `unexpected request to ${String(input)}`)
       return next()
     }
-    const invitation = await invite({ controls: 'snes', offer: 'offer', title: 'A game' }, false)
+    const invitation = await invite({ controls: 'snes', offer: 'offer', title: 'A game' })
     assert.deepEqual(await invitation.answer, { answer: 'answer', guest: 'sam' })
     assert.equal(answers.length, 0)
   })
@@ -219,7 +217,7 @@ await describe('waiting for a guest’s answer', async () => {
   await it('stops when the server no longer has the invitation', async () => {
     globalThis.fetch = (_input: RequestInfo | URL, init?: RequestInit) =>
       Promise.resolve(init?.method === 'POST' ? json({ code: 'CODE' }) : json({ message: 'Not found' }, 404))
-    const invitation = await invite({ controls: 'snes', offer: 'offer', title: 'A game' }, false)
+    const invitation = await invite({ controls: 'snes', offer: 'offer', title: 'A game' })
     await assert.rejects(invitation.answer)
   })
 })

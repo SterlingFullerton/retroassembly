@@ -58,6 +58,8 @@ var (
 		"Only players in the game can save or load its states")
 	errNASOneGame = failure.Coded(http.StatusConflict, "server_one_game",
 		"You already have a game on the server. Stop it first")
+	errNASSecondTaken = failure.Coded(http.StatusConflict, "server_second_taken",
+		"Someone else has joined the second console")
 	errNASSameGame = failure.Coded(http.StatusConflict, api.CodeAlreadyPlaying,
 		"You're already playing this game on the server")
 	errNASStarting       = failure.Coded(http.StatusTooManyRequests, "server_starting", "Your game is starting on the server")
@@ -77,7 +79,9 @@ type nasState struct {
 	joined sync.Map
 	// The players whose start of a game is under way
 	starting sync.Map
-	// The friends' consoles of linked pairs given their player's save, or being given it
+	// Who has taken each friend's console of a linked pair, by its id: it's theirs for the rest of the game
+	secondTaken sync.Map
+	// The friends' consoles being given their player's save, by id, so two joins at once give it once
 	giving sync.Map
 	// The games whose saves can't be kept, by id: not asked for them again
 	unkept sync.Map
@@ -127,9 +131,9 @@ func (s *Server) nasGame(ctx context.Context, id string) (nasgames.Game, error) 
 	return nasgames.Game{}, errNASGameNotFound
 }
 
-// nasListings are the games running on the NAS, as the list of games being shared shows them. None when the NAS
-// isn't set up or doesn't answer in time: the people's games are listed anyway
-func (s *Server) nasListings(ctx context.Context) []together.Listing {
+// nasListings are the games running on the NAS, as the list of games being shared shows them to user. None when the
+// NAS isn't set up or doesn't answer in time: the people's games are listed anyway
+func (s *Server) nasListings(ctx context.Context, user string) []together.Listing {
 	if s.nasGames == nil {
 		return nil
 	}
@@ -141,13 +145,15 @@ func (s *Server) nasListings(ctx context.Context) []together.Listing {
 	}
 	listings := make([]together.Listing, 0, len(games))
 	for _, game := range games {
-		// A linked pair isn't listed: the starter's console is joined from the game's page, and the friend's only with
-		// the code its starter gives them, as whoever joins it first is given their own save in it
-		if game.LinkedWith != "" {
+		// Of a linked pair, the starter's console is joined from the game's page, and isn't listed. The friend's is, to
+		// anyone but its starter, until someone has taken it; then only to them, to come back to
+		secondConsole := game.LinkedWith != "" && game.Console == 2
+		if game.LinkedWith != "" && (!secondConsole || game.StartedBy == user || !s.secondConsoleFor(game, user)) {
 			continue
 		}
 		listings = append(listings, together.Listing{
-			Code: nasCode(game.ID), Controls: game.Controls, Host: s.nasStarter(ctx, game), Title: game.Title,
+			Code: nasCode(game.ID), Controls: game.Controls, Host: s.nasStarter(ctx, game), SecondConsole: secondConsole,
+			Title: game.Title,
 		})
 	}
 	return listings
@@ -213,8 +219,15 @@ func (s *Server) findNASInvitation(w http.ResponseWriter, r *http.Request, scope
 		writeError(w, errNASPlacesWaiting)
 		return
 	}
-	if game.Console == 2 && game.KeepFor == nil && scope.User.ID != game.StartedBy {
-		s.giveFriendSave(context.WithoutCancel(r.Context()), scope, game)
+	// The friend's console of a linked pair is one player's: whoever takes it first, and then only them
+	if game.Console == 2 && game.LinkedWith != "" && scope.User.ID != game.StartedBy {
+		if !s.takeSecondConsole(game, scope.User.ID) {
+			writeError(w, errNASSecondTaken)
+			return
+		}
+		if game.KeepFor == nil {
+			s.giveFriendSave(context.WithoutCancel(r.Context()), scope, game)
+		}
 	}
 	player, offer, err := s.nasGames.Offer(r.Context(), id)
 	if err != nil {
@@ -228,9 +241,6 @@ func (s *Server) findNASInvitation(w http.ResponseWriter, r *http.Request, scope
 		Controls: game.Controls, Core: game.Core, Host: s.nasStarter(r.Context(), game), Linked: game.LinkedWith != "",
 		Offer: offer, Platform: game.Platform, StartedHere: game.StartedBy == scope.User.ID, Title: game.Title,
 	}
-	if game.Console == 1 && game.LinkedWith != "" {
-		invitation.FriendCode = nasCode(game.LinkedWith)
-	}
 	writeJSON(w, http.StatusOK, struct {
 		together.Invitation
 		// What the player's answer is sent with
@@ -238,12 +248,32 @@ func (s *Server) findNASInvitation(w http.ResponseWriter, r *http.Request, scope
 	}{invitation, token})
 }
 
+// secondConsoleFor is whether the friend's console of a linked pair is free for user: nobody has taken it, or they have
+func (s *Server) secondConsoleFor(game nasgames.Game, user string) bool {
+	if game.KeepFor != nil {
+		return game.KeepFor.User == user
+	}
+	if holder, taken := s.nas.secondTaken.Load(game.ID); taken {
+		return holder == user
+	}
+	return game.Players == 0
+}
+
+// takeSecondConsole takes the friend's console of a linked pair for user, if it's free for them
+func (s *Server) takeSecondConsole(game nasgames.Game, user string) bool {
+	if game.KeepFor != nil {
+		return game.KeepFor.User == user
+	}
+	holder, _ := s.nas.secondTaken.LoadOrStore(game.ID, user)
+	return holder == user
+}
+
 // giveFriendSave gives the friend joining a linked game's second console their own save of the game, from the copy
 // in their library, and has it kept for them. A friend without the game in their library plays from a blank save, which
 // isn't kept: for Download Play, a game on one console is enough. It's given once, to whoever joins the console first:
 // the service turns away a console given one already, or being started again with it
 func (s *Server) giveFriendSave(ctx context.Context, scope library.Scope, game nasgames.Game) {
-	if _, given := s.nas.giving.LoadOrStore(game.ID, true); given {
+	if _, giving := s.nas.giving.LoadOrStore(game.ID, true); giving {
 		return
 	}
 	var fileID, fileName, platform string
@@ -663,14 +693,9 @@ func (s *Server) linkedStartSave(ctx context.Context, scope library.Scope, rom s
 	return readNASStartSave(scope, latest)
 }
 
-// nasCodes is the code that joins a game, and for the starter's console of a linked pair, the code that joins the
-// friend's
+// nasCodes is the code that joins a game, for its starter's browser to join it by
 func nasCodes(game nasgames.Game) map[string]string {
-	codes := map[string]string{"code": nasCode(game.ID)}
-	if game.Console == 1 && game.LinkedWith != "" {
-		codes["friendCode"] = nasCode(game.LinkedWith)
-	}
-	return codes
+	return map[string]string{"code": nasCode(game.ID)}
 }
 
 // How long ending a game, and keeping its last save, may take before the player is answered

@@ -45,17 +45,9 @@ export async function stopNASGame(code: string) {
   await parseResponse(client.nas_games[':code'].$delete({ param: { code } }))
 }
 
-/**
- * A code as it was meant: without spaces, in capitals, and with the letter O read as the zero it can only be. No code
- * has an O, and only a game on the NAS's has a zero, at its start
- */
-export function normalizeCode(code: string) {
-  return code.replaceAll(/\s/gu, '').toUpperCase().replaceAll('O', '0')
-}
-
-/** Whether a code joins a game on the NAS: theirs start with a zero, which a person's never has */
+/** Whether a game's code, as the server gives it, is a game on the NAS's: theirs start with a zero, a person's never */
 export function isNASCode(code: string) {
-  return normalizeCode(code).startsWith('0')
+  return code.startsWith('0')
 }
 
 // What the app server says went wrong with a game on the server, by the stable code it gives with its message, as the
@@ -91,6 +83,7 @@ const failureWords: Record<string, string> = {
   server_save_too_large: saveProblem,
   server_save_unreadable: saveProblem,
   server_save_waiting: 'join.saveWaiting',
+  server_second_taken: 'join.secondTaken',
   server_start_timeout: serverDown,
   server_starting: busy,
   server_states_not_yours: notYours,

@@ -11,7 +11,7 @@ import (
 )
 
 // Playing a game together: the server introduces the host's browser and a guest's, which then talk to each other
-// directly (see the together package). Anyone signed in may host or join; the code is what lets a guest in
+// directly (see the together package). Anyone signed in may host, and join any game listed
 
 // How long a host's request for the guest's answer is held open before it's told to ask again. Short enough that
 // nothing between the browser and the server gives up on it first
@@ -29,8 +29,6 @@ func (s *Server) openInvitation(w http.ResponseWriter, r *http.Request, scope li
 	controls, controlsPresent := object["controls"]
 	core, corePresent := object["core"]
 	platform, platformPresent := object["platform"]
-	// Shown to everyone signed in unless the host asks for a code
-	listed, isBool := object["listed"].(bool)
 	coreName, _ := check.OptionalString("core", core, corePresent, 0, 64)
 	platformName, _ := check.OptionalString("platform", platform, platformPresent, 0, 64)
 	invitation := together.Invitation{
@@ -38,7 +36,6 @@ func (s *Server) openInvitation(w http.ResponseWriter, r *http.Request, scope li
 		Core:     coreName,
 		Platform: platformName,
 		Host:     scope.User.Username,
-		Listed:   listed || !isBool,
 		Offer:    check.String("offer", offer, present, 1),
 		Title:    check.String("title", title, titlePresent, 0),
 	}
@@ -116,9 +113,9 @@ func (s *Server) closeInvitation(w http.ResponseWriter, r *http.Request, scope l
 	writeJSON(w, http.StatusOK, nil)
 }
 
-// The games anyone signed in may join without a code: those people are sharing, then those running on the NAS
-func (s *Server) listInvitations(w http.ResponseWriter, r *http.Request, _ library.Scope) {
-	writeJSON(w, http.StatusOK, append(s.together.List(), s.nasListings(r.Context())...))
+// The games anyone signed in may join: those people are sharing, then those running on the NAS
+func (s *Server) listInvitations(w http.ResponseWriter, r *http.Request, scope library.Scope) {
+	writeJSON(w, http.StatusOK, append(s.together.List(), s.nasListings(r.Context(), scope.User.ID)...))
 }
 
 // The address the request came from, as the server sees it. Two browsers that both reach the server can usually reach
