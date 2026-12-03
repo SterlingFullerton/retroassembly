@@ -17,7 +17,9 @@ import {
   readGameSaveFolder,
   replaceAutoState,
   restoreGameSave,
+  readShaderList,
   restoreGameSaveFolder,
+  restoreShaderList,
   setDualShockController,
   skipAutoState,
   startWithoutCamera,
@@ -38,6 +40,7 @@ import { connectOnScreenGamepad, disconnectOnScreenGamepad } from '#@/emulator/o
 import { type SaveFiles, unzipSaveFiles } from '#@/emulator/save-folder.ts'
 import { saveQueue } from '#@/emulator/save-queue.ts'
 import { getSessionPhase } from '#@/emulator/session.ts'
+import { keepShaderList, loadShaderList } from '#@/emulator/shader-list.ts'
 import { buildInputConfig } from '#@/input/build-input-config.ts'
 import {
   useEmulatorLaunched,
@@ -698,6 +701,9 @@ export function useEmulatorSessionController({
     } else if (save) {
       restoreGameSave(emulator, save)
     }
+    if (launchProfile.shaderList) {
+      restoreShaderList(emulator, loadShaderList(rom.fileId))
+    }
     withStateRef.current = Boolean(withState) && !chosen
     setCurrentDisc(discs[0]?.number ?? 1)
 
@@ -736,6 +742,13 @@ export function useEmulatorSessionController({
    * Reads the game's own save and, when it changed, keeps it through the save queue. The save is read before this
    * returns its promise, so a page being hidden or a game being exited has it already
    */
+  /** Keeps the list of shaders the game has used so far, for the next start (see emulator/shader-list.ts) */
+  function keepShaders() {
+    if (emulator && rom && launchProfile.shaderList) {
+      keepShaderList(rom.fileId, readShaderList(emulator))
+    }
+  }
+
   function keepGameSave() {
     if (!emulator || !rom || !core || !['paused', 'running'].includes(emulator.getStatus())) {
       return Promise.resolve()
@@ -865,6 +878,7 @@ export function useEmulatorSessionController({
     exitingRef.current = true
     setExiting(true)
     // Read before the emulator shuts down; uploaded while the rest of the exit goes on
+    keepShaders()
     const keeping = keepGameSave()
     try {
       try {

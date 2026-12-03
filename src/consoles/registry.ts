@@ -54,6 +54,7 @@ export interface ResolvedConsole {
     nudgeAfterStart: boolean
     rewindBufferSize: number
     runAhead: boolean
+    shaderList: boolean
     stickAxes: 'both' | 'left' | null
     threads: boolean
   }
@@ -83,6 +84,7 @@ export function resolveConsole(platform: string, core: string): ResolvedConsole 
       nudgeAfterStart: Boolean(launch.nudgeAfterStart),
       rewindBufferSize: launch.heavy ? 100 : 20,
       runAhead: !launch.heavy,
+      shaderList: Boolean(launch.shaderList),
       stickAxes: launch.stickAxes ?? null,
       threads: Boolean(launch.threads),
     },

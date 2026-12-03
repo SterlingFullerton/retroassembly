@@ -1,3 +1,21 @@
+diff --git a/GLideN64/src/Combiner.cpp b/GLideN64/src/Combiner.cpp
+index 7cadc5e..c3fc8ba 100644
+--- a/GLideN64/src/Combiner.cpp
++++ b/GLideN64/src/Combiner.cpp
+@@ -302,6 +302,13 @@ void CombinerInfo::setCombine(u64 _mux )
+ 		m_pCurrent = Combiner_Compile(key);
+ 		m_pCurrent->update(true);
+ 		m_combiners[m_pCurrent->getKey()] = m_pCurrent;
++#ifdef EMSCRIPTEN
++		// In a browser the game is closed without the plugin shutting down, so the keys of the shaders it has
++		// compiled are written as each new one is: the page keeps the file, and gives it back at the next start,
++		// when they're all compiled before the game runs rather than each stalling a frame the first time it's drawn
++		if (config.generalEmulation.enableShadersStorage != 0)
++			_saveShadersStorage();
++#endif
+ 	}
+ 	m_bChanged = true;
+ }
 diff --git a/GLideN64/src/Graphics/OpenGLContext/GLSL/glsl_CombinerProgramBuilderCommon.cpp b/GLideN64/src/Graphics/OpenGLContext/GLSL/glsl_CombinerProgramBuilderCommon.cpp
 index a4c52ed..5060ebf 100644
 --- a/GLideN64/src/Graphics/OpenGLContext/GLSL/glsl_CombinerProgramBuilderCommon.cpp
@@ -48,8 +66,76 @@ index 1595ec7..47b7b0d 100644
  			}
  
  			void signal() AE_NO_TSAN
+diff --git a/GLideN64/src/Graphics/OpenGLContext/opengl_BufferManipulationObjectFactory.cpp b/GLideN64/src/Graphics/OpenGLContext/opengl_BufferManipulationObjectFactory.cpp
+index ffbcde6..2855b4c 100644
+--- a/GLideN64/src/Graphics/OpenGLContext/opengl_BufferManipulationObjectFactory.cpp
++++ b/GLideN64/src/Graphics/OpenGLContext/opengl_BufferManipulationObjectFactory.cpp
+@@ -438,6 +438,9 @@ BlitFramebuffers * BufferManipulationObjectFactory::getBlitFramebuffers() const
+ 
+ CreatePixelReadBuffer * BufferManipulationObjectFactory::createPixelReadBuffer() const
+ {
++#ifdef EMSCRIPTEN
++	return nullptr;
++#endif
+ 	if (m_glInfo.isGLES2)
+ 		return nullptr;
+ 
+diff --git a/GLideN64/src/Graphics/OpenGLContext/opengl_BufferedDrawer.cpp b/GLideN64/src/Graphics/OpenGLContext/opengl_BufferedDrawer.cpp
+index bf781a2..0f2dcee 100644
+--- a/GLideN64/src/Graphics/OpenGLContext/opengl_BufferedDrawer.cpp
++++ b/GLideN64/src/Graphics/OpenGLContext/opengl_BufferedDrawer.cpp
+@@ -91,9 +91,13 @@ void BufferedDrawer::_updateBuffer(Buffer & _buffer, u32 _count, u32 _dataSize,
+ 		memcpy(&_buffer.data[_buffer.offset], _data, _dataSize);
+ 	} else {
+ 		m_bindBuffer->bind(Parameter(_buffer.type), ObjectHandle(_buffer.handle));
++#ifdef EMSCRIPTEN
++		glBufferSubData(_buffer.type, _buffer.offset, _dataSize, _data);
++#else
+ 		void* buffer_pointer = glMapBufferRange(_buffer.type, _buffer.offset, _dataSize, GL_MAP_WRITE_BIT | GL_MAP_UNSYNCHRONIZED_BIT);
+ 		memcpy(buffer_pointer, _data, _dataSize);
+ 		glUnmapBuffer(_buffer.type);
++#endif
+ 	}
+ 
+ 	_buffer.offset += _dataSize;
+diff --git a/GLideN64/src/Graphics/OpenGLContext/opengl_ContextImpl.cpp b/GLideN64/src/Graphics/OpenGLContext/opengl_ContextImpl.cpp
+index 0d80351..010869a 100644
+--- a/GLideN64/src/Graphics/OpenGLContext/opengl_ContextImpl.cpp
++++ b/GLideN64/src/Graphics/OpenGLContext/opengl_ContextImpl.cpp
+@@ -379,6 +379,9 @@ graphics::PixelReadBuffer * ContextImpl::createPixelReadBuffer(size_t _sizeInByt
+ 
+ graphics::ColorBufferReader * ContextImpl::createColorBufferReader(CachedTexture * _pTexture)
+ {
++#ifdef EMSCRIPTEN
++	return new ColorBufferReaderWithReadPixels(_pTexture);
++#else
+ #if defined(EGL) && defined(OS_ANDROID)
+ 	if (m_glInfo.eglImage)
+ 		return new ColorBufferReaderWithEGLImage(_pTexture, m_cachedFunctions->getCachedBindTexture());
+@@ -391,6 +394,7 @@ graphics::ColorBufferReader * ContextImpl::createColorBufferReader(CachedTexture
+ 		return new ColorBufferReaderWithPixelBuffer(_pTexture, m_cachedFunctions->getCachedBindBuffer());
+ 
+ 	return new ColorBufferReaderWithReadPixels(_pTexture);
++#endif
+ }
+ 
+ /*---------------Shaders-------------*/
+diff --git a/GLideN64/src/Graphics/OpenGLContext/opengl_GLInfo.cpp b/GLideN64/src/Graphics/OpenGLContext/opengl_GLInfo.cpp
+index c1e51b5..2bc475a 100644
+--- a/GLideN64/src/Graphics/OpenGLContext/opengl_GLInfo.cpp
++++ b/GLideN64/src/Graphics/OpenGLContext/opengl_GLInfo.cpp
+@@ -136,6 +136,9 @@ void GLInfo::init() {
+ 
+ 	bufferStorage = (!isGLESX && (numericVersion >= 44)) || Utils::isExtensionSupported(*this, "GL_ARB_buffer_storage") ||
+ 			Utils::isExtensionSupported(*this, "GL_EXT_buffer_storage");
++#ifdef EMSCRIPTEN
++	bufferStorage = false;
++#endif
+ 
+ 	texStorage = (isGLESX && (numericVersion >= 30)) || (!isGLESX && numericVersion >= 42) ||
+ 			Utils::isExtensionSupported(*this, "GL_ARB_texture_storage");
 diff --git a/Makefile b/Makefile
-index a817054..dc309dd 100644
+index 2443f80..6c4c860 100644
 --- a/Makefile
 +++ b/Makefile
 @@ -543,32 +543,11 @@ else ifneq (,$(findstring android,$(platform)))
@@ -88,7 +174,7 @@ index a817054..dc309dd 100644
     CC = emcc
     CXX = em++
     HAVE_NEON = 0
-@@ -657,6 +636,11 @@ endif
+@@ -664,6 +643,11 @@ endif
  # Use -fcommon
  CPUOPTS += -fcommon
  
@@ -100,7 +186,7 @@ index a817054..dc309dd 100644
  # set C/C++ standard to use
  CFLAGS += -std=gnu11 -D_CRT_SECURE_NO_WARNINGS -Wno-discarded-qualifiers
  CXXFLAGS += -std=gnu++11 -D_CRT_SECURE_NO_WARNINGS
-@@ -709,6 +693,9 @@ $(AWK_DEST_DIR)/asm_defines_nasm.h: $(ASM_DEFINES_OBJ)
+@@ -716,6 +700,9 @@ $(AWK_DEST_DIR)/asm_defines_nasm.h: $(ASM_DEFINES_OBJ)
  %.o: %.c
  	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
  
@@ -131,70 +217,6 @@ index 72aef3a..ded727a 100644
 +ifneq ($(STATIC_LINKING), 1)
  SOURCES_C += $(LIBRETRO_COMM_DIR)/glsym/rglgen.c
 +endif
-diff --git a/libretro-common/libco/libco.c b/libretro-common/libco/libco.c
-index e73003e..54b6f6b 100644
---- a/libretro-common/libco/libco.c
-+++ b/libretro-common/libco/libco.c
-@@ -21,7 +21,9 @@ void genode_free_secondary_stack(void *stack);
-     #include "fiber.c"
-   #endif
- #elif defined __GNUC__
--  #ifdef _WIN32
-+  #ifdef EMSCRIPTEN
-+    #include "emscripten_fiber.c"
-+  #elif defined _WIN32
-     #include "fiber.c"
-   #elif defined __i386__
-     #include "x86.c"
-diff --git a/libretro/libretro.c b/libretro/libretro.c
-index 7665666..2750f2a 100644
---- a/libretro/libretro.c
-+++ b/libretro/libretro.c
-@@ -445,7 +445,11 @@ static void emu_step_initialize(void)
-     plugin_connect_all();
- }
- 
-+#ifdef EMSCRIPTEN
-+static void EmuThreadFunction(void)
-+#else
- static void* EmuThreadFunction(void* param)
-+#endif
- {
-     uint32_t netplay_port = 0;
-     uint16_t netplay_player = 1;
-@@ -489,7 +493,11 @@ static void* EmuThreadFunction(void* param)
-         emuThreadRunning = false;
-     }
- 
-+#ifdef EMSCRIPTEN
-+    return;
-+#else
-     return NULL;
-+#endif
- }
- 
- static void reinit_gfx_plugin(void)
-@@ -2052,11 +2060,15 @@ void retro_run (void)
-     {
-        if(EnableThreadedRenderer)
-        {
--          if(!emuThreadRunning)
--          {
--             pthread_create(&emuThread, NULL, &EmuThreadFunction, NULL);
--             emuThreadRunning = true;
--          }
-+           if(!emuThreadRunning)
-+           {
-+#ifdef EMSCRIPTEN
-+              pthread_create(&emuThread, NULL, (void* (*)(void*))&EmuThreadFunction, NULL);
-+#else
-+              pthread_create(&emuThread, NULL, &EmuThreadFunction, NULL);
-+#endif
-+              emuThreadRunning = true;
-+           }
-        }
-        
-        glsm_ctl(GLSM_CTL_STATE_BIND, NULL);
 diff --git a/libretro-common/libco/emscripten_fiber.c b/libretro-common/libco/emscripten_fiber.c
 new file mode 100644
 index 0000000..c154e6d
@@ -265,73 +287,89 @@ index 0000000..c154e6d
 +
 +   emscripten_fiber_swap(old_fiber, co_active_);
 +}
-diff --git a/GLideN64/src/Graphics/OpenGLContext/opengl_BufferedDrawer.cpp b/GLideN64/src/Graphics/OpenGLContext/opengl_BufferedDrawer.cpp
---- a/GLideN64/src/Graphics/OpenGLContext/opengl_BufferedDrawer.cpp
-+++ b/GLideN64/src/Graphics/OpenGLContext/opengl_BufferedDrawer.cpp
-@@ -91,9 +91,13 @@ void BufferedDrawer::_updateBuffer(Buffer & _buffer, u32 _count, u32 _dataSize,
- 		memcpy(&_buffer.data[_buffer.offset], _data, _dataSize);
- 	} else {
- 		m_bindBuffer->bind(Parameter(_buffer.type), ObjectHandle(_buffer.handle));
+diff --git a/libretro-common/libco/libco.c b/libretro-common/libco/libco.c
+index e73003e..54b6f6b 100644
+--- a/libretro-common/libco/libco.c
++++ b/libretro-common/libco/libco.c
+@@ -21,7 +21,9 @@ void genode_free_secondary_stack(void *stack);
+     #include "fiber.c"
+   #endif
+ #elif defined __GNUC__
+-  #ifdef _WIN32
++  #ifdef EMSCRIPTEN
++    #include "emscripten_fiber.c"
++  #elif defined _WIN32
+     #include "fiber.c"
+   #elif defined __i386__
+     #include "x86.c"
+diff --git a/libretro/libretro.c b/libretro/libretro.c
+index 7665666..6d1c60d 100644
+--- a/libretro/libretro.c
++++ b/libretro/libretro.c
+@@ -189,7 +189,13 @@ uint32_t txFilterIgnoreBG = 0;
+ uint32_t EnableFXAA = 0;
+ uint32_t MultiSampling = 0;
+ uint32_t EnableFragmentDepthWrite = 0;
 +#ifdef EMSCRIPTEN
-+		glBufferSubData(_buffer.type, _buffer.offset, _dataSize, _data);
++// GLES builds leave "Cache GPU Shaders" out of their options, so it's never set: on in a browser, where the list of
++// shaders a game uses is kept by the page and compiled at the start (see GLideN64's CombinerInfo::setCombine)
++uint32_t EnableShadersStorage = 1;
 +#else
- 		void* buffer_pointer = glMapBufferRange(_buffer.type, _buffer.offset, _dataSize, GL_MAP_WRITE_BIT | GL_MAP_UNSYNCHRONIZED_BIT);
- 		memcpy(buffer_pointer, _data, _dataSize);
- 		glUnmapBuffer(_buffer.type);
+ uint32_t EnableShadersStorage = 0;
 +#endif
- 	}
+ uint32_t EnableTextureCache = 0;
+ uint32_t EnableFBEmulation = 0;
+ uint32_t EnableFrameDuping = 0;
+@@ -445,7 +451,11 @@ static void emu_step_initialize(void)
+     plugin_connect_all();
+ }
  
- 	_buffer.offset += _dataSize;
-diff --git a/GLideN64/src/Graphics/OpenGLContext/opengl_GLInfo.cpp b/GLideN64/src/Graphics/OpenGLContext/opengl_GLInfo.cpp
---- a/GLideN64/src/Graphics/OpenGLContext/opengl_GLInfo.cpp
-+++ b/GLideN64/src/Graphics/OpenGLContext/opengl_GLInfo.cpp
-@@ -136,5 +136,8 @@ void GLInfo::init()
- 	bufferStorage = (!isGLESX && (numericVersion >= 44)) || Utils::isExtensionSupported(*this, "GL_ARB_buffer_storage") ||
- 			Utils::isExtensionSupported(*this, "GL_EXT_buffer_storage");
 +#ifdef EMSCRIPTEN
-+	bufferStorage = false;
-+#endif
- 
- 	texStorage = (isGLESX && (numericVersion >= 30)) || (!isGLESX && numericVersion >= 42) ||
- 			Utils::isExtensionSupported(*this, "GL_ARB_texture_storage");
-diff --git a/GLideN64/src/Graphics/OpenGLContext/opengl_BufferManipulationObjectFactory.cpp b/GLideN64/src/Graphics/OpenGLContext/opengl_BufferManipulationObjectFactory.cpp
---- a/GLideN64/src/Graphics/OpenGLContext/opengl_BufferManipulationObjectFactory.cpp
-+++ b/GLideN64/src/Graphics/OpenGLContext/opengl_BufferManipulationObjectFactory.cpp
-@@ -438,7 +438,10 @@ BlitFramebuffers * BufferManipulationObjectFactory::getBlitFramebuffers() const
- 
- CreatePixelReadBuffer * BufferManipulationObjectFactory::createPixelReadBuffer() const
- {
-+#ifdef EMSCRIPTEN
-+	return nullptr;
-+#endif
- 	if (m_glInfo.isGLES2)
- 		return nullptr;
- 
- 	return new CreatePixelReadBufferT<PBOReadBuffer>(m_cachedFunctions.getCachedBindBuffer());
-diff --git a/GLideN64/src/Graphics/OpenGLContext/opengl_ContextImpl.cpp b/GLideN64/src/Graphics/OpenGLContext/opengl_ContextImpl.cpp
---- a/GLideN64/src/Graphics/OpenGLContext/opengl_ContextImpl.cpp
-+++ b/GLideN64/src/Graphics/OpenGLContext/opengl_ContextImpl.cpp
-@@ -379,6 +379,9 @@ graphics::PixelReadBuffer * ContextImpl::createPixelReadBuffer(size_t _sizeInByt
- 
- graphics::ColorBufferReader * ContextImpl::createColorBufferReader(CachedTexture * _pTexture)
- {
-+#ifdef EMSCRIPTEN
-+	return new ColorBufferReaderWithReadPixels(_pTexture);
++static void EmuThreadFunction(void)
 +#else
- #if defined(EGL) && defined(OS_ANDROID)
- 	if (m_glInfo.eglImage)
- 		return new ColorBufferReaderWithEGLImage(_pTexture, m_cachedFunctions->getCachedBindTexture());
-@@ -392,5 +395,6 @@ graphics::ColorBufferReader * ContextImpl::createColorBufferReader(CachedTexture
+ static void* EmuThreadFunction(void* param)
++#endif
+ {
+     uint32_t netplay_port = 0;
+     uint16_t netplay_player = 1;
+@@ -489,7 +499,11 @@ static void* EmuThreadFunction(void* param)
+         emuThreadRunning = false;
+     }
  
- 	return new ColorBufferReaderWithReadPixels(_pTexture);
++#ifdef EMSCRIPTEN
++    return;
++#else
+     return NULL;
 +#endif
  }
  
- /*---------------Shaders-------------*/
+ static void reinit_gfx_plugin(void)
+@@ -2052,11 +2066,15 @@ void retro_run (void)
+     {
+        if(EnableThreadedRenderer)
+        {
+-          if(!emuThreadRunning)
+-          {
+-             pthread_create(&emuThread, NULL, &EmuThreadFunction, NULL);
+-             emuThreadRunning = true;
+-          }
++           if(!emuThreadRunning)
++           {
++#ifdef EMSCRIPTEN
++              pthread_create(&emuThread, NULL, (void* (*)(void*))&EmuThreadFunction, NULL);
++#else
++              pthread_create(&emuThread, NULL, &EmuThreadFunction, NULL);
++#endif
++              emuThreadRunning = true;
++           }
+        }
+        
+        glsm_ctl(GLSM_CTL_STATE_BIND, NULL);
 diff --git a/libretro/libretro_core_options.h b/libretro/libretro_core_options.h
+index fb39aa9..071227e 100644
 --- a/libretro/libretro_core_options.h
 +++ b/libretro/libretro_core_options.h
-@@ -350,17 +350,17 @@ struct retro_core_option_v2_definition option_defs_us[] = {
+@@ -349,17 +349,17 @@ struct retro_core_option_v2_definition option_defs_us[] = {
          {
              {"Off", NULL},
              {"Sync", NULL},

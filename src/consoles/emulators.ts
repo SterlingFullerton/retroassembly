@@ -50,6 +50,7 @@ export const emulators = {
       canvasThumbnail: true,
       heavy: true,
       nudgeAfterStart: true,
+      shaderList: true,
       stickAxes: 'both',
     },
     source: 'bundled',

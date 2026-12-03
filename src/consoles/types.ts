@@ -103,6 +103,11 @@ export interface LaunchProfile {
   heavy?: boolean
   /** Paused and resumed once after starting, which it needs to run */
   nudgeAfterStart?: boolean
+  /**
+   * Its graphics write the list of shaders the game uses, which is kept and given back at the next start, so they're
+   * compiled then rather than stalling play the first time each is drawn (see emulator/shader-list.ts)
+   */
+  shaderList?: boolean
   /** Which of the on-screen gamepad's sticks are analog axes, on a touch screen */
   stickAxes?: 'both' | 'left'
 }
