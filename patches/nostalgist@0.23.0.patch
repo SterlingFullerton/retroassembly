@@ -1,5 +1,5 @@
 diff --git a/dist/nostalgist.js b/dist/nostalgist.js
-index b5b7d3d8d52d95e3beb1234f8202dec2b5985412..0553899f1f4abe3a7df657d684c5d696dbd1fbec 100644
+index b5b7d3d8d52d95e3beb1234f8202dec2b5985412..13d434ef2394068f60f79a8cefe3522938f087e7 100644
 --- a/dist/nostalgist.js
 +++ b/dist/nostalgist.js
 @@ -951,6 +951,9 @@ var ResolvableFile = class ResolvableFile {
@@ -31,7 +31,7 @@ index b5b7d3d8d52d95e3beb1234f8202dec2b5985412..0553899f1f4abe3a7df657d684c5d696
  	}
  };
  //#endregion
-@@ -2270,7 +2277,18 @@ function isEsmScript(js) {
+@@ -2270,7 +2277,30 @@ function isEsmScript(js) {
  async function patchCoreJs({ js, name }) {
  	let jsContent = await js.getText();
  	name = name.replaceAll("-", "_");
@@ -47,10 +47,22 @@ index b5b7d3d8d52d95e3beb1234f8202dec2b5985412..0553899f1f4abe3a7df657d684c5d696
 +          return id;
 +        };
 +        const clearTimers = () => { for (const id of __nostalgistTimers) { globalThis.clearTimeout(id); globalThis.clearInterval(id); } __nostalgistTimers.clear(); };
++        // Frames paced by the clock: the game runs a frame each 1/60 s whatever the screen's refresh rate, each shown for
++        // as many refreshes as fall in its time (2, 3, 2, 3 at 144 Hz), rather than one a refresh, or one every nth. A
++        // frame is let run up to 2 ms early, for refreshes that come a little before their time; one that's late by more
++        // than a frame, as after a pause, starts the count again rather than running frames back to back to catch up
++        const __nostalgistFrameTime = 1000 / 60;
++        let __nostalgistFrameDue = 0;
++        const requestAnimationFrame = (callback) => globalThis.requestAnimationFrame(function __nostalgistPaced(now) {
++          if (now - __nostalgistFrameDue > __nostalgistFrameTime) __nostalgistFrameDue = now;
++          if (now + 2 < __nostalgistFrameDue) return globalThis.requestAnimationFrame(__nostalgistPaced);
++          __nostalgistFrameDue += __nostalgistFrameTime;
++          callback(now);
++        });
          ${jsContent};
          Module.FS = FS;
          Module.PATH = PATH;
-@@ -2280,20 +2298,41 @@ async function patchCoreJs({ js, name }) {
+@@ -2280,20 +2310,53 @@ async function patchCoreJs({ js, name }) {
            Browser: typeof Browser === 'undefined' ? null: Browser,
            JSEvents,
            Module,
@@ -72,6 +84,18 @@ index b5b7d3d8d52d95e3beb1234f8202dec2b5985412..0553899f1f4abe3a7df657d684c5d696
 +          return id;
 +        };
 +        const clearTimers = () => { for (const id of __nostalgistTimers) { globalThis.clearTimeout(id); globalThis.clearInterval(id); } __nostalgistTimers.clear(); };
++        // Frames paced by the clock: the game runs a frame each 1/60 s whatever the screen's refresh rate, each shown for
++        // as many refreshes as fall in its time (2, 3, 2, 3 at 144 Hz), rather than one a refresh, or one every nth. A
++        // frame is let run up to 2 ms early, for refreshes that come a little before their time; one that's late by more
++        // than a frame, as after a pause, starts the count again rather than running frames back to back to catch up
++        const __nostalgistFrameTime = 1000 / 60;
++        let __nostalgistFrameDue = 0;
++        const requestAnimationFrame = (callback) => globalThis.requestAnimationFrame(function __nostalgistPaced(now) {
++          if (now - __nostalgistFrameDue > __nostalgistFrameTime) __nostalgistFrameDue = now;
++          if (now + 2 < __nostalgistFrameDue) return globalThis.requestAnimationFrame(__nostalgistPaced);
++          __nostalgistFrameDue += __nostalgistFrameTime;
++          callback(now);
++        });
 +        ${jsContent.replace("var setImmediate", "").replace("readyPromiseResolve(Module)", `readyPromiseResolve({
            AL: typeof AL === 'undefined' ? null: AL,
            Browser: typeof Browser === 'undefined' ? null: Browser,
@@ -95,7 +119,7 @@ index b5b7d3d8d52d95e3beb1234f8202dec2b5985412..0553899f1f4abe3a7df657d684c5d696
            ...Module,
          }));`)};
      export function getEmscripten({ Module }) {
-@@ -2416,6 +2455,13 @@ var EmulatorFileSystem = class EmulatorFileSystem {
+@@ -2416,6 +2479,13 @@ var EmulatorFileSystem = class EmulatorFileSystem {
  		const directory = path$1.dirname(filePath);
  		const fileName = path$1.basename(filePath);
  		const buffer = await (await ResolvableFile.create(fileContent)).getUint8Array();
@@ -109,7 +133,7 @@ index b5b7d3d8d52d95e3beb1234f8202dec2b5985412..0553899f1f4abe3a7df657d684c5d696
  		FS.createDataFile("/", fileName, buffer, true, false);
  		const encoding = "binary";
  		const data = this.readFile(fileName, encoding);
-@@ -2526,8 +2572,14 @@ var Emulator = class {
+@@ -2526,8 +2596,14 @@ var Emulator = class {
  		this.options.cheats.push(normalizeCheat(cheat));
  		return this.syncCheats();
  	}
@@ -126,7 +150,7 @@ index b5b7d3d8d52d95e3beb1234f8202dec2b5985412..0553899f1f4abe3a7df657d684c5d696
  		Module[command]?.();
  	}
  	clearCheats() {
-@@ -2540,10 +2592,31 @@ var Emulator = class {
+@@ -2540,10 +2616,31 @@ var Emulator = class {
  		return this.setCheatsEnabled(target, true);
  	}
  	exit(statusCode = 0) {
@@ -159,7 +183,7 @@ index b5b7d3d8d52d95e3beb1234f8202dec2b5985412..0553899f1f4abe3a7df657d684c5d696
  		JSEvents.removeAllEventListeners();
  		this.removeGlobalDOMEventListeners();
  		if (this.blobUrlWasm !== void 0) {
-@@ -2556,6 +2629,12 @@ var Emulator = class {
+@@ -2556,6 +2653,12 @@ var Emulator = class {
  		}
  		uninstallSetImmediatePolyfill();
  		this.gameStatus = "terminated";
@@ -172,7 +196,7 @@ index b5b7d3d8d52d95e3beb1234f8202dec2b5985412..0553899f1f4abe3a7df657d684c5d696
  	}
  	getCheats() {
  		return this.options.cheats.map((cheat) => ({ ...cheat }));
-@@ -2794,20 +2873,20 @@ var Emulator = class {
+@@ -2794,20 +2897,20 @@ var Emulator = class {
  		this.updateKeyboardEventHandlers();
  		if (this.enabledCheats.length > 0) this.syncCheats();
  	}
