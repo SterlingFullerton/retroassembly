@@ -16,6 +16,7 @@ import type {
   HintsKind,
   KeyboardKind,
   LaunchProfile,
+  ShaderCacheSetup,
 } from './types.ts'
 
 // Every console the app plays, one file per controller family. RetroPie's platform list was a starting point for the
@@ -54,7 +55,7 @@ export interface ResolvedConsole {
     nudgeAfterStart: boolean
     rewindBufferSize: number
     runAhead: boolean
-    shaderList: boolean
+    shaderCache: ShaderCacheSetup | null
     stickAxes: 'both' | 'left' | null
     threads: boolean
   }
@@ -84,7 +85,7 @@ export function resolveConsole(platform: string, core: string): ResolvedConsole 
       nudgeAfterStart: Boolean(launch.nudgeAfterStart),
       rewindBufferSize: launch.heavy ? 100 : 20,
       runAhead: !launch.heavy,
-      shaderList: Boolean(launch.shaderList),
+      shaderCache: launch.shaderCache ?? null,
       stickAxes: launch.stickAxes ?? null,
       threads: Boolean(launch.threads),
     },

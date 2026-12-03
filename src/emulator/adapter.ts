@@ -1,7 +1,8 @@
 import { delay } from 'es-toolkit'
 import type { Nostalgist } from 'nostalgist'
+import type { ShaderCacheSetup } from '#@/consoles/types.ts'
 import { type SaveFiles, zipSaveFiles } from './save-folder.ts'
-import type { ShaderListFile } from './shader-list.ts'
+import type { ShaderCacheFile } from './shader-cache.ts'
 
 // The only module that reaches into the emulator's internals: Nostalgist's private emulator, the Emscripten file system
 // and Module, and JSEvents, the emulator's own input handlers. Everything else goes through these functions
@@ -55,35 +56,39 @@ export function restoreGameSave(emulator: Nostalgist, save: Uint8Array) {
   })
 }
 
-// Where the N64 emulator's graphics keep the list of shaders each game has used: their cache folder, in RetroArch's
-// system folder
-const shaderListFolder = '/home/web_user/retroarch/userdata/system/Mupen64plus/shaders'
+// RetroArch's own folder in the emulator's files, which an emulator's shader cache folder is given relative to
+const userdataFolder = '/home/web_user/retroarch/userdata'
 
-/** Puts a game's list of shaders where the emulator looks for it, before the game boots, for them to be compiled then */
-export function restoreShaderList(emulator: Nostalgist, files: ShaderListFile[]) {
-  if (files.length === 0) {
+/** Puts a game's shader cache where the emulator looks for it, before the game boots, for them to be compiled then */
+export function restoreShaderCache(emulator: Nostalgist, setup: ShaderCacheSetup, files: ShaderCacheFile[]) {
+  const folder = `${userdataFolder}/${setup.folder}`
+  // Only files of the cache's own kind, straight in its folder
+  const own = files.filter(
+    ({ path }) =>
+      path.startsWith(`${folder}/`) && !path.slice(folder.length + 1).includes('/') && path.endsWith(setup.extension),
+  )
+  if (own.length === 0) {
     return
   }
   getInner(emulator).on('beforeLaunch', () => {
     const fs = emulator.getEmscriptenFS()
-    fs.mkdirTree(shaderListFolder)
-    for (const { path, text } of files) {
-      if (path.startsWith(`${shaderListFolder}/`) && !path.slice(shaderListFolder.length + 1).includes('/')) {
-        fs.writeFile(path, text)
-      }
+    fs.mkdirTree(folder)
+    for (const { content, path } of own) {
+      fs.writeFile(path, content)
     }
   })
 }
 
-/** The game's list of shaders as the emulator has written it so far, if it has */
-export function readShaderList(emulator: Nostalgist): ShaderListFile[] {
+/** The game's shader cache as the emulator has written it so far, if it has */
+export function readShaderCache(emulator: Nostalgist, setup: ShaderCacheSetup): ShaderCacheFile[] {
+  const folder = `${userdataFolder}/${setup.folder}`
   try {
     const fs = emulator.getEmscriptenFS()
-    return (fs.readdir(shaderListFolder) as string[])
-      .filter((name) => name.endsWith('.keys'))
+    return (fs.readdir(folder) as string[])
+      .filter((name) => name.endsWith(setup.extension))
       .map((name) => {
-        const path = `${shaderListFolder}/${name}`
-        return { path, text: fs.readFile(path, { encoding: 'utf8' }) as string }
+        const path = `${folder}/${name}`
+        return { content: new Uint8Array(fs.readFile(path) as Uint8Array), path }
       })
   } catch {
     return []

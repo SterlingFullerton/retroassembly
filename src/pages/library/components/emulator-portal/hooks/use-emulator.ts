@@ -17,9 +17,9 @@ import {
   readGameSaveFolder,
   replaceAutoState,
   restoreGameSave,
-  readShaderList,
+  readShaderCache,
   restoreGameSaveFolder,
-  restoreShaderList,
+  restoreShaderCache,
   setDualShockController,
   skipAutoState,
   startWithoutCamera,
@@ -40,7 +40,7 @@ import { connectOnScreenGamepad, disconnectOnScreenGamepad } from '#@/emulator/o
 import { type SaveFiles, unzipSaveFiles } from '#@/emulator/save-folder.ts'
 import { saveQueue } from '#@/emulator/save-queue.ts'
 import { getSessionPhase } from '#@/emulator/session.ts'
-import { keepShaderList, loadShaderList } from '#@/emulator/shader-list.ts'
+import { keepShaderCache, loadShaderCache } from '#@/emulator/shader-cache.ts'
 import { buildInputConfig } from '#@/input/build-input-config.ts'
 import {
   useEmulatorLaunched,
@@ -672,8 +672,8 @@ export function useEmulatorSessionController({
     } else if (save) {
       restoreGameSave(emulator, save)
     }
-    if (launchProfile.shaderList) {
-      restoreShaderList(emulator, loadShaderList(rom.fileId))
+    if (launchProfile.shaderCache) {
+      restoreShaderCache(emulator, launchProfile.shaderCache, loadShaderCache(rom.fileId))
     }
     withStateRef.current = Boolean(withState) && !chosen
     setCurrentDisc(discs[0]?.number ?? 1)
@@ -713,10 +713,10 @@ export function useEmulatorSessionController({
    * Reads the game's own save and, when it changed, keeps it through the save queue. The save is read before this
    * returns its promise, so a page being hidden or a game being exited has it already
    */
-  /** Keeps the list of shaders the game has used so far, for the next start (see emulator/shader-list.ts) */
+  /** Keeps the record of the shaders the game has used so far, for the next start (see emulator/shader-cache.ts) */
   function keepShaders() {
-    if (emulator && rom && launchProfile.shaderList) {
-      keepShaderList(rom.fileId, readShaderList(emulator))
+    if (emulator && rom && launchProfile.shaderCache) {
+      keepShaderCache(rom.fileId, readShaderCache(emulator, launchProfile.shaderCache))
     }
   }
 

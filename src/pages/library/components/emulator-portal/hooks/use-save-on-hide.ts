@@ -1,9 +1,9 @@
 import { attemptAsync } from 'es-toolkit'
 import { useEffect, useRef } from 'react'
-import { readShaderList } from '#@/emulator/adapter.ts'
+import { readShaderCache } from '#@/emulator/adapter.ts'
 import { saveQueue } from '#@/emulator/save-queue.ts'
 import { captureState } from '#@/emulator/saves.ts'
-import { keepShaderList } from '#@/emulator/shader-list.ts'
+import { keepShaderCache } from '#@/emulator/shader-cache.ts'
 import { useEmulatorLaunched, useShowGameOverlayContent } from '#@/pages/library/atoms.ts'
 import { useSession } from '#@/pages/library/components/emulator-portal/emulator-session-provider.tsx'
 import { useRom } from '#@/pages/library/hooks/use-rom.ts'
@@ -52,9 +52,9 @@ export function useSaveOnHide() {
         return
       }
       if (document.visibilityState === 'hidden') {
-        // The list of shaders the game has used, for the next start: the page may be closed before any exit
-        if (launchProfile.shaderList) {
-          keepShaderList(rom.fileId, readShaderList(emulator))
+        // The record of the shaders the game has used, for the next start: the page may be closed before any exit
+        if (launchProfile.shaderCache) {
+          keepShaderCache(rom.fileId, readShaderCache(emulator, launchProfile.shaderCache))
         }
         // Leave the game alone when it is already paused, for example with the menu open
         if (emulator.getStatus() !== 'running') {

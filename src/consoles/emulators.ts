@@ -50,7 +50,8 @@ export const emulators = {
       canvasThumbnail: true,
       heavy: true,
       nudgeAfterStart: true,
-      shaderList: true,
+      // GLideN64's list of shader keys, which a patch has it write as each new one is compiled
+      shaderCache: { extension: '.keys', folder: 'system/Mupen64plus/shaders' },
       stickAxes: 'both',
     },
     source: 'bundled',
@@ -73,6 +74,8 @@ export const emulators = {
       audioLatency: 160,
       canvasThumbnail: true,
       heavy: true,
+      // PPSSPP's shader cache, on its memory stick beside the saves, written from time to time as the game runs
+      shaderCache: { extension: '.glshadercache', folder: 'saves/PPSSPP/PSP/SYSTEM/CACHE' },
       stickAxes: 'left',
       threads: true,
     },

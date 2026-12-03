@@ -85,6 +85,12 @@ export interface ConsoleDefinition {
 }
 
 /** How an emulator is started and run */
+/** Where an emulator records the shaders a game uses: a folder, relative to RetroArch's userdata, and the file kind */
+export interface ShaderCacheSetup {
+  extension: string
+  folder: string
+}
+
 export interface LaunchProfile {
   /** The on-screen gamepad's sticks or extra buttons drive the game, so the gamepad is attached to the emulator */
   attachVirtualGamepad?: boolean
@@ -104,10 +110,11 @@ export interface LaunchProfile {
   /** Paused and resumed once after starting, which it needs to run */
   nudgeAfterStart?: boolean
   /**
-   * Its graphics write the list of shaders the game uses, which is kept and given back at the next start, so they're
-   * compiled then rather than stalling play the first time each is drawn (see emulator/shader-list.ts)
+   * Where its graphics record the shaders the game uses, relative to RetroArch's userdata folder, and the kind of
+   * file: kept and given back at the next start, so they're compiled then rather than stalling play the first time
+   * each is drawn (see emulator/shader-cache.ts)
    */
-  shaderList?: boolean
+  shaderCache?: ShaderCacheSetup
   /** Which of the on-screen gamepad's sticks are analog axes, on a touch screen */
   stickAxes?: 'both' | 'left'
 }
