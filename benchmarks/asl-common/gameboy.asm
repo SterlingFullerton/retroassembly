@@ -59,9 +59,10 @@ DEF rOCPS EQU $FF6A
 DEF rOCPD EQU $FF6B
 DEF rIE EQU $FFFF
 
-; Tiles, all from $8000: the font is 0 to 63 (ASCII 32 to 95), then the background's four, then the ball
+; Tiles, all from $8000: the font is 0 to 63 (ASCII 32 to 95), then the background's (64 to 71, see font.py), then
+; the 8x16 ball
 DEF TILE_BG EQU 64
-DEF TILE_BALL EQU 68
+DEF TILE_BALL EQU 72
 DEF WINDOW_TOP EQU 120
 
 SECTION "vblank vector", ROM0[$40]
@@ -105,21 +106,26 @@ ENDC
 	ld bc, TilesEnd - Tiles
 	call Copy
 
-	; The background: a pattern of the four tiles over the whole 32x32 map
+	; The background: soft bands joined by gentle hills, the same across each row
 	ld hl, $9800
 	ld c, 0                 ; row
 .mapRow
 	ld b, 0                 ; column
 .mapColumn
-	ld a, b
-	srl a
-	ld e, a
 	ld a, c
-	srl a
-	xor e
-	add b
 	and 3
-	add TILE_BG
+	add a
+	ld e, a
+	ld a, b
+	and 1
+	add e                   ; (row mod 4) * 2 + column mod 2
+	ld e, a
+	ld d, 0
+	push hl
+	ld hl, BandTiles
+	add hl, de
+	ld a, [hl]
+	pop hl
 	ld [hl+], a
 	inc b
 	ld a, b
@@ -155,23 +161,32 @@ ELSE
 ENDC
 
 IF CGB
-	; Attributes in VRAM bank 1: the background in palettes 0 to 3, some tiles flipped; the window in palette 7
+	; Attributes in VRAM bank 1: each band of four rows in its palette, 0 to 3 and back; the window in palette 7
 	ld a, 1
 	ldh [rVBK], a
 	ld hl, $9800
-	ld bc, 32 * 32
-.attributes
-	ld a, l
-	and 3
+	ld c, 0                 ; row
+.attributeRow
+	ld a, c
+	srl a
+	srl a
+	and 7
 	ld e, a
-	ld a, l
-	and $20                 ; flip every other row horizontally
-	or e
+	ld d, 0
+	push hl
+	ld hl, BandPalettes
+	add hl, de
+	ld a, [hl]
+	pop hl
+	ld b, 32
+.attribute
 	ld [hl+], a
-	dec bc
-	ld a, b
-	or c
-	jr nz, .attributes
+	dec b
+	jr nz, .attribute
+	inc c
+	ld a, c
+	cp 32
+	jr nz, .attributeRow
 	ld hl, $9C00
 	ld bc, 32 * 4
 	ld a, 7
@@ -226,11 +241,11 @@ ENDC
 	ldh [hFrame], a
 	ldh [hHalf], a
 	ldh [hVBlankDone], a
-	ld a, $E4
+	ld a, $D0
 	ldh [rBGP], a
-	ld a, $D2
+	ld a, $84               ; balls: light grey, white highlight, dark grey edge
 	ldh [rOBP0], a
-	ld a, $1E
+	ld a, $D8               ; and a shade darker
 	ldh [rOBP1], a
 	xor a
 	ldh [rSCX], a
@@ -596,6 +611,12 @@ DmaRoutine:
 	ret
 DmaRoutineEnd:
 
+; The background's tiles by (row mod 4, column mod 2), and each band's palette by (row / 4) mod 8
+BandTiles:
+	db TILE_BG, TILE_BG, TILE_BG + 2, TILE_BG + 3, TILE_BG + 1, TILE_BG + 1, TILE_BG + 6, TILE_BG + 7
+BandPalettes:
+	db 0, 1, 2, 3, 3, 2, 1, 0
+
 Title1:
 	db "RETROASSEMBLY", 0
 IF CGB
@@ -620,56 +641,48 @@ Font:
 FontEnd:
 
 Tiles:
-	; Background: checks, a diagonal, a framed square, dots
-	db $F0, $0F, $F0, $0F, $F0, $0F, $F0, $0F, $0F, $F0, $0F, $F0, $0F, $F0, $0F, $F0
-	db $FF, $C0, $FF, $60, $FF, $30, $FF, $18, $FF, $0C, $FF, $06, $FF, $03, $FF, $81
-	db $FF, $FF, $FF, $81, $FF, $81, $FF, $99, $FF, $99, $FF, $81, $FF, $81, $FF, $FF
-	db $00, $00, $00, $66, $00, $66, $00, $00, $00, $00, $00, $66, $00, $66, $00, $00
 	; The ball, 8x16
 	db $3C, $00, $7E, $00, $FF, $30, $FF, $78, $FF, $78, $FF, $30, $FF, $00, $FF, $00
 	db $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $81, $FF, $C3, $7E, $7E, $3C, $3C
 TilesEnd:
 
 IF CGB
-; Background palettes 0-3 for the pattern (colour 0 of palette 0 changes every line), 7 for the title
+; Soft colours: background palettes 0-3 are the bands' dusk blues, darker to lighter (colour 0 of palette 0, behind
+; nothing, changes every line), 7 the title; the sprites are pastels
 BgPalettes:
-	dw $0000, $7E10, $03E0, $001F
-	dw $7FFF, $7C00, $03FF, $4210
-	dw $56B5, $001F, $7C1F, $0000
-	dw $2108, $03E0, $7FE0, $7FFF
+	dw $4169, $4169, $45AB, $3528
+	dw $4169, $49CC, $4E0D, $3528
+	dw $4169, $522F, $5650, $3528
+	dw $4169, $5671, $5A93, $3528
 	dw $0000, $0000, $0000, $0000
 	dw $0000, $0000, $0000, $0000
 	dw $0000, $0000, $0000, $0000
-	dw $2800, $0000, $0000, $7FFF
+	dw $20C5, $0000, $0000, $6B38
 ObjPalettes:
-	dw $0000, $001F, $7FFF, $0000
-	dw $0000, $03E0, $7FFF, $0000
-	dw $0000, $7C00, $7FFF, $0000
-	dw $0000, $03FF, $7FFF, $0000
-	dw $0000, $7C1F, $7FFF, $0000
-	dw $0000, $7FE0, $7FFF, $0000
-	dw $0000, $021F, $7FFF, $0000
-	dw $0000, $4210, $7FFF, $0000
+	dw $0000, $4ADB, $635D, $3613
+	dw $0000, $5314, $679A, $3A2F
+	dw $0000, $6AB7, $775B, $4DF1
+	dw $0000, $4F1A, $679D, $3633
+	dw $0000, $6EF3, $7779, $4E2E
+	dw $0000, $5A9A, $6B3D, $41D3
+	dw $0000, $6333, $6F99, $464E
+	dw $0000, $5B3B, $6B9D, $4253
 ENDC
 
 SECTION "sine", ROM0, ALIGN[8]
 Sine:
 	INCLUDE "build/sine.inc"
 
-; BGP for each line: bands of eight lines in different shades, then the window's plain palette
+; BGP for each line: two soft bands, then the window's palette
 SECTION "bgp table", ROM0, ALIGN[8]
 BgpTable:
 FOR LINE, 256
 	IF LINE >= WINDOW_TOP - 1
-		db $E4
-	ELIF (LINE / 8) % 4 == 0
-		db $E4
-	ELIF (LINE / 8) % 4 == 1
-		db $D8
-	ELIF (LINE / 8) % 4 == 2
-		db $E1
+		db $02                  ; the title: white on dark grey
+	ELIF LINE < 60
+		db $D0                  ; white and light grey
 	ELSE
-		db $B4
+		db $E4                  ; light and dark grey
 	ENDC
 ENDR
 

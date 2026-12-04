@@ -16,6 +16,9 @@ import '#@/pages/library/utils/nostalgist.ts'
 const settleFor = 5000
 /** How long it's measured */
 const measureFor = 6000
+/** How long the test is hidden as it starts, and how long it then takes to fade in */
+const hiddenFor = 600
+const fadeIn = 400
 
 export interface StressTestRun {
   bios?: { fileContent: string; fileName: string }[]
@@ -72,8 +75,21 @@ export async function runStressTest({
     // Made by the emulator as a game's is, and styled once it's started, as the emulator styles it then; shown in the
     // stage rather than over the page
     const canvas = emulator.getCanvas()
-    Object.assign(canvas.style, { height: '100%', inset: 'auto', opacity: '1', position: 'static', width: '100%' })
+    // Hidden while the console starts, then faded in: some emulators show a bright frame or two first, which would
+    // flash between two dark tests
+    Object.assign(canvas.style, {
+      height: '100%',
+      inset: 'auto',
+      opacity: '0',
+      position: 'static',
+      transition: `opacity ${fadeIn}ms ease-in`,
+      width: '100%',
+    })
     stage.replaceChildren(canvas)
+    const reveal = setTimeout(() => {
+      canvas.style.opacity = '1'
+    }, hiddenFor)
+    signal?.addEventListener('abort', () => clearTimeout(reveal), { once: true })
     if (launch.nudgeAfterStart) {
       // After its first frames, as a game's is: nudged at once, the N64's emulator doesn't start
       await delay(300)
@@ -89,6 +105,11 @@ export async function runStressTest({
       release()
     }
   } finally {
+    // Hidden before the emulator ends, as it may leave a bright last frame on show while the next test loads
+    for (const element of stage.querySelectorAll('canvas')) {
+      element.style.transition = 'none'
+      element.style.opacity = '0'
+    }
     try {
       emulator.exit()
     } catch {}

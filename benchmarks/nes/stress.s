@@ -118,13 +118,7 @@ nmi:
     sta PPUADDR
     lda #$05
     sta PPUADDR
-    lda frame                   ; (a new hue about twice a second)
-    lsr a
-    lsr a
-    lsr a
-    lsr a
-    lsr a
-    ora #$10
+    lda #$01                    ; (the same colour: kept for the work, not the look)
     sta PPUDATA
     lda #CTRL_BASE
     sta PPUCTRL

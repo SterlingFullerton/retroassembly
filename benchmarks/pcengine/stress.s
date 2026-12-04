@@ -57,6 +57,7 @@ dda:     .res 1
 scroll:  .res 2
 work:    .res 1
 status:  .res 1
+slow:    .res 1
 
 .segment "BSS"
 sat_buf: .res 512
@@ -71,7 +72,10 @@ lane_y:  .byte 48, 92, 136, 180
 wave:    SINE_TABLE 30, 32
 text1:   CENTERED 32, "RETROASSEMBLY PC ENGINE"
 text2:   CENTERED 32, "STRESS TEST"
-stripe:  .byte $10, $20, $30, $10
+band_grad:                      ; colour 17 for each raster band (GGRRRBBB, dark blues)
+.repeat NBANDS, b
+    .byte ((b / 12) << 6) | ((b / 8) << 3) | (1 + b / 6)
+.endrep
 
 ; Background tiles, 4 bits a pixel. Text: colour 1. Patterns: colours 1 and 2.
 tiles:
@@ -88,16 +92,17 @@ tiles:
 .endrep
 TILES_SIZE = FONT_GLYPHS * 32
 
-; Sprite: the ball drawn twice as large (16x16), planes 0-3 of 16 words. A ring in colour 3.
+; Sprite: our disc drawn twice as large (16x16), planes 0-3 of 16 words: colour 1 with a
+; small colour 3 highlight.
 .define DOUBLE(v) (((v) & 1) * 3 | ((v) & 2) * 6 | ((v) & 4) * 12 | ((v) & 8) * 24 | ((v) & 16) * 48 | ((v) & 32) * 96 | ((v) & 64) * 192 | ((v) & 128) * 384)
 sprite:
 .repeat 4, plane
     .repeat 16, r
-        ballrow .set .ident(.sprintf("F_%d_%d", T_BALL, r / 2))
+        ballrow .set .ident(.sprintf("F_%d_%d", T_DISC, r / 2))
         .if plane = 0
             .word DOUBLE(ballrow)
         .elseif plane = 1
-            .word DOUBLE(ballrow)
+            .word DOUBLE((r / 2 = 1 || r / 2 = 2) * $30)
         .else
             .word 0
         .endif
@@ -107,7 +112,7 @@ sprite:
 ; Colours (9 bits: GGGRRRBBB). Background: 0 the title (white text), 1-3 bricks (grey
 ; mortar, a colour each). Sprites: 8 palettes, a ring in one hue (colour 3).
 bg_colours:
-    .word $0002, $01FF, $0000, $0000, $0000, $0000, $0000, $0000
+    .word $0002, $016D, $0000, $0000, $0000, $0000, $0000, $0000
     .res 16, 0
     .word $0002, $00DB, $0028, $0000, $0000, $0000, $0000, $0000
     .res 16, 0
@@ -121,14 +126,14 @@ BG_COLOURS_SIZE = * - bg_colours
     .res 24, 0
 .endmacro
 spr_colours:
-    BALL_PALETTE $020, $038
-    BALL_PALETTE $120, $1F8
-    BALL_PALETTE $100, $1C0
-    BALL_PALETTE $104, $1C7
-    BALL_PALETTE $004, $007
-    BALL_PALETTE $024, $03F
-    BALL_PALETTE $124, $1FF
-    BALL_PALETTE $060, $0B8
+    BALL_PALETTE $062, $0AB
+    BALL_PALETTE $0A0, $0E9
+    BALL_PALETTE $0D1, $11A
+    BALL_PALETTE $0CB, $114
+    BALL_PALETTE $04C, $095
+    BALL_PALETTE $05C, $0A5
+    BALL_PALETTE $0E2, $12B
+    BALL_PALETTE $093, $0DC
 
 ; PSG waveforms, 32 steps of 5 bits: square, saw, triangle, narrow pulse.
 waveforms:
@@ -272,19 +277,10 @@ fill_map:
     bcs @blank
     lda text2,y
     bra @text
-:   cmp #3
-    bne :+
-    lda #T_SOLID
-    bra @text
-:   cmp #0
-    beq @blank
-    lsr a                       ; bricks, in stripes of palettes 1-3 four rows high
-    lsr a
-    and #3
-    tax
-    lda stripe,x
-    tax
-    lda #T_BRICK
+:   cmp #4
+    bcc @blank                  ; rows 0 and 3: blank
+    lda #T_SOLID                ; the rest: palette 1's colour 1, which the raster bands shade
+    ldx #$10
     bra @put
 @blank:
     lda #0
@@ -308,6 +304,9 @@ fill_map:
 ; 64 sprites: four lanes of 16 (the most the VDC shows on a line) that never overlap, so
 ; all show every frame: no flicker.
 update_sprites:
+    lda frame
+    lsr a
+    sta slow
     stz spr_i
 @l: lda spr_i                   ; ptr = sat_buf + i * 8
     stz ptr+1
@@ -327,7 +326,7 @@ update_sprites:
     and #$30
     asl a
     clc
-    adc frame
+    adc slow
     tax
     lda sine_lane,x
     sta tmp
@@ -348,15 +347,17 @@ update_sprites:
     adc #0
     iny
     sta (ptr),y
-    lda spr_i                   ; x: i * 16 + 2 frame, + 32
+    lda spr_i                   ; x: i * 16 + lane * 16 + frame / 2, + 32 (slow)
     asl a
     asl a
     asl a
     asl a
+    sta tmp
+    lda spr_i
+    and #$30
     clc
-    adc frame
-    clc
-    adc frame
+    adc tmp
+    adc slow
     tax
     lda sine_x,x
     clc
@@ -402,18 +403,7 @@ compute_bands:
     adc #0
     and #1
     sta band_hi,x
-    lda frame                   ; (a step about twice a second)
-    lsr a
-    lsr a
-    lsr a
-    lsr a
-    lsr a
-    sta tmp+1
-    txa
-    clc
-    adc tmp+1
-    and #$07
-    ora #$D8                    ; grey-green mortar, the blue part shading by band
+    lda band_grad,x             ; a calm night gradient, a shade a band
     sta band_col,x
     lda tmp
     clc

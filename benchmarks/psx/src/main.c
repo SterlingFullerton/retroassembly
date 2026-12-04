@@ -1,6 +1,6 @@
-// RetroAssembly's PS1 stress test: a steady, heavy load for measuring how well a device runs PS1 games. Each frame it
-// works out a rippling, lit landscape, a translucent lake over it, a ring of spinning cubes and a swirl of glowing
-// sparks, every vertex put through the GTE as a game's would be, and sorts some nine hundred textured, shaded polygons
+// RetroAssembly's PS1 stress test: a steady, heavy load for measuring how well a device runs PS1 games, in calm, soft
+// colours and slow motion. Each frame it works out a gently rippling, lit landscape, a translucent lake over it, a ring
+// of slowly turning cubes and a swirl of faint glowing sparks, every vertex put through the GTE as a game's would be, and sorts some nine hundred textured, shaded polygons
 // into an ordering table for the GPU. While it waits for the GPU and the next frame it keeps the CPU and GTE working,
 // never idle. All 24 SPU voices play a steady chord. It runs the same every frame, forever, so any ten seconds of it
 // say the same thing about the device. Initialisation follows PSn00bSDK's own examples (graphics/gte, sound/vagsample)
@@ -148,11 +148,12 @@ static void init_texture(void) {
 			pixels[y * 16 + x / 4] = word;
 		}
 	}
-	make_ramp(palettes[CLUT_GRASS], 2, 6, 2, 9, 20, 6);
-	make_ramp(palettes[CLUT_MOSS], 3, 7, 2, 12, 22, 7);
-	make_ramp(palettes[CLUT_STONE], 6, 4, 3, 28, 22, 16);
-	make_ramp(palettes[CLUT_WATER], 4, 10, 20, 8, 16, 28);
-	make_ramp(palettes[CLUT_GLOW], 0, 0, 0, 22, 14, 5);
+	// Soft, close ramps, so the grass and moss squares, the bevels and the sparks stay calm to look at
+	make_ramp(palettes[CLUT_GRASS], 9, 12, 10, 13, 16, 12);
+	make_ramp(palettes[CLUT_MOSS], 9, 12, 10, 13, 16, 13);
+	make_ramp(palettes[CLUT_STONE], 13, 12, 13, 18, 17, 18);
+	make_ramp(palettes[CLUT_WATER], 10, 12, 16, 13, 15, 19);
+	make_ramp(palettes[CLUT_GLOW], 0, 0, 0, 9, 8, 7);
 
 	RECT tex_rect = {TEX_X, TEX_Y, 16, 64};
 	LoadImage(&tex_rect, (uint32_t *)pixels);
@@ -261,7 +262,7 @@ static void draw_landscape(uint32_t *ot, int time) {
 	// Heights ripple with time; normals follow the slope; the GTE projects and lights every vertex
 	for (int z = 0; z <= GRID_Z; z++)
 		for (int x = 0; x <= GRID_X; x++) {
-			int h = (isin(x * 300 + time * 24) * 70 >> 12) + (icos(z * 380 - time * 18) * 50 >> 12);
+			int h = (isin(x * 300 + time * 12) * 70 >> 12) + (icos(z * 380 - time * 9) * 50 >> 12);
 			grid_world[z * (GRID_X + 1) + x].vy = (int16_t)h;
 		}
 	gte_SetRotMatrix(&camera);
@@ -313,7 +314,7 @@ static void draw_landscape(uint32_t *ot, int time) {
 static void draw_lake(uint32_t *ot, int time) {
 	for (int z = 0; z <= LAKE_Z; z++)
 		for (int x = 0; x <= LAKE_X; x++)
-			lake_world[z * (LAKE_X + 1) + x].vy = (int16_t)(isin(x * 500 + z * 300 + time * 40) * 8 >> 12);
+			lake_world[z * (LAKE_X + 1) + x].vy = (int16_t)(isin(x * 500 + z * 300 + time * 20) * 8 >> 12);
 	transform(lake_world, lake_screen, lake_depth, ROUND3(LAKE_VERTS));
 
 	POLY_GT4 *p = (POLY_GT4 *)next_packet;
@@ -346,9 +347,9 @@ static void draw_lake(uint32_t *ot, int time) {
 static void draw_cubes(uint32_t *ot, int time) {
 	POLY_FT4 *p = (POLY_FT4 *)next_packet;
 	for (int k = 0; k < CUBES; k++) {
-		int angle = k * (4096 / CUBES) + time * 6;
+		int angle = k * (4096 / CUBES) + time * 4;
 		static SVECTOR rotation WORD_ALIGNED;
-		rotation = (SVECTOR){(int16_t)(time * 16 + k * 85), (int16_t)(time * 12 + k * 40), (int16_t)(k * 64), 0};
+		rotation = (SVECTOR){(int16_t)(time * 6 + k * 85), (int16_t)(time * 4 + k * 40), (int16_t)(k * 64), 0};
 		MATRIX object, world, light;
 		RotMatrix(&rotation, &object);
 		object.t[0] = icos(angle) * CUBE_RADIUS >> 12;
@@ -396,11 +397,11 @@ static void draw_cubes(uint32_t *ot, int time) {
 
 static void draw_sparks(uint32_t *ot, int time) {
 	for (int k = 0; k < SPARKS; k++) {
-		int angle = k * 213 + time * 14;
+		int angle = k * 213 + time * 6;
 		int radius = 250 + (k & 7) * 40;
 		SVECTOR *v = &spark_world[k];
 		v->vx = (int16_t)(icos(angle) * radius >> 12);
-		v->vy = (int16_t)(-((k * 37 + time * 3) % 600));
+		v->vy = (int16_t)(-((k * 37 + time * 2) % 600));
 		v->vz = (int16_t)(isin(angle) * radius >> 12);
 	}
 	gte_SetRotMatrix(&camera);
@@ -441,7 +442,7 @@ static void sort_environment(uint32_t *ot, int x) {
 	setFill(sky);
 	setXY0(sky, x, 0);
 	setWH(sky, SCREEN_XRES, SCREEN_YRES);
-	setRGB0(sky, 40, 60, 110);
+	setRGB0(sky, 72, 80, 102);
 	addPrim(ot + OT_LEN - 1, sky);
 	DR_TPAGE *mode = (DR_TPAGE *)(sky + 1);
 	setDrawTPage(mode, 0, 1, tpage_opaque);

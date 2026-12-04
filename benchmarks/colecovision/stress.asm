@@ -4,9 +4,9 @@
 ; - Graphics II, with the whole pattern area's names rewritten every frame, scrolling the background slowly
 ; - all 32 sprites, 8x8 magnified, in rows of four, the most the VDP shows on a line
 ; - the backdrop colour register rewritten eight times down the screen at timed points after the frame interrupt
-;   (always black, so nothing flashes)
+;   (always the same, so nothing flashes)
 ; - all four sound channels of the SN76489 (three tones and noise) playing
-; - the title on the bottom three rows
+; - the title on the bottom three rows, over soft green bands and hills
 ; Between frames the Z80 keeps working (a random-number loop writing to RAM), so it never sits idle.
 ; The cartridge header skips the BIOS's title screen; the program uses none of the BIOS's routines.
 
@@ -124,16 +124,16 @@ Start:
 	add	hl, de
 	ex	de, hl
 	call	SetWriteAddress
-	ld	bc, 64 * 8		; the font: white on dark blue
+	ld	bc, 64 * 8		; the font: grey on dark blue
 .fontColour:
-	ld	a, 0F4h
+	ld	a, 0E4h
 	out	(VDP_DATA), a
 	dec	bc
 	ld	a, b
 	or	c
 	jr	nz, .fontColour
 	ld	hl, PatternColours
-	ld	bc, 6 * 8
+	ld	bc, 8 * 8
 	jp	WriteVram
 
 .ready:
@@ -212,12 +212,20 @@ ScrollNames:
 .cell:
 	ld	a, c
 	add	a, e
+	and	1
 	ld	b, a
-	srl	a
-	xor	d
-	add	a, b
-	and	3
-	add	a, TILE_BG
+	ld	a, d
+	add	a, a
+	add	a, b			; kind * 2 + (column + scroll) mod 2
+	push	hl
+	ld	hl, BandTiles
+	add	a, l
+	ld	l, a
+	jr	nc, .tile
+	inc	h
+.tile:
+	ld	a, (hl)
+	pop	hl
 	ld	(hl), a
 	inc	hl
 	inc	c
@@ -232,7 +240,6 @@ ScrollNames:
 	ld	d, 0			; D: row
 .row:
 	ld	a, d
-	srl	a
 	and	3
 	rrca
 	rrca
@@ -300,9 +307,9 @@ MoveSprites:
 	ld	(ix + 2), 0
 	ld	a, c
 	add	a, d
-	and	7
-	add	a, 8
-	ld	(ix + 3), a		; colours 8 to 15
+	and	2
+	add	a, 5
+	ld	(ix + 3), a		; light blue or cyan
 	inc	ix
 	inc	ix
 	inc	ix
@@ -506,20 +513,21 @@ Title2:
 Title3:
 	db	"STRESS TEST", 0
 
-; The background patterns' colours (foreground, background) by row; the dots show the backdrop through
+; The background tiles' colours (foreground, background) by row: soft greens
 PatternColours:
-	db	5Ch, 5Ch, 5Ch, 5Ch, 0C5h, 0C5h, 0C5h, 0C5h
-	db	0B4h, 0B4h, 0B4h, 0B4h, 0B4h, 0B4h, 0B4h, 0B4h
-	db	0F6h, 0F6h, 0F8h, 0F8h, 0F8h, 0F8h, 0F6h, 0F6h
-	db	0E0h, 0E0h, 0E0h, 0E0h, 0E0h, 0E0h, 0E0h, 0E0h
-	db	0F0h, 0F0h, 0F0h, 0F0h, 0F0h, 0F0h, 0F0h, 0F0h
-	db	00h, 00h, 00h, 00h, 00h, 00h, 00h, 00h
+	rept	8 * 8
+	db	2Ch			; medium green on dark green, close in brightness
+	endm
 
-; The backdrop colours the bands write: all black. The TMS9918A gives no way to find a line, so the bands' places
+; The background's tiles by (row mod 4, column mod 2)
+BandTiles:
+	db	TILE_BG, TILE_BG, TILE_BG + 2, TILE_BG + 3, TILE_BG + 1, TILE_BG + 1, TILE_BG + 6, TILE_BG + 7
+
+; The backdrop colours the bands write: all dark green, as the border. The TMS9918A gives no way to find a line, so the bands' places
 ; depend on timing and can shift between frames; with one colour the writes still cost their time and nothing on
 ; screen flashes
 BandColours:
-	db	01h, 01h, 01h, 01h, 01h, 01h, 01h, 01h
+	db	0Ch, 0Ch, 0Ch, 0Ch, 0Ch, 0Ch, 0Ch, 0Ch
 
 ; Tone periods (3579545 / 32 / Hz): C5 D5 E5 F5 G5 A5 B5 C6, then the bass's C3 and A2
 Periods:

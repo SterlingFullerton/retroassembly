@@ -4,7 +4,7 @@
 ; - the title in 320A mode (character mode, indirect), the rest in 160A: MARIA's mode is
 ;   switched by display list interrupts;
 ; - 11 zones of 16 lines with 14 sprites each: 154 sprites, moving across and up and down
-;   (their graphics addresses change every frame), near MARIA's limit of DMA time a line,
+;   slowly (their graphics addresses change every frame), near MARIA's limit of DMA time a line,
 ;   so MARIA halts the CPU for most of every line;
 ; - a display list interrupt at every zone, changing the background and seven colours;
 ; - both TIA channels and the four POKEY channels play;
@@ -59,6 +59,7 @@ zone:   .res 1
 spr:    .res 1
 tmp:    .res 1
 work:   .res 2
+slow:   .res 1
 
 .segment "BSS"
 dls:    .res ZONES * (PER_ZONE * 4 + 2)
@@ -96,19 +97,19 @@ dll:
     ZONE_ENTRY 1, 16, end_dl        ; DLI 12: below the sprites
     ZONE_ENTRY 1, 10, end_dl        ; DLI 13: end of the picture, next frame
 ; Colours: background and palettes 1-7 colour 1, a set for each zone
-zone_bg:
+zone_bg:                        ; night: dark blue at the top, a shade lighter lower down
 .repeat ZONES + 1, z
-    .byte ((z * 16 + $80) & $F0) | $02
+    .byte $90 | (z / 4)
 .endrep
 init_colours:                   ; P0C1-P7C3, 4 bytes apart like the registers (P0C2: the title)
-    .byte $00, $0F, $00, 0
-    .byte $32, $3A, $3F, 0
-    .byte $C2, $CA, $CF, 0
-    .byte $82, $8A, $8F, 0
-    .byte $12, $1A, $1F, 0
-    .byte $52, $5A, $5F, 0
-    .byte $A2, $AA, $AF, 0
-    .byte $62, $6A, $6F, 0
+    .byte $00, $0A, $00, 0
+    .byte $34, $37, $00, 0      ; muted discs: colour 1 the disc, colour 2 its highlight
+    .byte $C4, $C7, $00, 0
+    .byte $84, $87, $00, 0
+    .byte $14, $17, $00, 0
+    .byte $54, $57, $00, 0
+    .byte $A4, $A7, $00, 0
+    .byte $64, $67, $00, 0
 
 .segment "FONT"                 ; $C000: row r of each glyph in page $C7 - r (zone offset 7 at the top)
 .repeat 8, p
@@ -118,18 +119,20 @@ init_colours:                   ; P0C1-P7C3, 4 bytes apart like the registers (P
     .res 256 - FONT_GLYPHS, 0
 .endrep
 
-.segment "SPRITE"               ; $D000: the ring, 8 160A pixels (2 bytes) by 8 lines; row r in page $DF - r
+.segment "SPRITE"               ; $D000: the disc, 8 160A pixels (2 bytes) by 8 lines; row r in page $DF - r
 .macro PIX2 v, mask             ; 4 pixels from 4 bits of the glyph: 01 outer, 10 inner
     .byte ((v >> 3) & 1) * $40 + ((v >> 2) & 1) * $10 + ((v >> 1) & 1) * $04 + (v & 1) * $01 + (((v & mask) >> 3) & 1) * $40 + (((v & mask) >> 2) & 1) * $10 + (((v & mask) >> 1) & 1) * $04 + ((v & mask) & 1) * $01
 .endmacro
-.repeat 16, p
+.repeat 16, p                   ; a disc (01) with a small highlight (10)
     .if p >= 8
-        row .set .ident(.sprintf("F_%d_%d", T_BALL, 15 - p))
+        row .set .ident(.sprintf("F_%d_%d", T_DISC, 15 - p))
+        hl .set ((15 - p = 1) || (15 - p = 2)) * $30
     .else
         row .set 0
+        hl .set 0
     .endif
-    PIX2 (row >> 4), $3
-    PIX2 (row & 15), $C
+    PIX2 (row >> 4), (hl >> 4)
+    PIX2 (row & 15), (hl & 15)
     .res 254, 0
 .endrep
 
@@ -261,6 +264,9 @@ build_dls:
 
 ; Positions for this frame: x across, and the graphics page (rows up and down).
 update:
+    lda frame                   ; half speed: slow, smooth motion
+    lsr a
+    sta slow
     lda #<dls
     sta ptr
     lda #>dls
@@ -272,7 +278,7 @@ update:
     lda #0
     sta spr
 @spr:
-    lda zone                    ; x: zone * 20 + sprite * 18 + frame
+    lda zone                    ; x: zone * 20 + sprite * 18 + frame / 2
     asl a
     asl a
     sta tmp
@@ -288,7 +294,7 @@ update:
     adc spr
     adc spr
     adc tmp
-    adc frame
+    adc slow
     tax
     lda sine_x,x
     iny
@@ -298,7 +304,7 @@ update:
     dey
     txa                         ; down by 0-8 lines: graphics page $D0 + k (pages above are blank)
     asl a
-    adc frame
+    adc slow
     tax
     lda sine_k,x
     clc
@@ -407,23 +413,19 @@ nmi:
     sta CTRL
     lda zone_bg-1,x
     sta BACKGRND
-    txa
-    asl a
-    asl a
-    asl a
-    asl a
+    lda init_colours+4          ; colour 1 of palettes 1-7, rewritten (unchanged: a calm look)
     sta P0C1+4
-    eor #$30
+    lda init_colours+8
     sta P0C1+8
-    eor #$60
+    lda init_colours+12
     sta P0C1+12
-    eor #$30
+    lda init_colours+16
     sta P0C1+16
-    eor #$C0
+    lda init_colours+20
     sta P0C1+20
-    eor #$30
+    lda init_colours+24
     sta P0C1+24
-    eor #$60
+    lda init_colours+28
     sta P0C1+28
 @out:
     pla

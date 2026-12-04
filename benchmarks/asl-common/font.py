@@ -12,8 +12,8 @@ FORMAT is one of:
   vb     8x8, 2 bits a pixel, a little-endian word a row, left pixel in the bottom two bits (Virtual Boy)
   small  3x5, a byte a row (top three bits, left pixel at the top), five rows a glyph (Channel F)
 DIRECTIVE is the assembler's byte directive (default db). Options after it:
-  extra   six more tiles follow the font (64 to 69): four background patterns, an 8x8 ball for sprites, in colours 0
-          to 3, and a blank tile
+  extra   eight more tiles follow the font (64 to 71): the background's bands and hills (64-67, 70-71), an 8x8 ball
+          for sprites (68) and a blank tile (69)
   opaque  the font's background is colour 1, not 0 (transparent), for text over a moving layer
 """
 import sys
@@ -79,14 +79,29 @@ SMALL = {
 }
 
 
-# Background patterns and a ball, in colours 0 to 3 (0 is transparent on sprites)
+# Background tiles and a ball, in colours 0 to 3 (0 is transparent on sprites). The background is soft bands of
+# colours 1 and 2 joined by gentle hills: solid 1, solid 2, a hill rising and falling (1 above 2), then (after the ball
+# and a blank tile) the same hill with 2 above 1. See BAND_TILES for how the stress tests lay them out.
+def hill(top, bottom, rising):
+    rows = []
+    for y in range(8):
+        row = ''
+        for x in range(8):
+            edge = (6 - x // 2) if rising else (3 + x // 2)
+            row += bottom if y >= edge else top
+        rows.append(row)
+    return rows
+
+
 EXTRA = [
-    ["11112222"] * 4 + ["22221111"] * 4,
-    ["33111111", "13311111", "11331111", "11133111", "11113311", "11111331", "11111133", "31111113"],
-    ["33333333", "31111113", "31222213", "31233213", "31233213", "31222213", "31111113", "33333333"],
-    ["00000000", "02200220", "02200220", "00000000", "00000000", "02200220", "02200220", "00000000"],
+    ["11111111"] * 8,
+    ["22222222"] * 8,
+    hill('1', '2', True),
+    hill('1', '2', False),
     ["00333300", "03111130", "31221113", "31211113", "31111113", "31111113", "03111130", "00333300"],
     ["00000000"] * 8,
+    hill('2', '1', True),
+    hill('2', '1', False),
 ]
 
 

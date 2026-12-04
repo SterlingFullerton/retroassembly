@@ -47,7 +47,7 @@ VDSLST = $0206                  ; BIOS RAM vector: display list interrupt
 
 LINES  = 20                     ; mode 4 lines (8 scanlines each)
 PM     = $2000                  ; player/missile memory, single-line resolution
-PM_TOP = 48                     ; first scanline of the mode 4 lines
+PM_TOP = 49                     ; first scanline of the mode 4 lines
 T_BRICK4 = 64                   ; mode 4 brick character
 
 .segment "ZEROPAGE"
@@ -57,6 +57,7 @@ dli_n:  .res 1
 ptr:    .res 2
 tmp:    .res 1
 work:   .res 2
+slow:   .res 1
 
 .segment "BSS"
 row_buf: .res 256               ; mode 4 characters (page aligned)
@@ -72,8 +73,16 @@ pcol:    .res LINES + 1
 .segment "RODATA"
 sine_x: SINE_TABLE 72, 128
 wave:   SINE_TABLE 12, 12
+line_col:                       ; dusk: deep blue at the top to a dim violet low down
+.repeat LINES + 1, i
+    .byte ($90 - (i / 7) * $10) | (2 + (i / 5) * 2)
+.endrep
+line_pcol:                      ; muted gold players, a little lighter lower down
+.repeat LINES + 1, i
+    .byte $26 + (i / 7) * 2
+.endrep
 notes:  .byte 121, 96, 81, 72, 81, 96, 108, 121, 53, 60, 72, 81, 40, 45, 53, 60
-ball:   .byte $00, $3C, $7E, $66, $66, $7E, $3C, $00
+ball:   .byte $00, $3C, $7E, $7E, $7E, $7E, $3C, $00   ; a disc
 
 .segment "FONT"
 font:                           ; $B000: our glyphs for mode 2, a brick for mode 4
@@ -83,8 +92,9 @@ font:                           ; $B000: our glyphs for mode 2, a brick for mode
     .endrep
 .endrep
     .res (T_BRICK4 - FONT_GLYPHS) * 8, 0
-    ; 4 pixels a byte, 2 bits each: 01 mortar (COLPF0), 10 brick (COLPF1)
-    .byte $55, $6A, $6A, $6A, $55, $A6, $A6, $A6
+    ; 4 pixels a byte, 2 bits each, all 10: a solid character in COLPF1, which the DLIs
+    ; set line by line
+    .byte $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA
     .res 1024 - (T_BRICK4 + 1) * 8, 0
 title:                          ; $B400
     CENTERED 40, "RETROASSEMBLY ATARI 5200"
@@ -203,7 +213,9 @@ build_display:
 dl_head:
     .byte $70, $70, $70
     .byte $42, <title, >title
-    .byte $82                   ; second title line, DLI: set up the first mode 4 line
+    .byte $02                   ; second title line
+    .byte $80                   ; one blank line with a DLI: sets up the first mode 4 line
+                                ; in good time (the title line's DMA leaves the CPU little)
 DL_HEAD_LEN = * - dl_head
 DL_LMS = dlist + DL_HEAD_LEN + 1   ; low byte of each mode 4 line's address, 3 apart
 
@@ -249,6 +261,9 @@ sound_init:
 
 ; Scroll, colours and positions of each line for the coming frame.
 compute:
+    lda frame                   ; players move at half speed
+    lsr a
+    sta slow
     ldx #0
     ldy #0
 @l: txa
@@ -281,29 +296,16 @@ compute:
     and #$FC
     sta DL_LMS,y
 :
-    lda frame                   ; brick colour: a hue a line, each moving on about once a second
-    lsr a
-    lsr a
-    sta ptr+1
-    txa
-    asl a
-    asl a
-    asl a
-    asl a
-    clc
-    adc ptr+1
-    and #$F0
-    ora #$06
+    lda line_col,x              ; each line's colour: a calm dusk gradient, fixed
     sta col_tab,x
-    eor #$88
+    lda line_pcol,x             ; and its players' colour, muted
     sta pcol,x
     txa                         ; players: four phases a line
     asl a
     asl a
     asl a
     asl a
-    adc frame
-    adc frame
+    adc slow
     stx ptr
     tax
     lda sine_x,x
@@ -316,7 +318,7 @@ compute:
     asl a
     asl a
     asl a
-    adc frame
+    adc slow
     adc #64
     stx ptr
     tax
@@ -379,7 +381,7 @@ frame_end:
     sta dli_n
     sta COLPF2                  ; title background
     sta COLBK
-    lda #$0E                    ; title text
+    lda #$0A                    ; title text, soft grey
     sta COLPF1
     lda #$04                    ; mortar
     sta COLPF0

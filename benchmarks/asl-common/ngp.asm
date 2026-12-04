@@ -96,30 +96,31 @@ Start:
 	ld	xde, Title3
 	call	Print
 
-	; Plane 2: a pattern of the four background tiles in four palettes
+	; Plane 2: soft bands joined by gentle hills, each band of four rows in its palette, 0 to 3 and back
 	ld	xhl, 9800h
 	ld	c, 0			; row
 .row:
 	ld	b, 0			; column
 .column:
-	ld	a, b
-	srl	1, a
-	ld	e, a
 	ld	a, c
-	srl	1, a
-	xor	a, e
-	add	a, b
 	and	a, 3
-	add	a, TILE_BG
-	ld	(xhl+), a
-	ld	a, b
-	add	a, c
-	and	a, 3
-	sll	1, a			; colour palette in bits 9-12
+	add	a, a
 	ld	e, b
 	and	e, 1
-	sll	5, e			; black and white palette in bit 13
-	or	a, e
+	add	a, e			; (row mod 4) * 2 + column mod 2
+	ld	xiy, BandTiles
+	ld	xde, 0
+	ld	e, a
+	add	xiy, xde
+	ld	a, (xiy)
+	ld	(xhl+), a
+	ld	a, c
+	srl	2, a
+	and	a, 7
+	ld	xiy, BandPalettes
+	ld	e, a
+	add	xiy, xde
+	ld	a, (xiy)		; colour palette in bits 9-12, black and white palette in bit 13
 	ld	(xhl+), a
 	inc	1, b
 	cp	b, 32
@@ -322,9 +323,10 @@ HBlank:
 	ld	(8302h), wa		; plane 2, palette 0, colour 1
 	else
 	ld	a, w
-	srl	3, a
-	and	a, 7
-	ld	(8111h), a		; plane 2, palette 0, shade 1
+	srl	6, a
+	and	a, 1
+	inc	1, a
+	ld	(8111h), a		; plane 2, palette 0, shade 1: light grey, a shade darker lower down
 	endif
 	pop	xhl
 	pop	xwa
@@ -340,6 +342,13 @@ Print:
 	ld	(xhl+), wa
 	jr	Print
 
+; The background's tiles by (row mod 4, column mod 2), and each band's palettes (bits 9-13 of a map entry, high
+; byte) by (row / 4) mod 8
+BandTiles:
+	db	TILE_BG, TILE_BG, TILE_BG + 2, TILE_BG + 3, TILE_BG + 1, TILE_BG + 1, TILE_BG + 6, TILE_BG + 7
+BandPalettes:
+	db	0 << 1, 1 << 1, 2 << 1 | 20h, 3 << 1 | 20h, 3 << 1 | 20h, 2 << 1 | 20h, 1 << 1, 0 << 1
+
 Title1:
 	db	"RETROASSEMBLY", 0
 	if	COLOR
@@ -353,17 +362,18 @@ Title3:
 	db	"STRESS TEST", 0
 
 	if	COLOR
-; Colour palettes (0BGR): 16 for sprites, then 16 for plane 1 (the title in palette 0), then 16 for plane 2
+; Colour palettes (0BGR), soft: 16 for sprites (pastels), then 16 for plane 1 (the title in palette 0), then 16 for
+; plane 2 (the bands' dusk blues, darker to lighter)
 Palettes:
-	dw	0, 000Fh, 08AFh, 0FFFh,  0, 00F0h, 08FAh, 0FFFh,  0, 0F00h, 0FA8h, 0FFFh,  0, 00FFh, 08FFh, 0FFFh
-	dw	0, 0F0Fh, 0F8Fh, 0FFFh,  0, 0FF0h, 0FF8h, 0FFFh,  0, 008Fh, 08CFh, 0FFFh,  0, 0F80h, 0FC8h, 0FFFh
-	dw	0, 000Fh, 08AFh, 0FFFh,  0, 00F0h, 08FAh, 0FFFh,  0, 0F00h, 0FA8h, 0FFFh,  0, 00FFh, 08FFh, 0FFFh
-	dw	0, 0F0Fh, 0F8Fh, 0FFFh,  0, 0FF0h, 0FF8h, 0FFFh,  0, 008Fh, 08CFh, 0FFFh,  0, 0F80h, 0FC8h, 0FFFh
-	dw	0, 0500h, 0888h, 0FFFh
+	dw	0, 9ADh, 0CDEh, 689h,  0, 0ACAh, 0CDCh, 787h,  0, 0DABh, 0EDDh, 978h,  0, 9CDh, 0CDEh, 689h
+	dw	0, 0DB9h, 0EDCh, 987h,  0, 0AADh, 0DCEh, 879h,  0, 0BC9h, 0DECh, 897h,  0, 0ACDh, 0DEEh, 899h
+	dw	0, 9ADh, 0CDEh, 689h,  0, 0ACAh, 0CDCh, 787h,  0, 0DABh, 0EDDh, 978h,  0, 9CDh, 0CDEh, 689h
+	dw	0, 0DB9h, 0EDCh, 987h,  0, 0AADh, 0DCEh, 879h,  0, 0BC9h, 0DECh, 897h,  0, 0ACDh, 0DEEh, 899h
+	dw	0, 432h, 0, 0DCCh
 	rept	60
 	dw	0
 	endm
-	dw	0, 00F0h, 0F00h, 0FFFh,  0, 0F80h, 00FFh, 0444h,  0, 0F0Fh, 000Fh, 0F00h,  0, 0080h, 0FF0h, 0FFFh
+	dw	0, 854h, 865h, 644h,  0, 976h, 986h, 644h,  0, 0A87h, 0A98h, 644h,  0, 0A98h, 0BA9h, 644h
 	rept	48
 	dw	0
 	endm
@@ -373,9 +383,9 @@ Rainbow:
 	else
 ; Black and white palettes, shades 0 (white) to 7 (black) for colours 1-3: sprites, plane 1, plane 2
 MonoPalettes:
-	db	0, 2, 4, 7,  0, 7, 5, 0
-	db	0, 6, 4, 0,  0, 6, 4, 0
-	db	0, 3, 5, 7,  0, 6, 2, 4
+	db	0, 2, 0, 4,  0, 3, 1, 5
+	db	0, 5, 4, 1,  0, 5, 4, 1
+	db	0, 1, 2, 3,  0, 2, 3, 4
 	endif
 
 Sine:

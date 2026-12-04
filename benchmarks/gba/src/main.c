@@ -1,5 +1,5 @@
 // RetroAssembly's GBA stress test: a steady, heavy load for measuring how well a device runs GBA games. Under the
-// title, three tiled backgrounds, a night sky, a checked floor and clouds, scroll, 128 sprites turn and grow through
+// title, three tiled backgrounds in soft colours, a dusk sky, a floor of large squares and clouds, scroll slowly, 128 sprites turn and grow through
 // 32 rotation matrices, and every line changes settings mid-frame: an HBlank DMA scrolls the clouds, and the HBlank
 // interrupt slides the floor row by row and steps the sky's colour along a gradient. The CPU mixes four voices into
 // the two DMA sound channels each frame, as games' sound engines do, while the four older tone and noise channels play
@@ -66,7 +66,7 @@ static void setUpBackgrounds(void) {
     artSkyMap((u16 *)SCREEN_BASE_BLOCK(28), 3);
     artPalettes(BG_PALETTE, 3, 2, 1);
     skyColour = 3 * 16 + 1;
-    BG_PALETTE[0] = ART_RGB(2, 3, 8);
+    BG_PALETTE[0] = ART_RGB(9, 10, 14);
     REG_BG0CNT = CHAR_BASE(0) | SCREEN_BASE(4) | BG_PRIORITY(0);
     REG_BG1CNT = CHAR_BASE(1) | SCREEN_BASE(24) | BG_SIZE(1) | BG_PRIORITY(1);
     REG_BG2CNT = CHAR_BASE(1) | SCREEN_BASE(26) | BG_SIZE(1) | BG_PRIORITY(2);
@@ -74,8 +74,8 @@ static void setUpBackgrounds(void) {
 
     for (int line = 0; line < 228; line++) {
         sky[line] = artSkyColour(line, HORIZON);
-        // Rows of squares 16 lines tall below the horizon, each nearer one sliding faster, at most a pixel a frame so
-        // light and dark squares pass any point less than twice a second
+        // Rows of squares below the horizon, each nearer one sliding faster, at most half a pixel a frame, and the
+        // squares' two shades close, so nothing flickers
         depth[line] = line >= HORIZON + 8 ? ((line - HORIZON - 8) >> 4) + 1 : 0;
     }
 }
@@ -96,7 +96,7 @@ static void moveSprites(int time) {
     int bob = (sinOf(time) * 3) >> 14;
     for (int sprite = 0; sprite < SPRITES; sprite++) {
         int column = sprite & 15, row = sprite >> 4;
-        int x = column * 15 + ((sinOf(time * 2 + row * 20) * 6) >> 14);
+        int x = column * 15 + ((sinOf(time + row * 20) * 6) >> 14);
         int y = 30 + row * 16 + bob;
         u16 *entry = &oam[sprite * 4];
         entry[0] = (y & 255) | ATTR0_ROTSCALE | ATTR0_COLOR_16 | ATTR0_SQUARE;
@@ -104,9 +104,10 @@ static void moveSprites(int time) {
         entry[2] = ((sprite + row) & 3) * 4 | ATTR2_PRIORITY(1) | ATTR2_PALETTE((sprite + row) & 3);
     }
     for (int matrix = 0; matrix < MATRICES; matrix++) {
-        int angle = matrix * 8 + time * 2;
+        // Turning slowly, a turn every eight seconds or so
+        int angle = matrix * 8 + (time >> 1);
         // 8.8 fixed point, and inverse: between 248 and 296 shows them at a little under or over their size
-        int scale = 272 + ((sinOf(matrix * 8 + time * 3) * 24) >> 14);
+        int scale = 272 + ((sinOf(matrix * 8 + (time >> 1)) * 24) >> 14);
         int c = (cosOf(angle) * scale) >> 14, s = (sinOf(angle) * scale) >> 14;
         u16 *group = &oam[matrix * 16];
         group[3] = c;
@@ -146,7 +147,7 @@ static void mix(s8 *left, s8 *right) {
 static void onHBlank(void) {
     int line = REG_VCOUNT + 1;
     if (line >= 228) line = 0;
-    REG_BG2HOFS = (frame * depth[line]) >> 2;
+    REG_BG2HOFS = (frame * depth[line]) >> 3;
     BG_PALETTE[skyColour] = sky[line];
 }
 

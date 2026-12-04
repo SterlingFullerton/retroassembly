@@ -22,12 +22,14 @@
 
 .DEFINE GAMEGEAR
 .DEFINE VDP_REGISTER_0 $36
-; Text in rows 4-6 (lines 32-55): the lines around them get no scroll (each line interrupt sets the next line's)
-.DEFINE TEXT_LINE_FIRST 8
-.DEFINE TEXT_LINE_COUNT 56
-.DEFINE SAT_BAND_TOP 60
-.DEFINE SAT_BAND_STEP 17
+; Text in rows 3-4 (lines 24-39): the lines around them get no scroll (each line interrupt sets the next line's).
+; Eight bands of lanterns fill lines 40-167 exactly, so they only bob sideways
+.DEFINE TEXT_LINE_FIRST 16
+.DEFINE TEXT_LINE_COUNT 30
+.DEFINE SAT_BAND_TOP 39            ; a sprite shows a line below its Y
+.DEFINE SAT_BAND_STEP 16
 .DEFINE SAT_COLUMN_LEFT 52
+.DEFINE SAT_Y_WAVE Calm
 .DEFINE SAT_COLUMN_STEP 19
 
 .BANK 0 SLOT 0

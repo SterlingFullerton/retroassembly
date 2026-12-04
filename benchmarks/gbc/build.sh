@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 . ../asl-common/tools.sh
 run '
   mkdir -p build out
-  python3 ../asl-common/font.py gb > build/font.inc
+  python3 ../asl-common/font.py gb db extra > build/font.inc
   python3 ../asl-common/tables.py sine > build/sine.inc
   python3 ../asl-common/tables.py rainbow555 > build/rainbow.inc
   rgbasm -o build/stress.o stress.asm

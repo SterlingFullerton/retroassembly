@@ -5,7 +5,7 @@
 
 TABLE is one of:
   sine        256 bytes, 128 + 127 sin(i / 256 turns)
-  rainbow555  256 colours in 15-bit BGR (Game Boy Color, Neo Geo Pocket Color's 12-bit takes its own), as two
+  rainbow555  256 colours, a soft dusk blue drifting lighter and back, in 15-bit BGR (Game Boy Color, Neo Geo Pocket Color's 12-bit takes its own), as two
               256-byte tables: low bytes, then high bytes
   rainbow444  256 colours in 12-bit BGR (Neo Geo Pocket Color), as 256 little-endian words
   rainbow444rgb  the same in 12-bit RGB (WonderSwan Color)
@@ -19,8 +19,9 @@ import sys
 
 
 def rainbow(i):
-    r, g, b = colorsys.hsv_to_rgb(i / 256, 0.7, 0.9)
-    return r, g, b
+    """Despite the name, a calm one: a dusk blue that drifts a little lighter and back over the table"""
+    t = math.sin(2 * math.pi * i / 256)
+    return 0.30 + 0.04 * t, 0.36 + 0.04 * t, 0.50 + 0.03 * t
 
 
 def main():

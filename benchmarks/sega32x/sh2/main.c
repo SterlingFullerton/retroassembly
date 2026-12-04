@@ -111,11 +111,10 @@ void master_main(void) {
     makeWaves(&master);
     // Colours: a loop of hues; one band in eight is drawn over the Genesis' layers, the rest under
     for (u32 i = 0; i < 256; i++) {
-        // deep colours under the Genesis' layers; the band drawn over them bright
-        int over = ((i >> 4) & 7) == 7;
-        s32 r = over ? 13 + sine(i) / 14 : 11 + sine(i) / 13, g = over ? 12 + sine(i + 85) / 14 : 6 + sine(i + 85) / 22,
-            b = over ? 16 + sine(i + 170) / 14 : 15 + sine(i + 170) / 13;
-        basePalette[i] = (u16)((over ? 0x8000 : 0) | (b << 10) | (g << 5) | r);
+        // A dusk sky behind the Genesis' hills: soft blues and violets, close in brightness, all drawn under the
+        // Genesis' layers (no colour sets the 32X's draw-over bit, which the 32X still checks for every pixel)
+        s32 r = 6 + sine(i) / 64, g = 5 + sine(i + 85) / 64, b = 12 + sine(i + 170) / 42;
+        basePalette[i] = (u16)((b << 10) | (g << 5) | r);
     }
     COMM[7] = 0;
     waitForGo();
@@ -131,10 +130,10 @@ void master_main(void) {
 
     COMM[7] = 1; // the slave may draw frame 0
     for (u32 t = 0;; t++) {
-        draw(&master, TOP, t >> 1, 1);
+        draw(&master, TOP, t >> 2, 1);
         while (COMM[5] != (u16)(t + 1)) spareWork(&master, 1);
         swapBuffers(&master, 1);
-        for (u32 i = 1; i < 256; i++) PALETTE[i] = basePalette[(i + (t >> 2)) & 255];
+        for (u32 i = 1; i < 256; i++) PALETTE[i] = basePalette[(i + (t >> 3)) & 255];
         COMM[7] = (u16)(t + 2);
     }
 }
@@ -144,7 +143,7 @@ void slave_main(void) {
     waitForGo();
     for (u32 t = 0;; t++) {
         while (COMM[7] != (u16)(t + 1)) spareWork(&slave, 0);
-        draw(&slave, TOP + HALF, t >> 1, 0);
+        draw(&slave, TOP + HALF, t >> 2, 0);
         COMM[5] = (u16)(t + 1);
     }
 }

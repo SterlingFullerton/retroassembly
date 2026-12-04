@@ -2,11 +2,11 @@
 ;
 ; The Channel F has no sprites, no interrupts from its video and no frame to wait for: a program draws by writing
 ; pixels one at a time through the ports, as fast as the CPU goes. This one never stops:
-; - moves diagonal stripes across the middle of the screen a pixel a step, drawing every pixel whose colour changes
+; - moves wide diagonal stripes, soft green on light green and grey, across the middle of the screen a pixel a step, drawing every pixel whose colour changes
 ;   (about a frame's work a step, so they glide)
 ; - rewrites the middle rows' palettes (the per-row colour columns) every step, in bands that move slowly
 ; - plays the one sound channel's three tones as a tune, changing with the steps
-; - shows the title, drawn once, in a 3x5 font, in the rows above and below
+; - shows the title, drawn once, in a 3x5 font, in the rows above and below, green on light grey
 ; The program uses none of the BIOS's routines.
 ;
 ; Scratchpad: r0 colour (port 1's bits 6-7), r1 X, r2 Y, r3 sound (port 5's bits 6-7), r4-r8 working;
@@ -55,8 +55,23 @@ Start:
 	ci	64
 	bnz	.clearRow
 
-	; The title, in white
-	li	GREEN			; colour 3: white in the black and white palette
+	; Every row in the light grey palette (column 126's raw value 3); the middle rows change later
+	li	GREEN			; raw value 3
+	lr	0, a
+	li	126
+	lr	1, a
+	clr
+	lr	2, a
+.greyRow:
+	pi	Plot
+	lr	a, 2
+	inc
+	lr	2, a
+	ci	64
+	bnz	.greyRow
+
+	; The title, in green on light grey
+	li	GREEN
 	lr	0, a
 	dci	Title1
 	li	28
@@ -149,10 +164,9 @@ Step:
 	as	2
 	sr	1
 	sr	1
-	ni	3
-	ci	0
-	bnz	.colourful
-	lis	1			; light blue, green and grey only
+	sr	1
+	ni	1
+	ai	2			; light green or light grey, bands of eight rows
 .colourful:
 	; Column 126 holds the palette (raw value p is port value (3 - p) << 6); column 125 holds 0
 	com
@@ -196,14 +210,14 @@ Step:
 	lr	s, a
 	jmp	Step
 
-; r0 = the stripes' colour at r4 = X + Y + step, (r4 / 16) mod 4, as port 1's bits 6-7
+; r0 = the stripes' colour at r4 = X + Y + step: green or the background, alternating every 16
 StripeColour:
 	lr	a, 4
 	sr	4
-	ni	3
-	sl	4
-	sl	1
-	sl	1
+	ni	1
+	com
+	inc
+	ni	BACKGROUND		; green (00h) or the background (C0h)
 	lr	0, a
 	pop
 

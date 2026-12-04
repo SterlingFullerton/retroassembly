@@ -1,5 +1,5 @@
-// The stress tests' pictures, drawn in code: a night sky with stars, a checked floor, clouds, shaded sprites, and a
-// dark bar behind the title. The DS and GBA tests share this file (benchmarks/nds/src/art.h and benchmarks/gba/src/art.h
+// The stress tests' pictures, drawn in code, in calm, soft colours: a dusk sky with faint stars, a floor of large,
+// gently shaded squares, clouds, softly shaded sprites, and a dark bar behind the title. The DS and GBA tests share this file (benchmarks/nds/src/art.h and benchmarks/gba/src/art.h
 // are the same); both consoles store tiles, maps and colours the same way
 #ifndef ART_H
 #define ART_H
@@ -83,7 +83,7 @@ static void artFloorMap(u16 *map, int palette, int horizonRow) {
         for (int column = 0; column < 64; column++) {
             int tile = row < horizonRow   ? TILE_CLEAR
                        : row == horizonRow ? TILE_HORIZON
-                       : (((column >> 1) + ((row - horizonRow - 1) >> 1)) & 1) ? TILE_FLOOR_LIGHT
+                       : (((column >> 2) + ((row - horizonRow - 1) >> 2)) & 1) ? TILE_FLOOR_LIGHT
                                                                               : TILE_FLOOR_DARK;
             map[artCell(column, row)] = tile | (palette << 12);
         }
@@ -104,26 +104,22 @@ static void artCloudMap(u16 *map, int palette, int firstRow, int lastRow) {
 }
 
 static void artPalettes(u16 *colours, int sky, int floor, int cloud) {
-    colours[sky * 16 + SKY_STAR] = ART_RGB(31, 31, 31);
-    colours[sky * 16 + SKY_BRIGHT] = ART_RGB(31, 29, 20);
-    colours[sky * 16 + SKY_FAINT] = ART_RGB(18, 22, 31);
-    colours[floor * 16 + 1] = ART_RGB(4, 8, 14);
-    colours[floor * 16 + 2] = ART_RGB(8, 15, 22);
-    colours[floor * 16 + 3] = ART_RGB(28, 16, 20);
-    colours[cloud * 16 + 1] = ART_RGB(31, 31, 31);
-    colours[cloud * 16 + 2] = ART_RGB(25, 26, 31);
-    colours[cloud * 16 + 3] = ART_RGB(19, 20, 28);
+    // Soft: stars only a little brighter than the sky, the floor's squares close in brightness, pale grey clouds
+    colours[sky * 16 + SKY_STAR] = ART_RGB(17, 17, 21);
+    colours[sky * 16 + SKY_BRIGHT] = ART_RGB(18, 17, 19);
+    colours[sky * 16 + SKY_FAINT] = ART_RGB(14, 14, 19);
+    colours[floor * 16 + 1] = ART_RGB(10, 12, 15);
+    colours[floor * 16 + 2] = ART_RGB(11, 13, 16);
+    colours[floor * 16 + 3] = ART_RGB(14, 13, 16);
+    colours[cloud * 16 + 1] = ART_RGB(20, 21, 24);
+    colours[cloud * 16 + 2] = ART_RGB(18, 19, 23);
+    colours[cloud * 16 + 3] = ART_RGB(16, 17, 21);
 }
 
-// The sky's colour on each line: deep blue at the top, warming to a dusky pink at the horizon
+// The sky's colour on each line: a muted dusk blue at the top, warming gently towards the horizon
 static u16 artSkyColour(int line, int horizon) {
     if (line > horizon) line = horizon;
-    int half = horizon / 2;
-    if (line < half) {
-        return ART_RGB(1 + 5 * line / half, 2 + 2 * line / half, 8 + 8 * line / half);
-    }
-    int t = line - half, span = horizon - half;
-    return ART_RGB(6 + 18 * t / span, 4 + 6 * t / span, 16 + 2 * t / span);
+    return ART_RGB(9 + 6 * line / horizon, 10 + 3 * line / horizon, 15 + 1 * line / horizon);
 }
 
 // A shaded sprite, size by size pixels (16 or 32), four bits a pixel, in tiles of 8 by 8 written 16 bits at a time
@@ -155,10 +151,11 @@ static void artSprite(u16 *pixels, int shape, int size) {
     }
 }
 
-// Four palettes, each light in the middle of a sprite and darker to its edge: gold, cyan, rose and lime
+// Four soft pastel palettes, each a little lighter in the middle of a sprite than at its edge: peach, sage, lilac and
+// sky
 static void artSpritePalettes(u16 *colours) {
     static const unsigned char ends[4][6] = {
-        {31, 30, 16, 18, 9, 0}, {22, 31, 31, 0, 10, 18}, {31, 22, 28, 16, 3, 10}, {24, 31, 14, 4, 14, 2},
+        {25, 21, 18, 19, 16, 14}, {19, 23, 19, 14, 18, 15}, {22, 20, 25, 17, 15, 20}, {19, 22, 26, 14, 17, 21},
     };
     for (int palette = 0; palette < 4; palette++) {
         const unsigned char *e = ends[palette];
@@ -214,7 +211,7 @@ static void artTitleBar(u16 *map, u32 *font, u16 *colours, int textRow) {
             }
         }
     }
-    colours[palette * 16 + dark] = ART_RGB(2, 3, 8);
+    colours[palette * 16 + dark] = ART_RGB(5, 6, 9);
 }
 
 #endif

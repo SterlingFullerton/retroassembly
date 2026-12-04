@@ -25,7 +25,7 @@ FONT = {
     "6": [".##", "#..", "###", "#.#", "###"],
 }
 LINES = ["RETRO", "ASSEMBLY", "ATARI 2600", "STRESS", "TEST"]
-HUES = [0x40, 0xC0, 0x10, 0x80, 0x30]   # NTSC hues, one a line of text
+HUES = [0x90, 0x90, 0xA0, 0x80, 0x80]   # NTSC hues, one a line of text: calm blues
 ROW_LINES = 3                           # scanlines a font row
 GAP = 1                                 # blank scanlines under each line of text
 
@@ -52,7 +52,7 @@ for n, text in enumerate(LINES):
                 if FONT[ch][r][x] == "#":
                     pixels[left + c * 4 + x] = 1
         for k in range(ROW_LINES):
-            scan.append(pf_bytes(pixels) + [HUES[n] | (14 - r * 2)])
+            scan.append(pf_bytes(pixels) + [HUES[n] | (10 - (r // 2) * 2)])
     for k in range(GAP):
         scan.append([0] * 6 + [0])
 
@@ -77,17 +77,10 @@ for name, shape in (("gfx_ball", BALL), ("gfx_ship", SHIP)):
 for i, name in enumerate(["text_pf0l", "text_pf1l", "text_pf2l", "text_pf0r", "text_pf1r", "text_pf2r", "text_col"]):
     table(name, [s[i] for s in reversed(scan)])
 
-# Side walls (playfield register PF1, reflected): bricks 8 lines high
-walls = []
-for y in range(256):
-    r = y & 7
-    if r == 7:
-        walls.append(0xFF)
-    else:
-        walls.append(0xF7 if (y >> 3) & 1 else 0x7F)
-table("walls", walls)
+# Side panels (playfield register PF1, reflected): plain, written every line
+table("walls", [0xFF] * 256)
 
-# Background: dark blue shades in steps of 8 lines
-table("shades", [0x80 | (((y >> 3) & 3) * 2) for y in range(256)])
+# Background: dark blue, a shade lighter for each band (25 lines)
+table("shades", [0x80 | min(6, (y // 25) * 2) for y in range(256)])
 
 open(sys.argv[1], "w").write("\n".join(out) + "\n")

@@ -71,6 +71,7 @@ ready:  .res 1                  ; a frame is drawn, to show at the next vblank
 ptr:    .res 2
 tmp:    .res 2
 i:      .res 1
+slow:   .res 1
 
 .segment "BSS"
 scb_bg:    .res SCB_SIZE
@@ -81,10 +82,11 @@ scb_text:  .res SCB_SIZE * TEXT_CHARS
 sine_x: SINE_TABLE 70, 72
 sine_y: SINE_TABLE 40, 42
 sine_s: SINE_TABLE 80, 140       ; size: 0.25x-ish steps around 2.2x (x 256 / 4 later)
-grad:   SINE_TABLE 7, 8
+grad:   SINE_TABLE 1, 2
 ; Colours (Mikey: green, then blue << 4 | red). 0 background, 1-14 hues, 15 white.
-greens:   .byte $1, $0, $5, $A, $F, $F, $8, $0, $0, $4, $C, $6, $2, $9, $D, $F
-bluereds: .byte $30, $0F, $0F, $0F, $0F, $07, $00, $0A, $F0, $F4, $F0, $66, $F8, $D0, $5A, $FF
+; Calm: 0 night blue, pairs 1-14 a muted disc colour and its highlight, 15 soft grey.
+greens:   .byte $1, $3, $5, $5, $7, $6, $8, $6, $8, $3, $5, $3, $5, $5, $7, $9
+bluereds: .byte $41, $37, $59, $17, $39, $24, $46, $62, $84, $83, $A5, $76, $98, $65, $87, $99
 ; Title: a line, its y, its x for each character
 title1: .byte "RETROASSEMBLY"
 title2: .byte "ATARI LYNX"
@@ -92,11 +94,11 @@ title3: .byte "STRESS TEST"
 
 ; Sprite data, literal. A line: its length in bytes, the pixels, a pad byte (Suzy reads
 ; past the end of literal lines), then 0 to end.
-ball:                           ; 4 bits a pixel: 1 outside, 2 inside
+ball:                           ; 4 bits a pixel: a disc in pen 1, a highlight in pen 2
 .repeat 8, r
     .byte 6
-    row .set .ident(.sprintf("F_%d_%d", T_BALL, r))
-    inner .set row & $3C
+    row .set .ident(.sprintf("F_%d_%d", T_DISC, r))
+    inner .set (r = 1 || r = 2) * $30
     .repeat 4, k
         .byte ((((row >> (7 - k * 2)) & 1) + ((inner >> (7 - k * 2)) & 1)) << 4) | (((row >> (6 - k * 2)) & 1) + ((inner >> (6 - k * 2)) & 1))
     .endrep
@@ -398,15 +400,18 @@ char_pos:
 
 ; Ball positions and sizes for this frame.
 update:
+    lda frame
+    lsr a
+    sta slow
     lda #<scb_balls
     sta ptr
     lda #>scb_balls
     sta ptr+1
     stz i
-@l: lda i                       ; x = sine(i * 4 + frame), less half the size
+@l: lda i                       ; x = sine(i * 4 + frame / 2): slow
     asl a
     asl a
-    adc frame
+    adc slow
     tax
     lda sine_x,x
     ldy #7
@@ -415,14 +420,13 @@ update:
     lda #0
     sta (ptr),y
     iny
-    lda i                       ; y = sine(i * 12 + 2 frame)
+    lda i                       ; y = sine(i * 12 + frame / 2)
     asl a
     asl a
     sta tmp
     asl a
     adc tmp
-    adc frame
-    adc frame
+    adc slow
     tax
     lda sine_y,x
     sta (ptr),y
@@ -430,13 +434,11 @@ update:
     lda #0
     sta (ptr),y
     iny
-    lda i                       ; size: 1x to 3.5x, pulsing
+    lda i                       ; size: 1x to 4x, breathing slowly
     asl a
     asl a
     asl a
-    adc frame
-    adc frame
-    adc frame
+    adc slow
     tax
     lda sine_s,x
     lsr a
@@ -562,13 +564,15 @@ irq:
     clc
     adc line
     tax
-    lda grad,x
+    lda grad,x                  ; dark blue, shading gently
     sta GREEN0
+    clc
+    adc #2
     asl a
     asl a
     asl a
     asl a
-    ora #$02
+    ora #$01
     sta BLUERED0
     inc line
     lda #$01

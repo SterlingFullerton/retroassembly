@@ -124,22 +124,22 @@ Start:
 	mov	si, Title3
 	call	Print
 
-	; Screen 1: a pattern of the four background tiles in palettes 0-3
+	; Screen 1: soft bands joined by gentle hills, each band of four rows in its palette, 0 to 3 and back
 	mov	di, SCREEN1
 	xor	dx, dx			; DH row, DL column
 .cell:
+	mov	bl, dh
+	and	bl, 3
+	shl	bl, 1
 	mov	al, dl
-	shr	al, 1
-	mov	ah, dh
-	shr	ah, 1
-	xor	al, ah
-	add	al, dl
-	and	al, 3
-	add	al, TILE_BG
-	mov	ah, dl
-	add	ah, dh
-	and	ah, 3
-	shl	ah, 1			; palette in bits 9-12
+	and	al, 1
+	add	bl, al			; (row mod 4) * 2 + column mod 2
+	xor	bh, bh
+	mov	al, cs:[bx + BandTiles]
+	mov	bl, dh
+	shr	bl, 2
+	and	bl, 7
+	mov	ah, cs:[bx + BandPalettes]	; palette in bits 9-12
 	stosw
 	inc	dl
 	cmp	dl, 32
@@ -352,7 +352,8 @@ HBlank:
 	else
 	mov	al, ah
 	shr	al, 1
-	and	al, 70h			; a shade for each band of 16 lines
+	and	al, 10h			; light grey, a shade darker every other band of 32 lines
+	or	al, 10h
 	out	20h, al			; palette 0, colour 1
 	endif
 	mov	al, 80h
@@ -432,6 +433,13 @@ Print:
 .done:
 	ret
 
+; The background's tiles by (row mod 4, column mod 2), and each band's palette (bits 9-12 of a map entry, high byte)
+; by (row / 4) mod 8
+BandTiles:
+	db	TILE_BG, TILE_BG, TILE_BG + 2, TILE_BG + 3, TILE_BG + 1, TILE_BG + 1, TILE_BG + 6, TILE_BG + 7
+BandPalettes:
+	db	0 << 1, 1 << 1, 2 << 1, 3 << 1, 3 << 1, 2 << 1, 1 << 1, 0 << 1
+
 Title1:
 	db	"RETROASSEMBLY", 0
 	if	COLOR
@@ -456,25 +464,26 @@ Waves:
 	db	0F0h, 0F0h, 0F0h, 0F0h, 0F0h, 0F0h, 0F0h, 0F0h, 0F0h, 0F0h, 0F0h, 0F0h, 0F0h, 0F0h, 0F0h, 0F0h
 
 	if	COLOR
-; Colours 0-3 of the 16 palettes (0RGB): 0-3 the pattern, 4 the title, 12-15 the sprites
+; Colours 0-3 of the 16 palettes (0RGB), soft: 0-3 the bands' dusk blues, darker to lighter, 4 the title, 12-15 the
+; sprites (pastels)
 Palettes:
-	dw	0000h, 0F80h, 008Fh, 0FFFh
-	dw	0000h, 00F0h, 0F0Fh, 0444h
-	dw	0000h, 0FF0h, 000Fh, 0F00h
-	dw	0000h, 0080h, 00FFh, 0FFFh
-	dw	0000h, 0004h, 0888h, 0FFFh
+	dw	0000h, 0458h, 0568h, 0446h
+	dw	0000h, 0679h, 0689h, 0446h
+	dw	0000h, 078Ah, 089Ah, 0446h
+	dw	0000h, 089Ah, 09ABh, 0446h
+	dw	0000h, 0234h, 0000h, 0CCDh
 	dw	0, 0, 0, 0,  0, 0, 0, 0,  0, 0, 0, 0,  0, 0, 0, 0,  0, 0, 0, 0,  0, 0, 0, 0,  0, 0, 0, 0
-	dw	0000h, 0F00h, 0FA8h, 0FFFh
-	dw	0000h, 00F0h, 0AF8h, 0FFFh
-	dw	0000h, 000Fh, 08AFh, 0FFFh
-	dw	0000h, 0FF0h, 0FF8h, 0FFFh
+	dw	0000h, 0DA9h, 0EDCh, 0986h
+	dw	0000h, 0ACAh, 0CDCh, 0787h
+	dw	0000h, 0BADh, 0DDEh, 0879h
+	dw	0000h, 09BDh, 0CDEh, 0789h
 	else
 ; Black and white palettes: colours 0-1 then 2-3 for each, as indexes into the shades (0 white, 7 black)
 MonoPalettes:
-	db	30h, 75h, 50h, 72h, 10h, 64h, 40h, 71h
-	db	60h, 07h, 00h, 00h, 00h, 00h, 00h, 00h
+	db	10h, 32h, 20h, 43h, 20h, 43h, 10h, 32h
+	db	50h, 01h, 00h, 00h, 00h, 00h, 00h, 00h
 	db	00h, 00h, 00h, 00h, 00h, 00h, 00h, 00h
-	db	20h, 70h, 40h, 70h, 30h, 71h, 50h, 72h
+	db	20h, 40h, 30h, 50h, 20h, 40h, 30h, 50h
 	endif
 
 	if	COLOR

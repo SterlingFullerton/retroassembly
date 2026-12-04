@@ -2,9 +2,10 @@
  * RetroAssembly's Virtual Boy stress test, assembled with GNU as for the V810 (binutils with the v810-gcc patches).
  *
  * Every frame, never halting, the VIP draws four worlds, back to front:
- * - an affine background over the whole screen, a checkerboard turning slowly: the CPU works out every line's
+ * - an affine background over the whole screen, soft bands and hills turning slowly: the CPU works out every line's
  *   parameters each frame
- * - an H-bias background over the top half, every line shifted by its own amount, worked out each frame
+ * - an H-bias background over the top half (strips of hills), every line shifted by its own amount, worked out
+ *   each frame
  * - 1,023 objects, the most the VIP shows: a grid of balls four deep, moving
  * - the title, on one line at the bottom
  * The hardware timer interrupts about once per 8-line block the VIP draws and rewrites the H-bias layer's palette
@@ -118,30 +119,29 @@ _start:
 	st.h	r10, INTCLR[r20]
 	li	0x0302, r10		/* SYNCE, RE, DISP */
 	st.h	r10, DPCTRL[r20]
-	li	32, r10
+	li	20, r10		/* calm brightness: shades 20, 40 and 70 */
 	st.h	r10, BRTA[r20]
-	li	64, r10
+	li	20, r10
 	st.h	r10, BRTB[r20]
-	li	32, r10
+	li	30, r10
 	st.h	r10, BRTC[r20]
 	st.h	r0, REST[r20]
 	st.h	r0, FRMCYC[r20]
 	st.h	r0, BKCOL[r20]
-	li	0x94, r10		/* the affine background, subdued */
+	/* Palettes, neighbouring shades only: the affine bands 1 and 2, the H-bias hills 2 and 1, the title on black,
+	   the balls 3 with a 2 edge */
+	li	0xA4, r10
 	st.h	r10, GPLT0 + 0[r20]
-	li	0x9C, r10
+	li	0x98, r10
 	st.h	r10, GPLT0 + 2[r20]
-	li	0x78, r10
+	li	0x98, r10
 	st.h	r10, GPLT0 + 4[r20]
-	li	0xC0, r10		/* the title: bright on black */
+	li	0xC0, r10
 	st.h	r10, GPLT0 + 6[r20]
-	li	0xE4, r10
+	li	0xBC, r10
 	st.h	r10, JPLT0 + 0[r20]
-	li	0xD8, r10
 	st.h	r10, JPLT0 + 2[r20]
-	li	0x9C, r10
 	st.h	r10, JPLT0 + 4[r20]
-	li	0xF4, r10
 	st.h	r10, JPLT0 + 6[r20]
 	/* One object group: objects 1023 down to 1 */
 	st.h	r0, SPT0 + 0[r20]
@@ -172,18 +172,19 @@ _start:
 	fillh	AFFINE_PARAMS, 224 * 8, 0
 	fillh	HBIAS_PARAMS, 224 * 2, 0
 
-	/* Segment 0: the affine background, a checkerboard of framed squares on black */
+	/* Segment 0: the affine background, soft bands joined by gentle hills */
 	li	BGMAP, r10
 	mov	r0, r11			/* row */
 1:	mov	r0, r12			/* column */
-2:	mov	r12, r13
-	xor	r11, r13
-	andi	1, r13, r13
-	li	TILE_BLANK, r14
-	cmp	r0, r13
-	be	3f
-	li	TILE_BG + 2, r14
-3:	st.h	r14, 0[r10]
+2:	andi	3, r11, r13
+	shl	1, r13
+	andi	1, r12, r14
+	add	r14, r13		/* (row mod 4) * 2 + column mod 2 */
+	li	BandTiles, r14
+	add	r14, r13
+	ld.b	0[r13], r14
+	andi	0xFF, r14, r14
+	st.h	r14, 0[r10]
 	add	2, r10
 	add	1, r12
 	li	64, r15
@@ -193,14 +194,15 @@ _start:
 	cmp	r15, r11
 	bne	1b
 
-	/* Segment 1: the H-bias layer, every fourth row of diagonals in palette 1, the rest transparent */
+	/* Segment 1: the H-bias layer, a strip of hills every fourth row in palette 1, the rest transparent */
 	li	BGMAP + 0x2000, r10
 	mov	r0, r11
 1:	mov	r0, r12
 2:	andi	3, r11, r13
-	cmp	r0, r13
+	cmp	1, r13
 	bne	3f
-	li	(1 << 14) | (TILE_BG + 1), r13
+	andi	1, r12, r13
+	addi	(1 << 14) | (TILE_BG + 2), r13, r13
 	st.h	r13, 0[r10]
 3:	add	2, r10
 	add	1, r12
@@ -640,12 +642,15 @@ TimerInterrupt:
 Ignore:
 	reti
 
+/* The background's tiles by (row mod 4, column mod 2) */
+BandTiles:
+	.byte	TILE_BG, TILE_BG, TILE_BG + 2, TILE_BG + 3, TILE_BG + 1, TILE_BG + 1, TILE_BG + 6, TILE_BG + 7
 Title:
 	.asciz	"RETROASSEMBLY VIRTUAL BOY STRESS TEST"
 /* The palettes the timer writes: all the same, so the writes cost the VIP and CPU their time without anything on
    screen changing (a band changing palette mid-frame reads as strobing on the Virtual Boy's display) */
 Bands:
-	.byte	0x9C, 0x9C, 0x9C, 0x9C
+	.byte	0x98, 0x98, 0x98, 0x98
 	.balign	2
 /* Channel frequencies (2048 - 156250 / Hz): C5 D5 E5 F5 G5 A5 B5 C6 */
 Notes:

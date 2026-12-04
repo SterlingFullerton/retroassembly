@@ -1,7 +1,7 @@
-// RetroAssembly's PSP stress test: a steady, heavy load for measuring how well a device runs PSP games. Each frame
-// renders a small lit scene into a texture, then a rippling landscape of lit, textured triangles that the CPU works
-// out vertex by vertex, a ring of spinning rings, some wearing that texture and some of glass, and a swarm of glowing
-// fireflies, as a demanding 3D game does. Its CPU keeps working until the next frame starts, never waiting idle,
+// RetroAssembly's PSP stress test: a steady, heavy load for measuring how well a device runs PSP games, in calm, soft
+// colours and slow motion. Each frame renders a small lit scene into a texture, then a gently rippling landscape of
+// lit, textured triangles that the CPU works out vertex by vertex, a ring of slowly turning rings, some wearing that
+// texture and some of glass, and a swarm of faint glowing fireflies, as a demanding 3D game does. Its CPU keeps working until the next frame starts, never waiting idle,
 // and it runs the same every frame, forever, so any ten seconds of it say the same thing about the device
 #include <pspkernel.h>
 #include <pspdisplay.h>
@@ -92,10 +92,11 @@ static void makePattern(void) {
         for (int x = 0; x < PATTERN_SIZE; x++) {
             int check = ((x >> 5) ^ (y >> 5)) & 1;
             float ripple = 0.5f + 0.5f * sinf((float)(x + y) * GU_PI / 32.0f);
-            float r = check ? 0.92f : 0.42f + 0.12f * ripple;
-            float g = check ? 0.88f : 0.55f + 0.15f * ripple;
-            float b = check ? 0.78f : 0.85f;
-            if ((x & 31) == 0 || (y & 31) == 0) r = g = b = 0.3f;
+            // Soft: large squares in two close, muted shades, a faint ripple, and edges only a little darker
+            float r = check ? 0.62f : 0.57f + 0.03f * ripple;
+            float g = check ? 0.65f : 0.61f + 0.03f * ripple;
+            float b = check ? 0.70f : 0.68f;
+            if ((x & 31) == 0 || (y & 31) == 0) r = g = b = 0.52f;
             level[y * PATTERN_SIZE + x] = rgb(r, g, b);
         }
     }
@@ -137,7 +138,7 @@ static void makeRing(void) {
             float nx = cosf(a) * cosf(b), ny = sinf(b), nz = sinf(a) * cosf(b);
             vertex->u = (float)i / RING_MAJOR * 2.0f;
             vertex->v = (float)j / RING_MINOR;
-            vertex->color = rgb(0.85f + 0.15f * cosf(a), 0.85f + 0.15f * sinf(a), 1.0f);
+            vertex->color = rgb(0.70f + 0.05f * cosf(a), 0.70f + 0.05f * sinf(a), 0.78f);
             vertex->nx = nx;
             vertex->ny = ny;
             vertex->nz = nz;
@@ -178,7 +179,7 @@ static void moveGround(LitVertex *out, float time) {
         float z = (float)(row - GRID / 2) * (16.0f / GRID);
         for (int column = 0; column <= GRID; column++) {
             float x = (float)(column - GRID / 2) * (16.0f / GRID);
-            float a = 0.9f * x + time, b = 0.7f * z - 0.8f * time, c = 1.7f * (x + z) + 1.3f * time;
+            float a = 0.9f * x + 0.4f * time, b = 0.7f * z - 0.3f * time, c = 1.7f * (x + z) + 0.5f * time;
             float sa = sinf(a), ca = cosf(a), sb = sinf(b), cb = cosf(b);
             float sc = vfpu_sinf(c), cc = vfpu_cosf(c);
             float height = 0.6f * sa * cb + 0.25f * sc;
@@ -188,7 +189,7 @@ static void moveGround(LitVertex *out, float time) {
             vertex->u = x * 0.25f;
             vertex->v = z * 0.25f;
             float shade = (height + 0.85f) / 1.7f;
-            vertex->color = rgb(0.55f + 0.45f * shade, 0.65f + 0.35f * shade, 0.95f - 0.25f * shade);
+            vertex->color = rgb(0.72f + 0.12f * shade, 0.76f + 0.10f * shade, 0.84f - 0.04f * shade);
             vertex->nx = -dx * scale;
             vertex->ny = scale;
             vertex->nz = -dz * scale;
@@ -205,12 +206,13 @@ static void moveGround(LitVertex *out, float time) {
 static void moveFireflies(GlowVertex *out, float time) {
     float orbit = time * 0.15f, rightX = cosf(orbit), rightZ = -sinf(orbit);
     for (int i = 0; i < FIREFLIES; i++) {
-        float angle = (float)i * (GU_PI * 2.0f / FIREFLIES) * 3.0f + time * 0.4f;
-        float radius = 3.0f + 1.2f * vfpu_sinf((float)i * 0.37f + time * 0.5f);
+        float angle = (float)i * (GU_PI * 2.0f / FIREFLIES) * 3.0f + time * 0.2f;
+        float radius = 3.0f + 1.2f * vfpu_sinf((float)i * 0.37f + time * 0.25f);
         float x = vfpu_cosf(angle) * radius, z = vfpu_sinf(angle) * radius;
-        float y = 1.4f + 0.6f * vfpu_cosf((float)i * 0.21f + time);
-        float size = 0.16f + 0.05f * vfpu_sinf((float)i + time * 3.0f);
-        unsigned int color = rgb(1.0f, 0.75f + 0.25f * vfpu_sinf((float)i * 0.7f), 0.35f + 0.2f * vfpu_cosf((float)i));
+        float y = 1.4f + 0.6f * vfpu_cosf((float)i * 0.21f + time * 0.5f);
+        float size = 0.16f + 0.05f * vfpu_sinf((float)i + time * 0.8f);
+        // Faint, warm and soft-edged, so the glows add only a little light
+        unsigned int color = rgb(0.42f, 0.38f + 0.04f * vfpu_sinf((float)i * 0.7f), 0.32f + 0.03f * vfpu_cosf((float)i));
         out[i * 2] = (GlowVertex){0.0f, 0.0f, color, x - rightX * size, y + size, z - rightZ * size};
         out[i * 2 + 1] = (GlowVertex){1.0f, 1.0f, color, x + rightX * size, y - size, z + rightZ * size};
     }
@@ -226,12 +228,12 @@ static void setLights(float time) {
     static const unsigned int colors[LIGHTS] = {0xffd0e8ff, 0xffffe0c8, 0xffc8ffd8, 0xffffd0f0};
     sceGuEnable(GU_LIGHTING);
     for (int i = 0; i < LIGHTS; i++) {
-        float angle = time * 0.7f + (float)i * GU_PI * 0.5f;
+        float angle = time * 0.3f + (float)i * GU_PI * 0.5f;
         ScePspFVector3 position = {cosf(angle) * 5.0f, 3.0f + (float)i * 0.5f, sinf(angle) * 5.0f};
         sceGuEnable(GU_LIGHT0 + i);
         sceGuLight(i, GU_POINTLIGHT, GU_DIFFUSE_AND_SPECULAR, &position);
         sceGuLightColor(i, GU_DIFFUSE, colors[i]);
-        sceGuLightColor(i, GU_SPECULAR, 0xffffffff);
+        sceGuLightColor(i, GU_SPECULAR, 0xff404040);
         sceGuLightAtt(i, 0.5f, 0.04f, 0.003f);
     }
     sceGuAmbient(0xff505050);
@@ -240,9 +242,9 @@ static void setLights(float time) {
 }
 
 static void drawRing(int i, int count, float time, float radius, float height) {
-    float angle = (float)i / count * GU_PI * 2.0f + time * 0.3f;
-    ScePspFVector3 position = {cosf(angle) * radius, height + 0.3f * sinf(time * 2.0f + (float)i), sinf(angle) * radius};
-    ScePspFVector3 turn = {time * 1.1f + (float)i, time * 0.7f + (float)i * 0.5f, time * 1.3f};
+    float angle = (float)i / count * GU_PI * 2.0f + time * 0.15f;
+    ScePspFVector3 position = {cosf(angle) * radius, height + 0.3f * sinf(time * 0.6f + (float)i), sinf(angle) * radius};
+    ScePspFVector3 turn = {time * 0.35f + (float)i, time * 0.25f + (float)i * 0.5f, time * 0.4f};
     sceGumMatrixMode(GU_MODEL);
     sceGumLoadIdentity();
     sceGumTranslate(&position);
@@ -359,7 +361,7 @@ int main(void) {
         sceGuOffset(2048 - (SCR_WIDTH / 2), 2048 - (SCR_HEIGHT / 2));
         sceGuViewport(2048, 2048, SCR_WIDTH, SCR_HEIGHT);
         sceGuScissor(0, 0, SCR_WIDTH, SCR_HEIGHT);
-        sceGuClearColor(0xff4a2c1c);
+        sceGuClearColor(0xff6c5850);
         sceGuClearDepth(0);
         sceGuClear(GU_COLOR_BUFFER_BIT | GU_DEPTH_BUFFER_BIT);
         sceGumMatrixMode(GU_PROJECTION);

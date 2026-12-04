@@ -20,6 +20,7 @@ last:      .res 1
 row:       .res 1
 col:       .res 1
 spr_i:     .res 1
+slow:      .res 1
 tmp:       .res 1
 irq_band:  .res 1
 scroll_lo: .res 1
@@ -39,12 +40,13 @@ sine_lane: SINE_TABLE 6, 6
 sine_x:    SINE_TABLE 110, 124
 sine_wave: SINE_TABLE 28, 32
 palette:
-    .byte $0F,$30,$16,$27, $0F,$10,$06,$16, $0F,$10,$02,$12, $0F,$10,$0A,$1A
-    .byte $0F,$30,$16,$27, $0F,$30,$28,$38, $0F,$30,$2C,$3C, $0F,$30,$24,$34
+    ; Calm and dark: soft grey title, a night sky in neighbouring blues and teals, muted discs
+    .byte $0F,$10,$01,$0F, $0F,$01,$02,$0F, $0F,$0C,$02,$0F, $0F,$0B,$0C,$0F
+    .byte $0F,$13,$0F,$23, $0F,$17,$0F,$27, $0F,$1A,$0F,$2A, $0F,$11,$0F,$21
 text1:     CENTERED 32, "RETROASSEMBLY"
 text2:     CENTERED 32, CONSOLE_NAME
 text3:     CENTERED 32, "STRESS TEST"
-attr_vals: .byte $00, $00, $55, $AA, $FF, $55, $AA, $FF   ; per row of attributes: stripes
+attr_vals: .byte $00, $00, $55, $55, $AA, $AA, $FF, $FF   ; per row of attributes: sky to sea
 ; Square-wave melody, NTSC periods (pentatonic)
 melody_lo: .lobytes 427,338,284,253,284,338,380,427,189,213,253,284,126,142,169,189
 melody_hi: .hibytes 427,338,284,253,284,338,380,427,189,213,253,284,126,142,169,189
@@ -118,16 +120,24 @@ tile_at:
     bne :+
     lda text3,y
     rts
-:   cpx #4
-    bne :+
-    lda #T_SOLID                ; the bar sprite 0 hits
+:   cpx #8
+    bcs :+
+    lda #T_EMPTY                ; rows 4-7 in colour 2 (row 4: the bar sprite 0 hits)
     rts
-:   lda #T_BRICK                ; a brick wall in stripes of colour, waved by the splits
+:   txa                         ; then wide bands of two neighbouring colours
+    and #2
+    beq :+
+    lda #T_SOLID
+    rts
+:   lda #T_EMPTY
     rts
 
 ; Sprites 1-63: eight to a row (the most the PPU shows on a line), in 8 lanes that never
 ; overlap, so every sprite shows every frame: no flicker.
 update_sprites:
+    lda frame                   ; half speed: slow, smooth motion
+    lsr a
+    sta slow
     lda #0
     sta spr_i
 @loop:
@@ -142,7 +152,7 @@ update_sprites:
     asl a
     adc tmp                     ; lane * 24
     sta tmp
-    adc frame
+    adc slow
     tay
     lda sine_lane,y
     clc
@@ -155,12 +165,12 @@ update_sprites:
     asl a
     asl a
     asl a
-    adc frame
+    adc slow
     adc tmp                     ; each lane a little ahead of the one above
     tay
     lda sine_x,y
     sta oam+3,x
-    lda #T_BALL
+    lda #T_DISC
     sta oam+1,x
     lda spr_i
     and #3
@@ -313,7 +323,8 @@ sound_frame:
     sta $4004
     rts
 
-; A 4 KB pattern table. Text: colour 1. Bricks: mortar 1, brick 2. Ball: colours 1 and 3.
+; A 4 KB pattern table. Text and solid: colour 1. Empty and patterns: colour 2.
+; Disc: colour 1 with a colour 3 highlight.
 .macro NES_PATTERN_TABLE
     .repeat FONT_GLYPHS, g
         .repeat 8, r
@@ -322,6 +333,8 @@ sound_frame:
         .repeat 8, r
             .if g = T_BALL
                 .byte .ident(.sprintf("F_%d_%d", g, r)) & $3C
+            .elseif g = T_DISC
+                .byte (r = 1 || r = 2) * $30     ; a small highlight
             .elseif g > T_SOLID
                 .byte .ident(.sprintf("F_%d_%d", g, r)) ^ $FF
             .else

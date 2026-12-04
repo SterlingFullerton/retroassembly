@@ -1,11 +1,13 @@
 ; The Master System and Game Gear stress tests, which share the same VDP (its mode 4) and differ only in what the
-; screen shows and how colours are written. Each frame: all 64 sprites move, 8 to a line in bands (more where bands
-; overlap); a line interrupt on every line sets the next line's horizontal scroll and recolours colour 0; four tiles
-; are rewritten and a row of the tile map is replaced; all four sound channels play. Between frames the Z80 keeps
-; working. Same every frame, forever.
+; screen shows and how colours are written. A calm evening scene: a sky shading towards the horizon, far and near
+; hills drifting at their own pace, flowers swaying, lanterns bobbing. Each frame: all 64 sprites move, 8 to a line
+; in bands; a line interrupt on every line sets the next line's horizontal scroll and recolours colour 0 (the sky);
+; four tiles are rewritten and a row of the tile map is replaced; all four sound channels play. Between frames the
+; Z80 keeps working. Same every frame, forever.
 ;
 ; The including file defines GAMEGEAR or not, and the layout: SAT_BAND_TOP, SAT_BAND_STEP, SAT_COLUMN_LEFT,
-; SAT_COLUMN_STEP, VDP_REGISTER_0, and, for the Game Gear, TEXT_LINE_FIRST and TEXT_LINE_COUNT (lines with no scroll)
+; SAT_COLUMN_STEP, SAT_Y_WAVE (Wave2 for a bob, Calm for none), VDP_REGISTER_0, and, for the Game Gear,
+; TEXT_LINE_FIRST and TEXT_LINE_COUNT (lines with no scroll)
 
 .DEFINE VDP_DATA $BE
 .DEFINE VDP_CTRL $BF
@@ -27,12 +29,14 @@
   frame DW
   vblank DB
   workSeed DB
-  scrollPage DB           ; the page of HScroll the next frame shows
+  scrollPage DB           ; the page of HScroll the next frame shows, once Prepare has finished it
+  shownPage DB            ; the page being shown
   colorPhase DB           ; where in Gradient the next frame's line colours start
   animSource DW
   rowAddress DW
   rowSource DW
   streamRow DB
+  nearScroll DB
   SpriteY DSB 64
   SpriteXN DSB 128
   WorkBuffer DSB 16
@@ -95,8 +99,9 @@ Interrupt:
   ret
 
 FrameInterrupt:
-  ld a,(scrollPage)
+  ld a,(scrollPage)       ; the last finished page
   ld h,a
+  ld (shownPage),a
   ld a,(colorPhase)
   ld b,a
   ld a,1
@@ -158,9 +163,9 @@ Init:
   ld b,PALETTE_BYTES
   ld c,VDP_DATA
   otir
-  ld de,$4000
-  ld hl,Tiles
-  ld bc,16*32
+  ld de,$4000+SCENE_TILE*32 ; the hills (tile 0, the sky, is already clear)
+  ld hl,SceneTiles
+  ld bc,SCENE_TILES*32
   call CopyToVram
   ld de,$4000+16*32
   ld hl,AnimFrames
@@ -204,11 +209,15 @@ Init:
   ld (streamRow),a
   inc a
   ld (workSeed),a
+  ld a,>HScroll+1         ; so the first Prepare fills the first page
+  ld (shownPage),a
   call SoundInit
   call Prepare
+  ld a,(scrollPage)
+  ld (shownPage),a
   exx
   ld c,VDP_CTRL
-  ld h,>HScroll
+  ld h,a
   ld d,>Gradient
   ld b,0
   exx
@@ -273,30 +282,36 @@ Upload:
 
 ; Works out the next frame: every line's scroll, every sprite's place, which tiles and row to send
 Prepare:
-  ld a,(frame)
-  ld c,a
-  add a,a
-  add a,c
-  ld e,a                  ; 3 x frame
-  ld d,>Wave8             ; a gentle sway, 8 pixels either way, a full turn every 256 lines
-  ld a,c                  ; into the page not being shown
-  and 1
-  add a,>HScroll
-  ld (scrollPage),a
+  ; Every line's scroll: the sky and far hills (above SPLIT_LINE) drift a pixel every 4 frames, the near hills one
+  ; every 2, a slow parallax. Written into the page not being shown, which the next frame takes up only once it is
+  ; finished, so a frame never shows half of one
+  ld hl,(frame)
+  srl h
+  rr l
+  ld a,l
+  ld (nearScroll),a
+  srl h
+  rr l
+  ld c,l                  ; frame / 4
+  ld a,(shownPage)
+  xor 1
   ld h,a
   ld l,0
-  ld b,HSCROLL_ENTRIES/8
+  ld b,SPLIT_LINE/8
 - .REPT 8
-  ld a,(de)
-  add a,c
-  ld (hl),a
+  ld (hl),c
   inc l
-  inc e
+  .ENDR
+  djnz -
+  ld a,(nearScroll)
+  ld c,a
+  ld b,(HSCROLL_ENTRIES-SPLIT_LINE)/8
+- .REPT 8
+  ld (hl),c
+  inc l
   .ENDR
   djnz -
 .IFDEF TEXT_LINE_FIRST
-  ld a,(scrollPage)
-  ld h,a
   ld l,TEXT_LINE_FIRST
   ld b,TEXT_LINE_COUNT
   xor a
@@ -304,17 +319,25 @@ Prepare:
   inc l
   djnz -
 .ENDIF
+  ld a,h
+  ld (scrollPage),a
 
-  ld a,c                  ; the line colours start one further on each frame
+  ld hl,(frame)           ; the sky's colours move a line every 8 frames
+  srl h
+  rr l
+  srl h
+  rr l
+  srl h
+  rr l
+  ld a,l
   ld (colorPhase),a
 
-  ; Sprites' heights: band b, column k at SAT_BAND_TOP + b * SAT_BAND_STEP + wave(3 x frame + 16k), so bands
+  ; Sprites' heights: band b, column k at SAT_BAND_TOP + b * SAT_BAND_STEP + wave(frame / 2 + 16k), so bands
   ; never overlap and no line has more than the 8 sprites the VDP can show
-  ld a,c
-  add a,a
-  add a,c
+  ld a,(frame)
+  srl a
   ld e,a
-  ld d,>Wave8
+  ld d,>SAT_Y_WAVE
   ld hl,SpriteY
   ld c,SAT_BAND_TOP
   ld b,8
@@ -337,10 +360,11 @@ Prepare:
   ld c,a
   djnz --
 
-  ; Across: column k at SAT_COLUMN_LEFT + k * SAT_COLUMN_STEP + wave(2 x frame + 8 x sprite)
+  ; Across: column k at SAT_COLUMN_LEFT + k * SAT_COLUMN_STEP + wave(frame / 2 + 8 x sprite), a slow bob
   ld a,(frame)
-  add a,a
+  srl a
   ld e,a
+  ld d,>Wave2
   ld hl,SpriteXN
   ld b,8
 --
@@ -362,8 +386,9 @@ Prepare:
   pop bc
   djnz --
 
-  ; The animated tiles' next frame: AnimFrames + (frame / 4 & 7) x 128, a slow pulse; sent every frame all the same
+  ; The flowers' next frame: AnimFrames + (frame / 8 & 7) x 128, a slow sway; sent every frame all the same
   ld a,(frame)
+  rrca
   rrca
   rrca
   and 7

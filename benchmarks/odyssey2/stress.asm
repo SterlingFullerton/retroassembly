@@ -297,10 +297,12 @@ Lookup:
 	movp	a, @a
 	ret
 
-; Background (bits 3-5) and grid (bits 0-2) colours, bright grid; never a white background, the title's colour
+; Background (bits 3-5) and grid (bits 0-2) colours, the grid matching the background so it stays out of sight:
+; soft wide bands of grey and light blue. Bit 6 (the grid's brightness, already bright here) alternates, so the
+; register still changes every 8 lines, as much work for the video chip's emulation as before, with nothing shown
 Colours:
-	db	4Ch, 55h, 5Eh, 67h, 68h, 71h, 43h, 4Ch
-	db	55h, 5Eh, 67h, 68h, 71h, 43h, 4Ch, 55h
+	db	00h, 40h, 00h, 40h, 00h, 40h, 00h, 40h
+	db	09h, 49h, 09h, 49h, 09h, 49h, 09h, 49h
 
 GridPatterns:
 	db	11h, 22h, 44h, 88h, 33h, 66h, 0CCh, 99h

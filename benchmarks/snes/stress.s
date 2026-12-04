@@ -92,6 +92,8 @@ pN:      .res 2
 cam_x:   .res 2
 cam_y:   .res 2
 work:    .res 2
+angle:   .res 1
+slow:    .res 1
 
 .segment "BSS"
 oam_buf: .res 544
@@ -175,40 +177,46 @@ bg2tiles:
     TILE4 T_DIAG
 BG2TILES_SIZE = 96
 
-; Sprite: 16x16 made of four balls (tiles 0, 1, 16, 17), colours 1, 3, 5, 7.
-.macro BALL4
+.define DBL4(n) ((((n) & 8) * 24) | (((n) & 4) * 12) | (((n) & 2) * 6) | (((n) & 1) * 3))
+; Sprite: a 16x16 disc (our 8x8 disc drawn twice as large) in colour 1, with a small
+; colour 3 highlight. Tiles 0 and 1 are its top half, 16 and 17 its bottom half.
+.macro DISC_TILE qx, qy
     .repeat 8, r
-        .byte .ident(.sprintf("F_%d_%d", T_BALL, r)), .ident(.sprintf("F_%d_%d", T_BALL, r)) & $3C
+        src .set .ident(.sprintf("F_%d_%d", T_DISC, (qy) * 4 + r / 2))
+        hl .set ((((qy) * 4 + r / 2) = 1) || (((qy) * 4 + r / 2) = 2)) * $30
+        .byte DBL4((src >> (4 - (qx) * 4)) & 15), DBL4((hl >> (4 - (qx) * 4)) & 15)
     .endrep
-    .repeat 8, r
-        .byte .ident(.sprintf("F_%d_%d", T_BALL, r)) & $C3, 0
-    .endrep
-.endmacro
-ball:
-    BALL4
-    BALL4
-
-; Colours (BGR555). 0-1: backdrop, text. 8-12: the mode 7 floor. 33-34: BG2 bricks.
-; 128-255: sprite palettes, each a ball in one hue (1 white, 3 bright, 5 dark).
-palette:
-    .word $2800, $7FFF
-    .res (8 - 2) * 2, 0
-    .word $41C4, $5A86, $41C4, $5A86, $7F94
-    .res (33 - 13) * 2, 0
-    .word $4A52, $0C4F
-    .res (128 - 35) * 2, 0
-.macro BALL_PALETTE hue
-    .word 0, $7FFF, 0, hue, 0, ((hue) >> 1) & $3DEF, 0, $7FFF
     .res 16, 0
 .endmacro
-    BALL_PALETTE $001F
-    BALL_PALETTE $021F
-    BALL_PALETTE $03FF
-    BALL_PALETTE $03E0
-    BALL_PALETTE $7FE0
-    BALL_PALETTE $7C00
-    BALL_PALETTE $7C1F
-    BALL_PALETTE $5EBF
+ball:
+    DISC_TILE 0, 0
+    DISC_TILE 1, 0
+ball_bottom:
+    DISC_TILE 0, 1
+    DISC_TILE 1, 1
+
+; Colours (BGR555), calm and close in brightness: 0 night blue, 1 soft grey text,
+; 8-12 the floor (two neighbouring teals, edges barely lighter), 33-34 BG2 (dark blues),
+; 128-255 sprite palettes: a muted hue each (colour 1 darker, 3 its highlight).
+palette:
+    .word $1400, $4E73
+    .res (8 - 2) * 2, 0
+    .word $2903, $3144, $2903, $3144, $3565
+    .res (33 - 13) * 2, 0
+    .word $1460, $1881
+    .res (128 - 35) * 2, 0
+.macro BALL_PALETTE hue
+    .word 0, ((hue) >> 1) & $3DEF, 0, hue, 0, 0, 0, 0
+    .res 16, 0
+.endmacro
+    BALL_PALETTE $20CE
+    BALL_PALETTE $114E
+    BALL_PALETTE $1588
+    BALL_PALETTE $3185
+    BALL_PALETTE $3D06
+    BALL_PALETTE $38CA
+    BALL_PALETTE $258D
+    BALL_PALETTE $3149
 
 ; ---- SPC700 sound program, uploaded to SPC_BASE ----
 .define SPC(label) (SPC_BASE + (label) - spc_blob)
@@ -426,7 +434,7 @@ reset:
     DMA_TO_VRAM bg2tiles, $4000, BG2TILES_SIZE
     DMA_TO_VRAM font2bpp, $7000, FONT2BPP_SIZE
     DMA_TO_VRAM ball, $6000, 64
-    DMA_TO_VRAM ball, $6100, 64     ; tiles 16, 17: the lower half
+    DMA_TO_VRAM ball_bottom, $6100, 64   ; tiles 16, 17: the lower half
     jsr make_maps
 
     stz CGADD                   ; palette: 256 colours
@@ -534,11 +542,13 @@ make_mode7:
     and #$007F                  ; x
     lsr a
     lsr a
+    lsr a
     sta tmp16
     tya
     xba                         ; y = index >> 7
     asl a
     and #$00FF
+    lsr a
     lsr a
     lsr a
     eor tmp16
@@ -661,6 +671,9 @@ update_sprites:
     rep #$20
     lda #0
     sep #$20                    ; B = 0, so TAY takes just A
+    lda frame                   ; half speed
+    lsr a
+    sta slow
     ldx #0
     stz spr_i
 @l: lda spr_i                   ; x: 16 phases a row, each row shifted
@@ -680,8 +693,7 @@ update_sprites:
     asl a
     clc
     adc tmp16
-    adc frame
-    adc frame
+    adc slow
     tay
     lda sine_x,y
     sta oam_buf,x
@@ -698,7 +710,7 @@ update_sprites:
     asl a
     asl a
     asl a                       ; lane * 32: its phase
-    adc frame
+    adc slow
     tay
     lda sine_lane,y
     ldy lane
@@ -739,8 +751,11 @@ make_m7_tables:
     sta pN
     lda #0
     sep #$20
-    ; cos t = sin(t + 64)
+    ; cos t = sin(t + 64); t = frame / 4: a slow turn
     lda frame
+    lsr a
+    lsr a
+    sta angle
     clc
     adc #64
     jsr set_factor
@@ -755,7 +770,7 @@ make_m7_tables:
     inx
     cpx #M7_LINES * 2
     bne @cos
-    lda frame
+    lda angle
     jsr set_factor
     ldx #0
 @sin:
@@ -916,10 +931,12 @@ nmi:
     stz ready
 @noswap:
 
-    rep #$20                    ; the floor moves; rotation centre in the middle
-    inc cam_x
-    inc cam_x
-    inc cam_y
+    rep #$20                    ; the floor drifts slowly (a texel every 4 frames)
+    lda frame
+    lsr a
+    lsr a
+    sta cam_x
+    sta cam_y
     sep #$20
     lda cam_x
     sta M7X

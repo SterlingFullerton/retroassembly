@@ -1,8 +1,9 @@
-; RetroAssembly's SG-1000 stress test: a steady, heavy load for measuring how well a device runs SG-1000 games. The
-; TMS9918 VDP has no scroll registers and no line interrupt, so, as SG-1000 games do, it scrolls by rewriting the
-; tile map: every frame it sends 18 rows of it, the rows sliding in turn left and right, moves all 32
-; sprites, 4 to a line in bands, rewrites four tiles' patterns in all three parts of the screen, and plays all four
-; sound channels. Between frames the Z80 keeps working. Same every frame, forever
+; RetroAssembly's SG-1000 stress test: a steady, heavy load for measuring how well a device runs SG-1000 games, in
+; a calm evening scene of hills, flowers and floating lanterns. The TMS9918 VDP has no scroll registers and no line
+; interrupt, so SG-1000 games move their backgrounds by rewriting the tile map: every frame this sends 18 rows of it
+; (unchanged, as the hills hold still; whole-tile steps would jerk), moves all 32 sprites, 4 to a line in bands,
+; rewrites four tiles' patterns in all three parts of the screen, and plays all four sound channels. Between frames
+; the Z80 keeps working. Same every frame, forever
 .MEMORYMAP
   DEFAULTSLOT 0
   SLOT 0 START $0000 SIZE $8000
@@ -70,14 +71,14 @@ VdpRegisters:
   .DB $03, $84                    ; patterns at $0000
   .DB $76, $85                    ; sprite table at $3B00
   .DB $03, $86                    ; sprite patterns at $1800
-  .DB $01, $87                    ; backdrop: black
+  .DB $01, $87                    ; backdrop: black, the night sky
 VdpRegistersEnd:
 
 ; Each sliding row's speed and direction
 RowSpeeds:
   .DB 2, -2, 2, -2, 2, -2, 2, -2, 2, -2, 2, -2, 2, -2, 2, -2, 2, -2
 SpriteColors:
-  .DB 9, 15, 3, 5, 9, 15, 3, 5
+  .DB 10, 14, 6, 10, 14, 6, 10, 14   ; dark yellow, grey, dark red: soft on the night sky
 
 ; Copies BC bytes from HL to video memory at DE (with the write bit set)
 CopyToVram:
@@ -276,19 +277,9 @@ UploadPatterns:
 
 ; Works out the next frame: where each row's tiles start, every sprite's place, the next tile patterns
 Prepare:
-  ; Row r's 32 tiles start at RowTiles + 64r + (frame / 16 x speed & 31): two tiles every 16 frames, which keeps
-  ; the lattice's checkerboard in step, so rows slide without any cell flashing
-  ld hl,(frame)
-  ld a,l
-  srl h
-  rra
-  srl h
-  rra
-  srl h
-  rra
-  srl h
-  rra
-  ld c,a
+  ; Row r's 32 tiles start at RowTiles + 64r + (shift x speed & 31). The hills hold still (shift 0): the TMS9918
+  ; can only move them a whole tile at a time, which jerks, so the rows are sent unchanged, every frame all the same
+  ld c,0
   ld hl,RowSpeeds
   ld de,RowSources
   ld iy,RowTiles
@@ -329,12 +320,10 @@ Prepare:
   pop hl
   djnz --
 
-  ; Sprites' heights: band b, column k at BAND_TOP + b x BAND_STEP + wave(3 x frame + 16k), so bands never
-  ; overlap and no line has more than the 4 sprites the VDP can show
+  ; Sprites' heights: band b, column k at BAND_TOP + b x BAND_STEP + wave(frame / 2 + 16k), a slow bob; bands
+  ; never overlap and no line has more than the 4 sprites the VDP can show
   ld a,(frame)
-  ld c,a
-  add a,a
-  add a,c
+  srl a
   ld e,a
   ld d,>Wave8
   ld hl,Sprites
@@ -362,9 +351,9 @@ Prepare:
   ld c,a
   djnz --
 
-  ; Across: column k at COLUMN_LEFT + k x COLUMN_STEP + wave(2 x frame + 8 x sprite)
+  ; Across: column k at COLUMN_LEFT + k x COLUMN_STEP + wave(frame / 2 + 8 x sprite)
   ld a,(frame)
-  add a,a
+  srl a
   ld e,a
   ld hl,Sprites+1
   ld b,8
@@ -389,8 +378,9 @@ Prepare:
   pop bc
   djnz --
 
-  ; The animated tiles' next patterns: AnimPatterns + (frame / 4 & 7) x 32, a slow pulse; sent every frame all the same
+  ; The flowers' next patterns: AnimPatterns + (frame / 8 & 7) x 32, a slow sway; sent every frame all the same
   ld a,(frame)
+  rrca
   rrca
   rrca
   and 7

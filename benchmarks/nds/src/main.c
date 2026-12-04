@@ -1,8 +1,8 @@
-// RetroAssembly's DS stress test: a steady, heavy load for measuring how well a device runs DS games. The main screen
-// draws a rippling, textured landscape under four lights and 64 spinning, see-through cubes over it, every vertex lit
-// by the 3D engine, about 1,170 polygons a frame. The sub screen scrolls three tiled layers, a night sky, a checked
-// floor and clouds, changes two of them and the sky's colour line by line from the HBlank interrupt, and turns 128
-// sprites through 32 rotation matrices. All 16 sound channels play. The ARM9 works out the landscape and its normals
+// RetroAssembly's DS stress test: a steady, heavy load for measuring how well a device runs DS games, in calm, soft
+// colours and slow motion. The main screen draws a gently rippling, softly textured landscape under four lights and 64
+// slowly turning, see-through cubes over it, every vertex lit by the 3D engine, about 1,170 polygons a frame. The sub
+// screen scrolls three tiled layers, a dusk sky, a floor of large squares and clouds, changes two of them and the
+// sky's colour line by line from the HBlank interrupt, and turns 128 sprites through 32 rotation matrices. All 16 sound channels play. The ARM9 works out the landscape and its normals
 // with the DS's divider and square root units, then keeps busy until the next frame rather than waiting idle. It runs
 // the same every frame, forever
 #include <nds.h>
@@ -47,9 +47,10 @@ static void makeTextures(void) {
         for (int x = 0; x < 64; x++) {
             int check = ((x >> 3) ^ (y >> 3)) & 1;
             int ring = ((x - 32) * (x - 32) + (y - 32) * (y - 32)) >> 6;
-            textures[0][y * 64 + x] = check ? RGB15(8 + (x >> 2), 20, 6 + (y >> 3)) : RGB15(4, 12 + (y >> 3), 10);
+            // Soft: large, gently shaded squares, the two shades close
+            textures[0][y * 64 + x] = check ? RGB15(13 + (x >> 4), 16, 13 + (y >> 4)) : RGB15(12 + (x >> 4), 15, 13 + (y >> 4));
             int edge = x < 6 || x > 57 || y < 6 || y > 57;
-            textures[1][y * 64 + x] = edge ? RGB15(31, 26, 12) : RGB15(8 + (ring >> 2), 12 + (ring >> 2), 28);
+            textures[1][y * 64 + x] = edge ? RGB15(22, 21, 24) : RGB15(16 + (ring >> 3), 17 + (ring >> 3), 22);
         }
     }
 }
@@ -59,8 +60,8 @@ static void makeTextures(void) {
 static void shapeLandscape(int time) {
     for (int row = 0; row <= GRID; row++) {
         for (int column = 0; column <= GRID; column++) {
-            int wave = (sinLerp(column * 1170 + time * 300) * cosLerp(row * 1400 - time * 220)) >> 12;
-            int ripple = sinLerp((column + row) * 2600 - time * 500);
+            int wave = (sinLerp(column * 1170 + time * 100) * cosLerp(row * 1400 - time * 75)) >> 12;
+            int ripple = sinLerp((column + row) * 2600 - time * 160);
             heights[row][column] = (wave * 1300 + ripple * 250) >> 12;
         }
     }
@@ -90,10 +91,11 @@ static void drawScene(int time, int textureIds[2]) {
     glLoadIdentity();
     gluLookAtf32(0, floattof32(1.9), floattof32(3.0), 0, floattof32(-0.2), 0, 0, inttof32(1), 0);
 
-    glLight(0, RGB15(31, 31, 31), 0, floattov10(-0.97), 0);
-    glLight(1, RGB15(31, 8, 8), floattov10(-0.7), floattov10(-0.5), floattov10(0.5));
-    glLight(2, RGB15(8, 31, 8), floattov10(0.7), floattov10(-0.5), floattov10(0.5));
-    glLight(3, RGB15(8, 8, 31), 0, floattov10(-0.5), floattov10(-0.85));
+    // Four soft, nearly white lights
+    glLight(0, RGB15(22, 22, 22), 0, floattov10(-0.97), 0);
+    glLight(1, RGB15(12, 10, 10), floattov10(-0.7), floattov10(-0.5), floattov10(0.5));
+    glLight(2, RGB15(10, 12, 10), floattov10(0.7), floattov10(-0.5), floattov10(0.5));
+    glLight(3, RGB15(10, 10, 12), 0, floattov10(-0.5), floattov10(-0.85));
     glMaterialf(GL_AMBIENT, RGB15(6, 6, 6));
     glMaterialf(GL_DIFFUSE, RGB15(20, 20, 20));
     glMaterialf(GL_SPECULAR, BIT(15) | RGB15(12, 12, 12));
@@ -121,10 +123,10 @@ static void drawScene(int time, int textureIds[2]) {
     for (int cube = 0; cube < CUBES_SIDE * CUBES_SIDE; cube++) {
         int across = cube % CUBES_SIDE, along = cube / CUBES_SIDE;
         glPushMatrix();
-        glTranslatef32(floattof32(-1.6) + across * floattof32(0.45), floattof32(0.55) + (sinLerp(cube * 3000 + time * 400) >> 3),
+        glTranslatef32(floattof32(-1.6) + across * floattof32(0.45), floattof32(0.55) + (sinLerp(cube * 3000 + time * 130) >> 3),
                        floattof32(-1.6) + along * floattof32(0.45));
-        glRotateXi(time * 150 + cube * 900);
-        glRotateYi(time * 230 + cube * 500);
+        glRotateXi(time * 50 + cube * 900);
+        glRotateYi(time * 75 + cube * 500);
         for (int face = 0; face < 6; face++) {
             glPolyFmt(POLY_ALPHA(20) | POLY_ID(1 + (cube * 6 + face) % 62) | POLY_CULL_NONE | POLY_FORMAT_LIGHT0 |
                       POLY_FORMAT_LIGHT1 | POLY_FORMAT_LIGHT2 | POLY_FORMAT_LIGHT3);
@@ -178,7 +180,7 @@ static void setUpSubScreen(void) {
     artSkyMap(bgGetMapPtr(bgs[2]), palettes[2]);
     artPalettes(BG_PALETTE_SUB, palettes[2], palettes[1], palettes[0]);
     skyColour = palettes[2] * 16 + 1;
-    BG_PALETTE_SUB[0] = ART_RGB(2, 3, 8);
+    BG_PALETTE_SUB[0] = ART_RGB(9, 10, 14);
 
     oamInit(&oamSub, SpriteMapping_1D_128, false);
     for (int shape = 0; shape < 4; shape++) {
@@ -198,13 +200,13 @@ static void setUpSubScreen(void) {
 static void moveSprites(int time) {
     for (int matrix = 0; matrix < MATRICES; matrix++) {
         // Hardware scale is inverse: between 384 and 480 shows them at about half to two thirds of their size
-        int scale = 432 + (sinLerp(matrix * 1024 + time * 300) * 48 >> 12);
-        oamRotateScale(&oamSub, matrix, matrix * 1024 + time * 200, scale, scale);
+        int scale = 432 + (sinLerp(matrix * 1024 + time * 100) * 48 >> 12);
+        oamRotateScale(&oamSub, matrix, matrix * 1024 + time * 65, scale, scale);
     }
     // Centres below the title; a double-size sprite's 64 by 64 box is drawn from 32 up and left of its centre
     for (int sprite = 0; sprite < SPRITES; sprite++) {
-        int x = 128 + ((sinLerp(sprite * 1311 + time * 170) * 112) >> 12) - 32;
-        int y = 110 + ((cosLerp(sprite * 977 + time * 130) * 66) >> 12) - 32;
+        int x = 128 + ((sinLerp(sprite * 1311 + time * 60) * 112) >> 12) - 32;
+        int y = 110 + ((cosLerp(sprite * 977 + time * 45) * 66) >> 12) - 32;
         oamSet(&oamSub, sprite, x, y, 1, sprite & 3, SpriteSize_32x32, SpriteColorFormat_16Color, spriteGfx[sprite & 3],
                sprite % MATRICES, true, false, false, false, false);
     }
@@ -216,7 +218,7 @@ static void onHBlank(void) {
     int line = REG_VCOUNT + 1;
     if (line >= 263) line = 0;
     REG_BG1HOFS_SUB = frame >> 1;
-    REG_BG2HOFS_SUB = (frame * depth[line]) >> 2;
+    REG_BG2HOFS_SUB = (frame * depth[line]) >> 3;
     BG_PALETTE_SUB[skyColour] = sky[line];
 }
 
@@ -263,7 +265,7 @@ int main(void) {
     glInit();
     glEnable(GL_TEXTURE_2D | GL_ANTIALIAS | GL_BLEND);
     glViewport(0, 0, 255, 191);
-    glClearColor(2, 4, 10, 31);
+    glClearColor(9, 10, 14, 31);
     glClearPolyID(63);
     glClearDepth(0x7FFF);
 
@@ -300,7 +302,7 @@ int main(void) {
 
         frame = time;
         REG_BG3HOFS_SUB = time >> 2;
-        REG_BG1VOFS_SUB = sinLerp(time * 120) >> 10;
+        REG_BG1VOFS_SUB = sinLerp(time * 40) >> 10;
         oamUpdate(&oamSub);
     }
 }

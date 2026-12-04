@@ -53,6 +53,7 @@ g0:     .res 1
 g1:     .res 1
 tmp:    .res 1
 work:   .res 2
+slow:   .res 1
 bx0:    .res BANDS              ; per band: positions, shape offsets, colours
 bx1:    .res BANDS
 bph0:   .res BANDS
@@ -101,7 +102,7 @@ frame_loop:
     sta COLUBK
     ldy #TEXT_LINES - 1
 text_line:
-    sta WSYNC
+    sta WSYNC                   ; (no HMOVE here: the title's background is black anyway)
     lda text_col,y              ; 7
     sta COLUPF
     lda text_pf0l,y             ; 14
@@ -126,7 +127,7 @@ text_line:
     lda #$06                    ; three copies of each player, medium apart
     sta NUSIZ0
     sta NUSIZ1
-    lda #$04
+    lda #$82                    ; side panels: dark blue
     sta COLUPF
     lda #>gfx_ball              ; both shapes are in one page
     sta ptr0+1
@@ -142,6 +143,8 @@ band_loop:
     ldx band
     lda bx0,x
     sta WSYNC                   ; line 1: player 0's position
+    sta HMOVE                   ; on every sprite-area line, so its blank is an even black
+                                ; column at the left (moves nothing: motion registers clear)
     sec
 :   sbc #15                     ; 5 cycles a step of 15 pixels
     bcs :-
@@ -154,6 +157,7 @@ band_loop:
     sta RESP0
     lda bx1,x
     sta WSYNC                   ; line 2: player 1's
+    sta HMOVE
     sec
 :   sbc #15
     bcs :-
@@ -174,6 +178,7 @@ band_loop:
     sta ptr0
     lda bph1,x
     sta ptr1
+    sta HMCLR                   ; 34: so the HMOVEs on the next lines move nothing
     ldy #DRAW_LINES - 1
 draw_line:
     lda (ptr0),y
@@ -183,13 +188,14 @@ draw_line:
     inc lc
     ldx lc
     sta WSYNC
-    lda shades,x                ; 7
+    sta HMOVE                   ; 3
+    lda shades,x                ; 10
     sta COLUBK
-    lda walls,x                 ; 14
+    lda walls,x                 ; 17
     sta PF1
-    lda g0                      ; 20
+    lda g0                      ; 23
     sta GRP0
-    lda g1                      ; 26
+    lda g1                      ; 29
     sta GRP1
     dey
     bpl draw_line
@@ -220,7 +226,10 @@ draw_line:
 ; same sprites every frame, in colours that stay the same.
 frame_logic:
     inc frame
-    lda frame
+    lda frame                   ; half speed: slow, smooth motion
+    lsr a
+    sta slow
+    lda #0                      ; the background shades stay put
     sta lc
     ldx #BANDS - 1
 @b: txa
@@ -234,7 +243,7 @@ frame_logic:
     lda #0
     clc
     adc tmp
-    adc frame
+    adc slow
     tay
     lda sine_x,y
     sta bx0,x
@@ -244,7 +253,7 @@ frame_logic:
     lda sine_x,y
     sta bx1,x
     tya
-    adc frame
+    adc slow
     tay
     lda sine_ph,y               ; shape offsets: vertical movement in the band
     clc
@@ -301,8 +310,8 @@ sound:
     rts
 
 ; Each band's two sprite colours: warm and cool pairs, bright enough to read on dark blue
-band_col0: .byte $2C, $DC, $4C, $BC
-band_col1: .byte $9C, $3C, $CC, $1C
+band_col0: .byte $26, $C6, $46, $A6
+band_col1: .byte $96, $36, $D6, $16
 
 .segment "VECTORS"
     .word reset, reset, reset
