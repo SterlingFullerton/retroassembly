@@ -48,6 +48,7 @@ type ListQuery struct {
 	Page      float64
 	PageSize  float64
 	Platform  string
+	Players   PlayersFilter
 	Search    string
 	// Without counting the whole list, for a row that shows only its first games
 	WithoutTotal bool
@@ -115,6 +116,9 @@ func GetRoms(ctx context.Context, scope Scope, platforms []string, query ListQue
 		where = append(where, "roms.platform IN ("+placeholders(len(platforms))+")")
 		arguments = append(arguments, strings2any(platforms)...)
 	}
+	if clause, values := query.Players.clause(); clause != "" {
+		where, arguments = append(where, clause), append(arguments, values...)
+	}
 	offset := (query.Page - 1) * query.PageSize
 
 	// A search: the matching games, best match first. Sorted by best match, the page is cut from them here; sorted any
@@ -130,6 +134,10 @@ func GetRoms(ctx context.Context, scope Scope, platforms []string, query ListQue
 		matchIDs = []string{}
 		for _, match := range matches {
 			matchIDs = append(matchIDs, match.ID)
+		}
+		// Only those with enough players, kept in the order they matched in: a page of them is cut from these below
+		if matchIDs, err = query.Players.keep(ctx, scope, matchIDs); err != nil {
+			return nil, err
 		}
 		search = &SearchInfo{Query: query.Search, Searched: searched}
 	}
@@ -294,6 +302,7 @@ type LettersQuery struct {
 	// Only these games: a search's matches
 	IDs      []string
 	Platform string
+	Players  PlayersFilter
 }
 
 // Letters is, for a list sorted by name, which page each letter's games start on, and which letters have games. "#" is
@@ -317,6 +326,9 @@ func Letters(ctx context.Context, scope Scope, platforms []string, query Letters
 	if query.IDs != nil {
 		where = append(where, "roms.id IN (SELECT value FROM json_each(?))")
 		arguments = append(arguments, string(mustJSON(query.IDs)))
+	}
+	if clause, values := query.Players.clause(); clause != "" {
+		where, arguments = append(where, clause), append(arguments, values...)
 	}
 	rows, err := scope.Database.QueryContext(ctx, `SELECT LOWER(roms.file_name) FROM roms `+favoriteJoin()+` WHERE `+
 		strings.Join(where, " AND "), append([]any{scope.User.ID}, arguments...)...)

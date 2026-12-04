@@ -58,6 +58,8 @@ type Data struct {
 	MultiDiscConsoles []string `json:"multiDiscConsoles"`
 	// The key of each console's name in the translations
 	PlatformNames map[string]string `json:"platformNames"`
+	// How many controllers each console takes, as many as play a game together
+	PlatformPlayers map[string]int `json:"platformPlayers"`
 	// Every console, in the app's usual order
 	Platforms []string `json:"platforms"`
 	// The consoles whose game pages are sent with cross-origin isolation headers

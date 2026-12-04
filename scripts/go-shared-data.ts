@@ -142,6 +142,10 @@ export function getGoSharedData() {
       .toSorted(),
     // The key of each console's name in the translations, for page titles
     platformNames: Object.fromEntries(platforms.map(({ displayNameI18nKey, name }) => [name, displayNameI18nKey])),
+    // How many controllers each console takes, as many as play a game together (src/consoles)
+    platformPlayers: Object.fromEntries(
+      Object.entries(consoles as Record<string, ConsoleDefinition>).map(([name, { players }]) => [name, players]),
+    ),
     // Every console, in the app's usual order (src/constants/platform.ts)
     platforms: platforms.map(({ name }) => name),
     threadedConsoles,

@@ -4,6 +4,7 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf16"
@@ -169,8 +170,8 @@ func (s *Server) libraryLayoutData(w http.ResponseWriter, r *http.Request, scope
 	writeJSON(w, http.StatusOK, obj("isAdmin", scope.User.IsAdmin(), "recentlyLaunchedRoms", recent.Roms))
 }
 
-// listQuery is a game list's sort, order, page and search, from the page's address, as getRomsQuery reads them
-func listQuery(r *http.Request) library.ListQuery {
+// listQuery is a game list's sort, order, page, search and players, from the page's address, as getRomsQuery reads them
+func (s *Server) listQuery(r *http.Request) library.ListQuery {
 	values := r.URL.Query()
 	search := strings.Join(strings.Fields(values.Get("q")), " ")
 	if units := utf16.Encode([]rune(search)); len(units) > 100 {
@@ -186,8 +187,10 @@ func listQuery(r *http.Request) library.ListQuery {
 	if !(page >= 1) || page > maxPage || page != math.Trunc(page) {
 		page = 1
 	}
+	players, _ := strconv.Atoi(values.Get("players"))
 	return library.ListQuery{
 		Direction: direction, Favorite: values.Get("favorite") == "1", OrderBy: order, Page: page, Search: search,
+		Players: library.PlayersFilterFor(players, values.Get("together") == "1", s.platformPlayers),
 	}
 }
 
@@ -197,7 +200,7 @@ func letters(r *http.Request, scope library.Scope, platforms []string, query lib
 		return nil, nil
 	}
 	return library.Letters(r.Context(), scope, platforms, library.LettersQuery{
-		Direction: query.Direction, Favorite: favorite, IDs: list.MatchIDs, Platform: platform,
+		Direction: query.Direction, Favorite: favorite, IDs: list.MatchIDs, Platform: platform, Players: query.Players,
 	})
 }
 
@@ -218,7 +221,7 @@ func (s *Server) gamesPageData(w http.ResponseWriter, r *http.Request, scope lib
 		writeError(w, err)
 		return
 	}
-	query := listQuery(r)
+	query := s.listQuery(r)
 	list, err := library.GetRoms(r.Context(), scope, platforms, query)
 	if err != nil {
 		writeError(w, err)
@@ -253,7 +256,7 @@ func (s *Server) favoritesPageData(w http.ResponseWriter, r *http.Request, scope
 		writeError(w, err)
 		return
 	}
-	query := listQuery(r)
+	query := s.listQuery(r)
 	query.Favorite = true
 	list, err := library.GetRoms(r.Context(), scope, platforms, query)
 	if err != nil {
@@ -283,7 +286,7 @@ func (s *Server) historyPageData(w http.ResponseWriter, r *http.Request, scope l
 		writeError(w, err)
 		return
 	}
-	query := listQuery(r)
+	query := s.listQuery(r)
 	history, err := library.LaunchHistory(r.Context(), scope, platforms, query.Page, 100, query.Search)
 	if err != nil {
 		writeError(w, err)
@@ -348,7 +351,7 @@ func (s *Server) platformPageData(w http.ResponseWriter, r *http.Request, scope 
 		s.notFoundPage(w)
 		return
 	}
-	query := listQuery(r)
+	query := s.listQuery(r)
 	query.Platform = platform
 	list, err := library.GetRoms(r.Context(), scope, platforms, query)
 	if err != nil {

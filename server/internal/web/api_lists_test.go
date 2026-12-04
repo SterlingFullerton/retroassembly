@@ -3,6 +3,7 @@ package web
 import (
 	"net/http"
 	"net/url"
+	"slices"
 	"testing"
 	"time"
 )
@@ -274,5 +275,53 @@ func TestPagesAreWholeNumbers(t *testing.T) {
 	player.expect(http.StatusOK, player.get("/api/v1/roms/search?query=quest&page=2&page_size=1"))
 	for _, page := range []string{"Infinity", "-Infinity", "1e300", "2.5"} {
 		player.expect(http.StatusOK, player.get("/api/v1/pages/library/roms?page="+page))
+	}
+}
+
+// A list for at least so many players has the games known to have that many, and, for playing together, only those on
+// a console with that many controllers: the NES has two, the N64 four. Searching keeps to them too
+func TestListsByPlayers(t *testing.T) {
+	api := newAPI(t)
+	admin := api.register(t, "admin")
+	four, two, one, unknown, n64 := admin.addGame("Game Four.nes"), admin.addGame("Game Two.nes"),
+		admin.addGame("Game One.nes"), admin.addGame("Game Unknown.nes"), admin.addGame("Game Party.nes")
+	for id, players := range map[string]int{four.ID: 4, two.ID: 2, one.ID: 1, n64.ID: 4} {
+		if _, err := api.database.Exec(`UPDATE roms SET game_players = ? WHERE id = ?`, players, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := api.database.Exec(`UPDATE roms SET platform = 'n64' WHERE id = ?`, n64.ID); err != nil {
+		t.Fatal(err)
+	}
+	listed := func(address string) []string {
+		t.Helper()
+		var list gameList
+		admin.expectJSON(http.StatusOK, &list, admin.get(address))
+		if list.Pagination.Total != len(list.Roms) {
+			t.Fatalf("%s: total %d for %d games", address, list.Pagination.Total, len(list.Roms))
+		}
+		ids := gameIDs(list.Roms)
+		slices.Sort(ids)
+		return ids
+	}
+	sorted := func(ids ...string) []string {
+		slices.Sort(ids)
+		return ids
+	}
+	for address, want := range map[string][]string{
+		"/api/v1/pages/library/roms":                             sorted(four.ID, two.ID, one.ID, unknown.ID, n64.ID),
+		"/api/v1/pages/library/roms?players=2":                   sorted(four.ID, two.ID, n64.ID),
+		"/api/v1/pages/library/roms?players=4":                   sorted(four.ID, n64.ID),
+		"/api/v1/pages/library/roms?players=4&together=1":        sorted(n64.ID),
+		"/api/v1/pages/library/roms?players=2&together=1":        sorted(four.ID, two.ID, n64.ID),
+		"/api/v1/pages/library/roms?players=4&q=game":            sorted(four.ID, n64.ID),
+		"/api/v1/pages/library/roms?players=4&together=1&q=game": sorted(n64.ID),
+		"/api/v1/pages/library/platform?platform=nes&players=3":  sorted(four.ID),
+		// Anything else is no filter
+		"/api/v1/pages/library/roms?players=9": sorted(four.ID, two.ID, one.ID, unknown.ID, n64.ID),
+	} {
+		if got := listed(address); !slices.Equal(got, want) {
+			t.Errorf("%s: %v, want %v", address, got, want)
+		}
 	}
 }

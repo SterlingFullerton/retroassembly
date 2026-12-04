@@ -24,6 +24,9 @@ export function useGameListActions() {
   const sort = getListOrder(searchParams.get('sort'), Boolean(query))
   const direction = searchParams.get('direction') || getDefaultRomsDirection(sort)
   const isViewingFavorites = searchParams.get('favorite') === '1'
+  // The players filter (see PlayersDropdown): 2, 3 or 4, or '' for any; History lists games played, unfiltered
+  const players = ['2', '3', '4'].includes(searchParams.get('players') ?? '') ? (searchParams.get('players') ?? '') : ''
+  const together = searchParams.get('together') === '1'
 
   const hasRoms = roms.length > 0
   const hasSelectedGames = selectedGames.length > 0
@@ -34,6 +37,8 @@ export function useGameListActions() {
   const isGamesPage = pathname === routes.libraryRoms
   const showFavoriteButton = (!isFavoritesPage && !isGamesPage && (hasRoms || Boolean(query))) || isViewingFavorites
   const showSortDropdown = hasRoms
+  // Also with nothing listed, when the filter is why, so it can be changed
+  const showPlayersDropdown = !isHistoryPage && (hasRoms || Boolean(players))
 
   function buildSortLink(params: Record<string, string>) {
     const newParams = new URLSearchParams(params)
@@ -43,7 +48,29 @@ export function useGameListActions() {
     if (query) {
       newParams.set('q', query)
     }
+    if (players) {
+      newParams.set('players', players)
+    }
+    if (together) {
+      newParams.set('together', '1')
+    }
     return [pathname, newParams].join('?')
+  }
+
+  function buildPlayersLink(nextPlayers: string, nextTogether: boolean) {
+    const params = new URLSearchParams(search)
+    params.delete('page')
+    if (nextPlayers) {
+      params.set('players', nextPlayers)
+    } else {
+      params.delete('players')
+    }
+    if (nextTogether) {
+      params.set('together', '1')
+    } else {
+      params.delete('together')
+    }
+    return params.size > 0 ? `${pathname}?${params}` : pathname
   }
 
   function getFavoriteToggleLink() {
@@ -58,6 +85,7 @@ export function useGameListActions() {
   }
 
   return {
+    buildPlayersLink,
     buildSortLink,
     canSelectAll,
     direction,
@@ -67,6 +95,7 @@ export function useGameListActions() {
     isSearchable,
     isViewingFavorites,
     pathname,
+    players,
     query,
     roms,
     search,
@@ -74,7 +103,9 @@ export function useGameListActions() {
     setSelectedGames,
     shouldHideActions,
     showFavoriteButton,
+    showPlayersDropdown,
     showSortDropdown,
     sort,
+    together,
   }
 }
