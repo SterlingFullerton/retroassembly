@@ -10,6 +10,7 @@ import { resolveConsole } from '#@/consoles/registry.ts'
 import { goesFullscreen } from '#@/constants/preference.ts'
 import {
   closeAudioContexts,
+  ignorePageFullscreen,
   installGame,
   installSystemFiles,
   nudge,
@@ -849,6 +850,7 @@ export function useEmulatorSessionController({
   }
 
   async function startGame(emulator: Nostalgist) {
+    ignorePageFullscreen(emulator)
     await startWithoutCamera(emulator)
     // The on-screen controls that need more than key presses: the N64's analog stick, the ColecoVision's joystick and
     // keypad, the arcade, Atari and Channel F sticks, the Atari 5200's keypad, the PlayStation's two analog sticks,

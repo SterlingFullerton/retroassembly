@@ -283,6 +283,18 @@ export function setDualShockController(emulator: Nostalgist, remapDirectory: str
   })
 }
 
+/**
+ * Leaves fullscreen to the page. RetroArch, in the emulators built for this fork (N64, PSP, DS), follows the page into
+ * and out of fullscreen with a fullscreen of its own, which starts its video afresh: the N64's renderer doesn't survive
+ * that, and the game is left black with no frames. RetroArch skips it when told to by its environment, read as it starts
+ */
+export function ignorePageFullscreen(emulator: Nostalgist) {
+  const { ENV } = emulator.getEmscripten() as { ENV?: Record<string, string> }
+  if (ENV) {
+    ENV.DISABLE_DETECT_ENTER_FULLSCREEN = '1'
+  }
+}
+
 /** Starts the emulator with the camera blocked, which some cores would otherwise ask for, and unblocks it after */
 export async function startWithoutCamera(emulator: Nostalgist) {
   const mediaDevices = globalThis.navigator?.mediaDevices
