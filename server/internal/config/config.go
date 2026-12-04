@@ -34,6 +34,14 @@ type NASGames struct {
 	URL string
 }
 
+// TURN is the relay play together's browsers fall back on when they can't reach each other directly: where it is,
+// as WebRTC writes it (TURN_URLS, comma-separated, such as turn:100.64.0.1:3478), and the secret it shares with this
+// server for the short-lived logins it hands out (TURN_SECRET). There's no relay while either is unset
+type TURN struct {
+	Secret string
+	URLs   []string
+}
+
 // DirectorySettings are the settings that give a kind of file a folder of its own
 var DirectorySettings = map[string]string{
 	"ARTWORK_DIR": "artwork",
@@ -166,6 +174,7 @@ type Config struct {
 	// from one of them is taken to come from the address its X-Forwarded-For names; from anywhere else, that header is
 	// whatever the sender wrote, and the connection's own address is used
 	TrustedProxies []netip.Prefix
+	TURN           TURN
 }
 
 // trustedProxies reads TRUSTED_PROXIES: addresses and ranges (192.168.2.16, 172.16.0.0/12), separated by commas or
@@ -311,7 +320,19 @@ func Load() Config {
 		SignInAttempts: signInAttempts(Get("SIGN_IN_ATTEMPTS")),
 		StorageHost:    Get("STORAGE_HOST"),
 		TrustedProxies: trustedProxies(Get("TRUSTED_PROXIES")),
+		TURN:           TURN{Secret: Get("TURN_SECRET"), URLs: list(Get("TURN_URLS"))},
 	}
+}
+
+// The items of a comma-separated setting, without spaces or empty items
+func list(value string) []string {
+	var items []string
+	for _, item := range strings.Split(value, ",") {
+		if item = strings.TrimSpace(item); item != "" {
+			items = append(items, item)
+		}
+	}
+	return items
 }
 
 // DatabasePath is the library's database file

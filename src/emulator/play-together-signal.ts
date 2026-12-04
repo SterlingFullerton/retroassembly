@@ -27,16 +27,24 @@ export interface Invitation {
   startedHere?: boolean
 }
 
-/**
- * The address this browser reaches the server from, which the other browser can probably reach it at too; '' when the
- * server can't say
- */
-export async function getOwnAddress() {
+/** The ways two browsers can find each other, besides those each lists itself */
+export interface WaysIn {
+  /** The address this browser reaches the server from, which the other can probably reach it at too; '' if unknown */
+  address: string
+  /**
+   * The relay on the server, for when they can't reach each other at all: a friend's device on another tailnet, say,
+   * which reaches the server and nothing else. None when the server has none
+   */
+  iceServers: RTCIceServer[]
+}
+
+/** The ways the other browser can reach this one (see WaysIn), or none when the server can't say */
+export async function getWaysIn(): Promise<WaysIn> {
   try {
-    const { address } = await parseResponse(client.play_together.address.$get())
-    return address
+    const { address, iceServers } = await parseResponse(client.play_together.address.$get())
+    return { address, iceServers: iceServers ?? [] }
   } catch {
-    return ''
+    return { address: '', iceServers: [] }
   }
 }
 

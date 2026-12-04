@@ -9,7 +9,7 @@ import { followVolume } from '#@/emulator/audio.ts'
 import { getPictureLayout, type PictureArea } from '#@/emulator/game-picture.ts'
 import { failureWordsFor, isGameGone, isNASCode, stopNASGame } from '#@/emulator/nas-games.ts'
 import { connectGuestOnScreenGamepad } from '#@/emulator/on-screen-gamepad.ts'
-import { findInvitation, getOwnAddress, listOpenGames, type OpenGame } from '#@/emulator/play-together-signal.ts'
+import { findInvitation, getWaysIn, listOpenGames, type OpenGame } from '#@/emulator/play-together-signal.ts'
 import { encodePadState, joinGame, type NASCommand, type NASNumbers, type Stylus } from '#@/emulator/play-together.ts'
 import { getConsoleKeys } from '#@/input/console-keys.ts'
 import { getConsoleKeyInputs, getKeyButtons, type KeyInputs, mergePads, stickAxes } from '#@/input/guest-pad.ts'
@@ -456,8 +456,10 @@ export default function JoinPage() {
     }
 
     async function connect(joining: Found) {
+      const waysIn = await getWaysIn()
       session = await joinGame({
         commands: onNAS,
+        iceServers: waysIn.iceServers,
         offer: joining.invitation.offer,
         onEnd() {
           if (reached && !closed) {
@@ -473,7 +475,7 @@ export default function JoinPage() {
           // oxlint-disable-next-line typescript/no-floating-promises -- showPicture() answers for its own failures
           showPicture(given)
         },
-        reachableAt: await getOwnAddress(),
+        reachableAt: waysIn.address,
       })
       if (closed) {
         session.close()

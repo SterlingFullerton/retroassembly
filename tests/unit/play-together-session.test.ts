@@ -28,7 +28,7 @@ function fakeParts() {
   const hosts: { closed: boolean; onGuest: NonNullable<HostOptions['onGuest']>; accepted?: string }[] = []
   const invitations: { answer: ReturnType<typeof deferred<Answer>>; withdrawn: boolean }[] = []
   const parts: SharingParts = {
-    getOwnAddress: () => address.promise,
+    getWaysIn: async () => ({ address: await address.promise, iceServers: [] }),
     hostGame(options) {
       const host = { closed: false, onGuest: options.onGuest ?? noop } as (typeof hosts)[number]
       hosts.push(host)

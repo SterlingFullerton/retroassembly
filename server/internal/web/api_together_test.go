@@ -1,9 +1,14 @@
 package web
 
 import (
+	"crypto/hmac"
+	"crypto/sha1"
+	"encoding/base64"
 	"net"
 	"net/http"
+	"strconv"
 	"testing"
+	"time"
 )
 
 func TestPlayingTogether(t *testing.T) {
@@ -63,10 +68,10 @@ func TestPlayingTogether(t *testing.T) {
 	}
 
 	// Each browser is told the address it reaches the server from
-	var own map[string]string
+	var own ownAddressAnswer
 	guest.expectJSON(http.StatusOK, &own, guest.get("/api/v1/play_together/address"))
-	if net.ParseIP(own["address"]) == nil {
-		t.Fatalf("address %+v", own)
+	if net.ParseIP(own.Address) == nil || own.ICEServers == nil || len(own.ICEServers) != 0 {
+		t.Fatalf("address %+v, or a relay though none is set", own)
 	}
 
 	// A host withdraws their own invitation; someone else's request to changes nothing
@@ -76,4 +81,41 @@ func TestPlayingTogether(t *testing.T) {
 	guest.expect(http.StatusOK, guest.get(path))
 	host.expect(http.StatusOK, host.send(http.MethodDelete, path, "", nil))
 	guest.expect(http.StatusNotFound, guest.get(path))
+}
+
+// What the server tells a browser of its own address, and of the relay
+type ownAddressAnswer struct {
+	Address    string `json:"address"`
+	ICEServers []struct {
+		Credential string   `json:"credential"`
+		URLs       []string `json:"urls"`
+		Username   string   `json:"username"`
+	} `json:"iceServers"`
+}
+
+// With a relay set, each browser is handed a login for it: a username that's when it runs out, half a day on, and a
+// password that's the username signed with the secret the relay shares, as coturn's use-auth-secret checks it
+func TestRelayLogins(t *testing.T) {
+	t.Setenv("TURN_SECRET", "shared secret")
+	t.Setenv("TURN_URLS", "turn:100.64.0.1:3478, turn:100.64.0.1:3478?transport=tcp")
+	api := newAPI(t)
+	user := api.register(t, "player")
+	var own ownAddressAnswer
+	user.expectJSON(http.StatusOK, &own, user.get("/api/v1/play_together/address"))
+	if len(own.ICEServers) != 1 {
+		t.Fatalf("relays %+v", own.ICEServers)
+	}
+	relay := own.ICEServers[0]
+	if len(relay.URLs) != 2 || relay.URLs[0] != "turn:100.64.0.1:3478" || relay.URLs[1] != "turn:100.64.0.1:3478?transport=tcp" {
+		t.Fatalf("urls %q", relay.URLs)
+	}
+	expires, err := strconv.ParseInt(relay.Username, 10, 64)
+	if left := time.Until(time.Unix(expires, 0)); err != nil || left < 11*time.Hour || left > 13*time.Hour {
+		t.Fatalf("username %q", relay.Username)
+	}
+	signature := hmac.New(sha1.New, []byte("shared secret"))
+	signature.Write([]byte(relay.Username))
+	if relay.Credential != base64.StdEncoding.EncodeToString(signature.Sum(nil)) {
+		t.Fatalf("credential %q", relay.Credential)
+	}
 }

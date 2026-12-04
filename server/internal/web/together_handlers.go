@@ -1,8 +1,12 @@
 package web
 
 import (
+	"crypto/hmac"
+	"crypto/sha1"
+	"encoding/base64"
 	"net"
 	"net/http"
+	"strconv"
 	"time"
 
 	"retroassembly/server/internal/library"
@@ -121,10 +125,34 @@ func (s *Server) listInvitations(w http.ResponseWriter, r *http.Request, scope l
 // The address the request came from, as the server sees it. Two browsers that both reach the server can usually reach
 // each other at these addresses, which a browser won't tell its own page; each asks here for its own. Behind a reverse
 // proxy, it's the address the proxy says, when the proxy is trusted (TRUSTED_PROXIES)
+// How long a relay login handed out with an address lasts: long enough for any game played together
+const relayLoginLife = 12 * time.Hour
+
+// An ICE server as a browser's RTCPeerConnection takes it
+type iceServer struct {
+	Credential string   `json:"credential"`
+	URLs       []string `json:"urls"`
+	Username   string   `json:"username"`
+}
+
+// The address the browser reaches the server from, and the relay to fall back on (see config.TURN) with a login for it
+// that lasts relayLoginLife: the relay's shared-secret logins, a username that's when it runs out and a password that's
+// that signed with the secret
 func (s *Server) ownAddress(w http.ResponseWriter, r *http.Request, _ library.Scope) {
 	address := clientAddress(r)
 	if net.ParseIP(address) == nil {
 		address = ""
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"address": address})
+	iceServers := []iceServer{}
+	if relay := s.config.TURN; relay.Secret != "" && len(relay.URLs) > 0 {
+		username := strconv.FormatInt(time.Now().Add(relayLoginLife).Unix(), 10)
+		signature := hmac.New(sha1.New, []byte(relay.Secret))
+		signature.Write([]byte(username))
+		iceServers = append(iceServers, iceServer{
+			Credential: base64.StdEncoding.EncodeToString(signature.Sum(nil)),
+			URLs:       relay.URLs,
+			Username:   username,
+		})
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"address": address, "iceServers": iceServers})
 }

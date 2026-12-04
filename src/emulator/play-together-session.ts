@@ -1,6 +1,6 @@
 import { attemptAsync } from 'es-toolkit'
 import type { Nostalgist } from 'nostalgist'
-import { type Answer, getOwnAddress, type Invitation, invite } from './play-together-signal.ts'
+import { type Answer, getWaysIn, type Invitation, invite, type WaysIn } from './play-together-signal.ts'
 import { hostGame, type HostOptions } from './play-together.ts'
 
 // The game this device is sharing, if it is: one at a time, from the moment the host shares it until they stop
@@ -25,7 +25,7 @@ export interface ShareOptions {
 
 /** What sharing is made of, given apart so it can be tried without a network or an emulator */
 export interface SharingParts {
-  getOwnAddress: () => Promise<string>
+  getWaysIn: () => Promise<WaysIn>
   hostGame: (options: HostOptions) => Pick<ReturnType<typeof hostGame>, 'accept' | 'close' | 'connection' | 'offer'>
   invite: (invitation: Invitation) => Promise<{ answer: Promise<Answer>; withdraw: () => Promise<void> }>
 }
@@ -97,13 +97,14 @@ export function createSharing(parts: SharingParts) {
       }
     }
     try {
-      const reachableAt = await parts.getOwnAddress()
+      const { address: reachableAt, iceServers } = await parts.getWaysIn()
       if (stopped) {
         return
       }
       host = parts.hostGame({
         canvas: emulator.getCanvas(),
         emulator,
+        iceServers,
         onGuest(connected, player) {
           if (stopped) {
             return
@@ -149,7 +150,7 @@ export function createSharing(parts: SharingParts) {
 }
 
 export const { getSharing, getSharingConnection, startSharing, stopSharing, subscribeSharing } = createSharing({
-  getOwnAddress,
+  getWaysIn,
   hostGame,
   invite,
 })

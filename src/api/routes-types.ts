@@ -137,7 +137,12 @@ export interface ApiRoutes {
         { code: string }
       >
     }
-    address: { $get: Endpoint<NoInput, { address: string }> }
+    address: {
+      $get: Endpoint<
+        NoInput,
+        { address: string; iceServers?: { credential: string; urls: string[]; username: string }[] }
+      >
+    }
   }
   preference: {
     $get: Endpoint<NoInput, Preference>
