@@ -44,6 +44,9 @@ const shaderFiles: Record<string, string[]> = {
   'sabr/sabr': ['sabr/shaders/sabr-v3.0.glsl'],
 }
 
+/** libretro's plain shader, square pixels and nothing more: what the pause menu switches a running game to for Off */
+export const plainShaderUrl = `${shaderPrefix}/stock.glsl`
+
 /** The preset followed by the shader files for a shader from libretro/glsl-shaders, e.g. `crt/crt-geom`. */
 export function getShaderUrls(name?: string) {
   if (!name) {

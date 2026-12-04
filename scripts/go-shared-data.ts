@@ -15,7 +15,7 @@ import { platforms } from '#@/constants/platform.ts'
 import { defaultPreference } from '#@/constants/preference.ts'
 import { locales } from '#@/locales/locales.ts'
 import { repositoryVersions } from '#@/utils/isomorphic/cdn.ts'
-import { getShaderUrls } from '#@/utils/isomorphic/emulator-files.ts'
+import { getShaderUrls, plainShaderUrl } from '#@/utils/isomorphic/emulator-files.ts'
 import { fonts, getFontUrl } from '#@/utils/isomorphic/fonts.ts'
 import { dateFormatMap, defaultLanguage } from '#@/utils/isomorphic/i18n.ts'
 import { gameInfoPlatforms } from './game-info/platforms.ts'
@@ -43,6 +43,7 @@ function isServerMessage(key: string) {
 function getFixedPrefetchUrls(category: 'assets' | 'shaders') {
   const urls = new Set<string>()
   if (category === 'shaders') {
+    urls.add(plainShaderUrl)
     for (const { id, thumbnail } of shaders) {
       for (const url of [...getShaderUrls(id), thumbnail]) {
         urls.add(url)
