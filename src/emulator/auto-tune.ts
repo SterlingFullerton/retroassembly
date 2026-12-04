@@ -36,7 +36,12 @@ const ladders: Record<string, TuneStep[]> = {
   pcsx_rearmed: [{ coreOptions: { pcsx_rearmed_frameskip_type: 'auto' }, label: 'frameskip' }],
 }
 
-const shaderStep: TuneStep = { label: 'shader', shaderOff: true }
+export const shaderStep: TuneStep = { label: 'shader', shaderOff: true }
+
+/** Every step `core`'s emulator has, the player's own choices included, without the shader's */
+export function getLadder(core: string) {
+  return ladders[core] ?? []
+}
 
 /**
  * The steps auto-tuning may take for `core`, in order: its emulator's, less any option the player set themselves (in

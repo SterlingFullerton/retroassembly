@@ -130,6 +130,25 @@ export function saveDeviceSettings(change: PreferenceSnippet, { quiet = false } 
   return Object.keys(remaining).length > 0 ? remaining : undefined
 }
 
+/** Sets some of `core`'s options on this device; one given as undefined goes back to the app's default */
+export function setDeviceCoreOptions(core: CoreName, options: Record<string, string | undefined>) {
+  const own = { ...settings.core[core] }
+  for (const [name, value] of Object.entries(options)) {
+    if (value === undefined) {
+      delete own[name]
+    } else {
+      own[name] = value
+    }
+  }
+  save({ ...settings, core: { ...settings.core, [core]: own } })
+}
+
+/** Sets `platform`'s shader on this device: '' for none, undefined for the account's own */
+export function setDevicePlatformShader(platform: PlatformName, shader: string | undefined) {
+  const { [platform]: _dropped, ...others } = settings.platformShaders
+  save({ ...settings, platformShaders: shader === undefined ? others : { ...others, [platform]: shader } })
+}
+
 /** Puts `core`'s options on this device back to the app's defaults */
 export function resetDeviceCoreOptions(core: CoreName) {
   const { [core]: _dropped, ...others } = settings.core
