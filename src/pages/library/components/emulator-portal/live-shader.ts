@@ -19,7 +19,8 @@ function mkdirs(fs: any, directory: string) {
   }
 }
 
-async function fetchText(path: string) {
+/** A file from libretro's shaders, by its path there */
+export async function fetchShaderFile(path: string) {
   const response = await fetch(toCDNCacheUrl(repository + path))
   if (!response.ok) {
     throw new Error(`${response.status} ${path}`)
@@ -42,14 +43,14 @@ async function writeLook(fs: any, written: Set<string>, id: string) {
     }
     const target = `${cycleDirectory}/lib/${path}`
     mkdirs(fs, target.slice(0, target.lastIndexOf('/')))
-    fs.writeFile(target, await fetchText(path))
+    fs.writeFile(target, await fetchShaderFile(path))
     written.add(path)
   }
   // No shader is libretro's plain one, with square pixels
   let preset = 'shaders = 1\nshader0 = lib/stock.glsl\nfilter_linear0 = false\n'
   if (id) {
     const folder = id.slice(0, id.lastIndexOf('/') + 1)
-    const original = await fetchText(`${id}.glslp`)
+    const original = await fetchShaderFile(`${id}.glslp`)
     const files: string[] = []
     preset = original.replaceAll(/^(?<key>\s*shader\d+\s*=\s*)"?(?<file>[^"\n]+?)"?\s*$/gmu, (...match) => {
       const { file, key } = match.at(-1) as Record<string, string>
@@ -72,5 +73,59 @@ export async function showLook(emulator: Pick<Nostalgist, 'getEmscriptenFS' | 's
     writtenFiles.set(emulator, written)
   }
   await writeLook(emulator.getEmscriptenFS(), written, id)
+  emulator.sendCommand('SHADER_NEXT')
+}
+
+// The picture plain, as libretro's own plain shader draws it, but for one thing: the core's frame size, InputSize, is
+// read, if never to any effect, so RetroArch is asked for it and goes on telling it each frame (see core-frame-size.ts).
+// libretro's own declares it and never reads it, and a compiler leaves out what's never read. Written here, it needs no
+// download
+const clearShader = `#if defined(VERTEX)
+#if __VERSION__ >= 130
+#define COMPAT_VARYING out
+#define COMPAT_ATTRIBUTE in
+#else
+#define COMPAT_VARYING varying
+#define COMPAT_ATTRIBUTE attribute
+#endif
+COMPAT_ATTRIBUTE vec4 VertexCoord;
+COMPAT_ATTRIBUTE vec4 TexCoord;
+COMPAT_VARYING vec4 TEX0;
+uniform mat4 MVPMatrix;
+void main() {
+  gl_Position = MVPMatrix * VertexCoord;
+  TEX0.xy = TexCoord.xy;
+}
+#elif defined(FRAGMENT)
+#if __VERSION__ >= 130
+#define COMPAT_VARYING in
+#define COMPAT_TEXTURE texture
+out vec4 FragColor;
+#else
+#define COMPAT_VARYING varying
+#define FragColor gl_FragColor
+#define COMPAT_TEXTURE texture2D
+#endif
+#ifdef GL_ES
+precision highp float;
+#endif
+uniform vec2 InputSize;
+uniform sampler2D Texture;
+COMPAT_VARYING vec4 TEX0;
+void main() {
+  FragColor = COMPAT_TEXTURE(Texture, TEX0.xy);
+  if (InputSize.x < 0.0) {
+    FragColor.r = 1.0;
+  }
+}
+#endif
+`
+
+/** Has the game `emulator` runs drawn plain, square pixels and nothing more, with the core's frame size told each frame */
+export function showClearPicture(emulator: Pick<Nostalgist, 'getEmscriptenFS' | 'sendCommand'>) {
+  const fs = emulator.getEmscriptenFS()
+  mkdirs(fs, `${cycleDirectory}/lib`)
+  fs.writeFile(`${cycleDirectory}/lib/clear.glsl`, clearShader)
+  fs.writeFile(lookPreset, 'shaders = 1\nshader0 = lib/clear.glsl\nfilter_linear0 = false\n')
   emulator.sendCommand('SHADER_NEXT')
 }

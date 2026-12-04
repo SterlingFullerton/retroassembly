@@ -17,7 +17,13 @@ export interface Preference {
      * A game this player shares: whether a guest opening their menu pauses it for everyone, and how many seconds are
      * counted down on every screen before it runs again, 0 for none
      */
-    playTogether: { guestLook: GuestLook; pauseForEveryone: boolean; resumeCountdown: number }
+    playTogether: {
+      guestLook: GuestLook
+      /** What the host sees while anyone's joined: their own shader run over the clear picture, or their look */
+      hostScreen: 'look' | 'shader'
+      pauseForEveryone: boolean
+      resumeCountdown: number
+    }
     platform: Record<
       PlatformName,
       {
@@ -180,7 +186,7 @@ export const defaultPreference: ResolvedPreference = {
       rewindEnabled: !['n64', 'nds', 'psp', 'psx'].includes(name),
       shader: 'inherit',
     })),
-    playTogether: { guestLook: 'off', pauseForEveryone: true, resumeCountdown: 3 },
+    playTogether: { guestLook: 'off', hostScreen: 'shader', pauseForEveryone: true, resumeCountdown: 3 },
     shader: '',
     videoSmooth: false,
   },

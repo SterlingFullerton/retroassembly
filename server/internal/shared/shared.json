@@ -2647,6 +2647,7 @@
       },
       "playTogether": {
         "guestLook": "off",
+        "hostScreen": "shader",
         "pauseForEveryone": true,
         "resumeCountdown": 3
       },

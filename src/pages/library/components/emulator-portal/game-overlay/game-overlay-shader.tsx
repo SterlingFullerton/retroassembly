@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { client } from '#@/api/client.ts'
 import { orderedShaders } from '#@/consoles/shaders.ts'
 import type { PlatformName } from '#@/constants/platform.ts'
-import type { Preference } from '#@/constants/preference.ts'
+import { defaultPreference, type Preference } from '#@/constants/preference.ts'
 import { deferShader } from '#@/pages/library/components/emulator-portal/deferred-shaders.ts'
 import { useSession } from '#@/pages/library/components/emulator-portal/emulator-session-provider.tsx'
 import { showLook } from '#@/pages/library/components/emulator-portal/live-shader.ts'
@@ -55,6 +55,8 @@ export function GameOverlayShader() {
   const sharing = useSharing()
   // Off while anyone's joined (see ClearPictureForGuests), and kept as it is until they've gone
   const clearForGuests = sharing.stage === 'sharing' && sharing.guests.length > 0
+  const hostScreen =
+    (preference.emulator.playTogether ?? defaultPreference.emulator.playTogether).hostScreen ?? 'shader'
   const platform = rom?.platform
   const own = preference.emulator.platform[platform]?.shader
   const forAll = preference.emulator.shader || ''
@@ -199,7 +201,11 @@ export function GameOverlayShader() {
           {t('common.reset')}
         </button>
       </div>
-      {clearForGuests ? <p className='text-sm text-white/70'>{t('playTogether.shaderOffWhileJoined')}</p> : null}
+      {clearForGuests ? (
+        <p className='text-sm text-white/70'>
+          {hostScreen === 'shader' ? t('playTogether.shaderLockedWhileJoined') : t('playTogether.shaderOffWhileJoined')}
+        </p>
+      ) : null}
       <div
         className={clsx(
           clearForGuests && 'opacity-50',

@@ -20,6 +20,7 @@ export function PlayTogetherSettings() {
   const playTogether = preference.emulator.playTogether ?? defaultPreference.emulator.playTogether
   const { pauseForEveryone, resumeCountdown } = playTogether
   const guestLook = playTogether.guestLook ?? 'off'
+  const hostScreen = playTogether.hostScreen ?? 'shader'
 
   return (
     <div>
@@ -62,6 +63,29 @@ export function PlayTogetherSettings() {
             </Select.Root>
           </SettingsTitle>
           <div className='text-xs text-(--gray-11)'>{t('playTogether.resumeCountdownNote')}</div>
+        </div>
+        <div>
+          <SettingsTitle className='mb-0 justify-between text-base font-normal'>
+            {t('playTogether.hostScreen')}
+            <Select.Root
+              onValueChange={async (value) => {
+                if (value === 'look' || value === 'shader') {
+                  await update({ emulator: { playTogether: { hostScreen: value } } })
+                }
+              }}
+              value={hostScreen}
+            >
+              <Select.Trigger disabled={isLoading} />
+              <Select.Content>
+                {(['shader', 'look'] as const).map((screen) => (
+                  <Select.Item key={screen} value={screen}>
+                    {t(`playTogether.hostScreens.${screen}`)}
+                  </Select.Item>
+                ))}
+              </Select.Content>
+            </Select.Root>
+          </SettingsTitle>
+          <div className='text-xs text-(--gray-11)'>{t('playTogether.hostScreenNote')}</div>
         </div>
         <div>
           <SettingsTitle className='mb-0 justify-between text-base font-normal'>

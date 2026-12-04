@@ -3,8 +3,10 @@ import { attemptAsync, delay } from 'es-toolkit'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { resolveConsole } from '#@/consoles/registry.ts'
+import { defaultPreference } from '#@/constants/preference.ts'
+import { watchCoreFrameSize } from '#@/emulator/core-frame-size.ts'
 import { type PictureArea, watchGamePicture } from '#@/emulator/game-picture.ts'
-import { guestLookStyle } from '#@/emulator/guest-look.ts'
+import { guestLookStyle, pictureSize } from '#@/emulator/guest-look.ts'
 import {
   closeSeat,
   moveHost,
@@ -17,7 +19,8 @@ import { useEmulatorLaunched } from '#@/pages/library/atoms.ts'
 import { useSession } from '#@/pages/library/components/emulator-portal/emulator-session-provider.tsx'
 import { getGameShader } from '#@/pages/library/components/emulator-portal/game-overlay/game-overlay-shader.tsx'
 import { useGuestLook } from '#@/pages/library/components/emulator-portal/game-overlay/guest-look-picker.tsx'
-import { showLook } from '#@/pages/library/components/emulator-portal/live-shader.ts'
+import { loadShaderPreset, showHostShader } from '#@/pages/library/components/emulator-portal/host-shader-layer.ts'
+import { showClearPicture, showLook } from '#@/pages/library/components/emulator-portal/live-shader.ts'
 import { useSharing } from '#@/pages/library/hooks/use-play-together.ts'
 import { usePreference } from '#@/pages/library/hooks/use-preference.ts'
 import { useRom } from '#@/pages/library/hooks/use-rom.ts'
@@ -69,11 +72,23 @@ export function ClearPictureForGuests() {
     latest.current = preference
   }, [preference])
   const platform = rom?.platform
+  const hostScreen =
+    (preference.emulator.playTogether ?? defaultPreference.emulator.playTogether).hostScreen ?? 'shader'
+  // The size of the core's frame, as RetroArch tells the plain shader (see core-frame-size.ts)
+  const coreSize = useRef<{ height: number; width: number }>(undefined)
+  // The host's shader couldn't be run over the picture: their look is laid over it instead
+  const [shaderFailed, setShaderFailed] = useState(false)
+
   useEffect(() => {
     if (!clear || !emulator || !platform || !getGameShader(emulator, latest.current, platform)) {
       return
     }
     let over = false
+    const canvas = emulator.getCanvas()
+    // Listening before the plain shader's set up, as that's when RetroArch asks where to tell the size
+    const stopWatchingSize = watchCoreFrameSize(canvas, (size) => {
+      coreSize.current = size
+    })
     async function turnOff() {
       // A game restarted in place takes a moment before it can change shaders
       for (let tries = 0; tries < 40; tries += 1) {
@@ -84,23 +99,61 @@ export function ClearPictureForGuests() {
         await delay(250)
       }
       if (!over && emulator) {
-        await attemptAsync(() => showLook(emulator, ''))
+        try {
+          showClearPicture(emulator)
+        } catch {
+          // A game that's gone has nothing to show it on
+        }
       }
     }
     // oxlint-disable-next-line typescript/no-floating-promises -- it answers for its own failures
     turnOff()
     return () => {
       over = true
+      stopWatchingSize()
+      coreSize.current = undefined
       // oxlint-disable-next-line typescript/no-floating-promises -- a game that's gone has nothing to show it on
       attemptAsync(() => showLook(emulator, getGameShader(emulator, latest.current, platform)))
     }
   }, [clear, emulator, platform])
 
+  // The host's own shader, run over the plain picture
+  useEffect(() => {
+    const shader = emulator && platform ? getGameShader(emulator, latest.current, platform) : ''
+    if (!clear || !emulator || !platform || hostScreen !== 'shader' || !shader) {
+      return
+    }
+    let over = false
+    let stop: (() => void) | undefined
+    setShaderFailed(false)
+    async function start() {
+      try {
+        const preset = await loadShaderPreset(shader)
+        if (over || !emulator || !platform) {
+          return
+        }
+        stop = showHostShader(emulator.getCanvas(), preset, () => coreSize.current ?? pictureSize(platform))
+      } catch (error) {
+        console.warn('The shader could not be run over the shared picture', error)
+        if (!over) {
+          setShaderFailed(true)
+        }
+      }
+    }
+    // oxlint-disable-next-line typescript/no-floating-promises -- it answers for its own failures
+    start()
+    return () => {
+      over = true
+      stop?.()
+    }
+  }, [clear, emulator, hostScreen, platform])
+
   // In place of the shader, the host's own look, as each guest has theirs, laid over the picture on the canvas
   const look = useGuestLook()
+  const showLookLayer = hostScreen === 'look' || shaderFailed
   useEffect(() => {
     const style = guestLookStyle(look, platform)
-    if (!clear || !emulator || !style) {
+    if (!clear || !emulator || !style || !showLookLayer) {
       return
     }
     const canvas = emulator.getCanvas()
@@ -140,7 +193,7 @@ export function ClearPictureForGuests() {
       globalThis.removeEventListener('resize', place)
       layer.remove()
     }
-  }, [clear, emulator, look, platform])
+  }, [clear, emulator, look, platform, showLookLayer])
   return null
 }
 
