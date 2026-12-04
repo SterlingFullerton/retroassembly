@@ -284,6 +284,55 @@ export function setDualShockController(emulator: Nostalgist, remapDirectory: str
 }
 
 /**
+ * Makes the game's pause and resume say which they want, rather than flip it. Nostalgist pauses by sending RetroArch
+ * "toggle pause" and noting it did; one toggle lost, such as a pause sent while the N64 emulator waits for its nudge as
+ * it starts (see nudge), and every one after lands the wrong way: the game then runs only while the menu that should
+ * pause it is open. The emulators built for this fork can be told pause or unpause outright. Mid-frame that waits
+ * until the frame is done (see isMidFrame), and then does whichever was asked last. Other emulators toggle as before
+ */
+export function pauseOutright(emulator: Nostalgist) {
+  const { Module } = emulator.getEmscripten() as { Module: Record<string, (() => void) | undefined> }
+  const { _cmd_pause: pauseNow, _cmd_unpause: unpauseNow } = Module
+  if (!pauseNow || !unpauseNow) {
+    return
+  }
+  const inner = getInner(emulator) as unknown as { gameStatus: string; pause: () => void; resume: () => void }
+  let wanted: 'paused' | 'running' | undefined
+  let waiting = false
+  function apply() {
+    waiting = false
+    if (!wanted || inner.gameStatus === 'initial') {
+      return
+    }
+    if (isMidFrame(emulator)) {
+      waiting = true
+      setTimeout(apply, 0)
+      return
+    }
+    try {
+      if (wanted === 'paused') {
+        pauseNow?.()
+      } else {
+        unpauseNow?.()
+      }
+    } catch {}
+  }
+  function ask(status: 'paused' | 'running') {
+    wanted = status
+    inner.gameStatus = status
+    if (!waiting) {
+      apply()
+    }
+  }
+  inner.pause = () => ask('paused')
+  inner.resume = () => ask('running')
+  // A pause or resume asked for before this, which may have been lost, is made so
+  if (inner.gameStatus === 'paused' || inner.gameStatus === 'running') {
+    ask(inner.gameStatus)
+  }
+}
+
+/**
  * Leaves fullscreen to the page. RetroArch, in the emulators built for this fork (N64, PSP, DS), follows the page into
  * and out of fullscreen with a fullscreen of its own, which starts its video afresh: the N64's renderer doesn't survive
  * that, and the game is left black with no frames. RetroArch skips it when told to by its environment, read as it starts
