@@ -57,18 +57,6 @@ export function PerfOverlaySwitch() {
   )
 }
 
-/** The switch, and the game's numbers under it while it's on */
-function GameOverlayPerf() {
-  const [enabled] = usePerfOverlay()
-
-  return (
-    <section className='game-overlay-peek-dim flex flex-col gap-2'>
-      <PerfOverlaySwitch />
-      {enabled ? <PerfDetails /> : null}
-    </section>
-  )
-}
-
 /** A switch in the style of the performance overlay's, for going fullscreen where the browser can */
 function GameOverlayFullscreen() {
   const { t } = useTranslation()
@@ -77,7 +65,7 @@ function GameOverlayFullscreen() {
     return null
   }
   return (
-    <section className='game-overlay-peek-dim flex'>
+    <div className='flex'>
       <button
         aria-checked={isFullscreen}
         className={switchRow}
@@ -103,7 +91,7 @@ function GameOverlayFullscreen() {
           />
         </span>
       </button>
-    </section>
+    </div>
   )
 }
 
@@ -111,6 +99,7 @@ function GameOverlayFullscreen() {
  * fullscreen */
 function DeviceSettings() {
   const { t } = useTranslation()
+  const [perfOverlay] = usePerfOverlay()
   return (
     <>
       <section className='game-overlay-peek-dim flex flex-col gap-2'>
@@ -121,10 +110,14 @@ function DeviceSettings() {
       </section>
       <GameOverlayShader />
       <GameOverlayDiscs />
-      <div className='grid gap-2 lg:grid-cols-2'>
-        <GameOverlayPerf />
-        <GameOverlayFullscreen />
-      </div>
+      {/* The two switches side by side where there's room, and the game's numbers across the whole width under them */}
+      <section className='game-overlay-peek-dim flex flex-col gap-2'>
+        <div className='grid gap-2 lg:grid-cols-2'>
+          <PerfOverlaySwitch />
+          <GameOverlayFullscreen />
+        </div>
+        {perfOverlay ? <PerfDetails /> : null}
+      </section>
     </>
   )
 }

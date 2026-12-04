@@ -111,9 +111,10 @@ export function PerfDetails() {
   }
 
   return (
-    <div className='flex w-full max-w-4xl flex-col gap-2 text-white'>
-      <div className='grid grid-cols-1 gap-2 lg:grid-cols-2'>
-        <Card className='lg:col-span-2' title={`Timing, ms, last ${seconds} s of play`}>
+    <div className='@container flex w-full max-w-4xl flex-col gap-2 text-white'>
+      {/* Two columns of cards only where the panel itself has room for them, whatever the screen's size */}
+      <div className='grid grid-cols-1 gap-2 @xl:grid-cols-2'>
+        <Card className='@xl:col-span-2' title={`Timing, ms, last ${seconds} s of play`}>
           <table className='w-full border-collapse text-sm'>
             <thead>
               <tr className='text-xs text-white/60'>
