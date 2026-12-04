@@ -111,20 +111,20 @@ export interface TestResult {
   draws?: number
   dropped: number
   fps: number
-  /** Frames measured */
-  frames?: number
-  /** The time from one frame to the next, usually and at the slowest 5 in 100, in milliseconds */
+  /** The time from one frame to the next, usually, at the slowest 5 in 100, and at its longest, in milliseconds */
+  frameMax?: number
   frameP50?: number
   frameP95?: number
+  /** Frames measured */
+  frames?: number
   load: number
-  loadPeak?: number
-  low01?: number
   low1: number
   /** Frames whose work alone took longer than a full-speed frame has */
   overBudget?: number
   target?: number
-  /** The emulator's work in a frame, on average and at the slowest 5 in 100, in milliseconds */
-  workAverage?: number
+  /** The emulator's work in a frame, usually, at the slowest 5 in 100, and at its longest, in milliseconds */
+  workMax?: number
+  workP50?: number
   workP95?: number
 }
 

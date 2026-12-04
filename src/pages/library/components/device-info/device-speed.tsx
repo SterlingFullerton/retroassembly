@@ -1,6 +1,6 @@
 import { Badge, Button } from '@radix-ui/themes'
 import { clsx } from 'clsx'
-import { useRef, useState } from 'react'
+import { type ReactNode, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { consoles } from '#@/consoles/registry.ts'
 import { orderedShaders } from '#@/consoles/shaders.ts'
@@ -46,16 +46,16 @@ function toResult(summary: FrameSummary): TestResult {
     draws: summary.draws,
     dropped: summary.dropped,
     fps: summary.fps,
+    frameMax: summary.interval.max,
     frameP50: summary.interval.p50,
     frameP95: summary.interval.p95,
     frames: summary.frames,
     load: summary.loadAverage,
-    loadPeak: summary.loadPeak,
-    low01: summary.low01,
     low1: summary.low1,
     overBudget: summary.overBudget,
     target: summary.target,
-    workAverage: summary.work.avg,
+    workMax: summary.work.max,
+    workP50: summary.work.p50,
     workP95: summary.work.p95,
   }
 }
@@ -93,6 +93,21 @@ function Detail({ label, value }: Readonly<{ label: string; value?: string }>) {
       <dd className='text-right tabular-nums'>{value ?? '–'}</dd>
     </>
   )
+}
+
+/** A group of the details, under its title */
+function DetailGroup({ children, title }: Readonly<{ children: ReactNode; title: string }>) {
+  return (
+    <section className='flex flex-col gap-1'>
+      <h5 className='font-semibold text-(--gray-12)'>{title}</h5>
+      {children}
+    </section>
+  )
+}
+
+/** Milliseconds to a tenth, or a dash while there are none */
+function msText(value?: number) {
+  return value === undefined ? '–' : value.toFixed(1)
 }
 
 /**
@@ -267,12 +282,6 @@ export function DeviceSpeed({ platform }: Readonly<{ platform: string }>) {
   function percentText(value?: number) {
     return value === undefined ? undefined : t('deviceSpeed.percent', { value: Math.round(value * 100) })
   }
-  /** Usual and slowest-5-in-100 milliseconds, as "16.7 / 17.2 ms" */
-  function pairText(usual?: number, slow?: number) {
-    return usual === undefined || slow === undefined
-      ? undefined
-      : t('deviceSpeed.milliseconds', { slow: slow.toFixed(1), usual: usual.toFixed(1) })
-  }
 
   return (
     <div className='flex flex-col gap-4 text-sm'>
@@ -349,18 +358,59 @@ export function DeviceSpeed({ platform }: Readonly<{ platform: string }>) {
               <span className={clsx('size-4', detailsOpen ? 'icon-[mdi--chevron-up]' : 'icon-[mdi--chevron-down]')} />
             </button>
             {detailsOpen ? (
-              <dl className='mt-2 grid w-max max-w-full grid-cols-[auto_auto] gap-x-6 gap-y-0.5 text-xs'>
-                <Detail label={t('common.emulator')} value={coreDisplayNameMap[core]} />
-                <Detail label={t('settings.shader')} value={shaderName} />
-                <Detail label={t('deviceSpeed.metric.target')} value={fpsText(shown?.target)} />
-                <Detail label={t('deviceSpeed.metric.frameTime')} value={pairText(shown?.frameP50, shown?.frameP95)} />
-                <Detail label={t('deviceSpeed.metric.work')} value={pairText(shown?.workAverage, shown?.workP95)} />
-                <Detail label={t('deviceSpeed.metric.loadPeak')} value={percentText(shown?.loadPeak)} />
-                <Detail label={t('deviceSpeed.metric.low01')} value={fpsText(shown?.low01)} />
-                <Detail label={t('deviceSpeed.metric.overBudget')} value={countText(shown?.overBudget)} />
-                <Detail label={t('deviceSpeed.metric.draws')} value={countText(shown?.draws)} />
-                <Detail label={t('deviceSpeed.metric.frames')} value={countText(shown?.frames)} />
-              </dl>
+              <div className='mt-2 flex max-w-sm flex-col gap-3 text-xs'>
+                <DetailGroup title={t('deviceSpeed.group.setup')}>
+                  <dl className='grid grid-cols-[1fr_auto] gap-x-6 gap-y-0.5'>
+                    <Detail label={t('common.emulator')} value={coreDisplayNameMap[core]} />
+                    <Detail label={t('settings.shader')} value={shaderName} />
+                    <Detail label={t('deviceSpeed.metric.target')} value={fpsText(shown?.target)} />
+                  </dl>
+                </DetailGroup>
+                <DetailGroup title={t('deviceSpeed.group.timing')}>
+                  <table className='w-full tabular-nums'>
+                    <thead>
+                      <tr className='text-(--gray-11)'>
+                        <th>
+                          <span className='sr-only'>{t('deviceSpeed.group.timing')}</span>
+                        </th>
+                        <th className='text-right font-normal'>{t('deviceSpeed.column.usual')}</th>
+                        <th className='text-right font-normal'>{t('deviceSpeed.column.slow')}</th>
+                        <th className='text-right font-normal'>{t('deviceSpeed.column.worst')}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {[
+                        {
+                          label: t('deviceSpeed.metric.frameTime'),
+                          values: [shown?.frameP50, shown?.frameP95, shown?.frameMax],
+                        },
+                        {
+                          label: t('deviceSpeed.metric.work'),
+                          values: [shown?.workP50, shown?.workP95, shown?.workMax],
+                        },
+                      ].map(({ label, values }) => (
+                        <tr key={label}>
+                          <td className='text-(--gray-11)'>{label}</td>
+                          {values.map((value, index) => (
+                            // The columns only ever change in place, so their place is their identity
+                            // eslint-disable-next-line react/no-array-index-key
+                            <td className='text-right' key={index}>
+                              {msText(value)}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </DetailGroup>
+                <DetailGroup title={t('deviceSpeed.group.counts')}>
+                  <dl className='grid grid-cols-[1fr_auto] gap-x-6 gap-y-0.5'>
+                    <Detail label={t('deviceSpeed.metric.frames')} value={countText(shown?.frames)} />
+                    <Detail label={t('deviceSpeed.metric.overBudget')} value={countText(shown?.overBudget)} />
+                    <Detail label={t('deviceSpeed.metric.draws')} value={countText(shown?.draws)} />
+                  </dl>
+                </DetailGroup>
+              </div>
             ) : null}
           </div>
         </div>
