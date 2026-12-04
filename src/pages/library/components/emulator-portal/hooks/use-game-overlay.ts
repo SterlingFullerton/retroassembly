@@ -5,6 +5,10 @@ import { focusPauseMenu, type PauseMenuPage } from '#@/pages/library/components/
 import { focus } from '#@/pages/library/utils/spatial-navigation.ts'
 import { useGameStates } from './use-game-states.ts'
 
+// Whether the menu's ways to exit were opened straight from the game (the Exit button or the browser's Back) rather than
+// from the menu: going back from them then returns to the game, as it was before, not to the menu
+let exitFromGame = false
+
 export function useGameOverlay() {
   const [visible, setVisible] = useShowGameOverlayContent()
   const [isPending, setIsPending] = useIsGameOverlayPendingAtom()
@@ -18,6 +22,7 @@ export function useGameOverlay() {
       if (status === 'running' || status === 'paused') {
         emulator.pause()
         // The menu always opens on its own page, not its saves
+        exitFromGame = false
         setPage('main')
         setVisible(true)
         await reloadStates()
@@ -42,6 +47,7 @@ export function useGameOverlay() {
   async function showExit() {
     await show()
     await open('exit')
+    exitFromGame = true
   }
 
   /** Opens a page of the menu, with the focus on its first item */
@@ -53,6 +59,11 @@ export function useGameOverlay() {
 
   /** Goes back from a page to the menu, with the focus on the item that opened it */
   async function back() {
+    if (page === 'exit' && exitFromGame) {
+      exitFromGame = false
+      await hide()
+      return
+    }
     const from = page
     setPage('main')
     await delay(0)
