@@ -9,6 +9,7 @@ import { GameOverlayContent } from './game-overlay-content.tsx'
 import { GameOverlayController } from './game-overlay-controller.tsx'
 import { PlayTogetherLifetime } from './game-overlay-play-together.tsx'
 import { GameOverlayVirtualGamepad } from './game-overlay-virtual-gamepad.tsx'
+import { GameRotation } from './game-rotation.ts'
 import { PerfReadout } from './perf-readout.tsx'
 
 export function GameOverlay() {
@@ -55,6 +56,7 @@ export function GameOverlay() {
   return (
     <>
       <PlayTogetherLifetime />
+      <GameRotation />
       {/* While the pause menu is open, the on-screen controls and the performance overlay are put away, so nothing shows
           through it; the overlay's numbers are in its settings */}
       <div

@@ -5,6 +5,7 @@ import { twMerge } from 'tailwind-merge'
 import { resolveConsole } from '#@/consoles/registry.ts'
 import { useEmulatorLaunched } from '#@/pages/library/atoms.ts'
 import { useSession } from '#@/pages/library/components/emulator-portal/emulator-session-provider.tsx'
+import { useGameRotation } from '#@/pages/library/hooks/use-game-rotation.ts'
 import { useGamepads } from '#@/pages/library/hooks/use-gamepads.ts'
 import { usePreference } from '#@/pages/library/hooks/use-preference.ts'
 import { useRom } from '#@/pages/library/hooks/use-rom.ts'
@@ -159,7 +160,12 @@ export function GameOverlayVirtualGamepad() {
   // In portrait the game is kept above the DS's controls, and above the WonderSwan's and Lynx's, whose picture is
   // tall when rotated for a game played upright
   const controlsTop = useRef<HTMLDivElement>(null)
-  useFitGameAboveControls(launched && ['ds', 'lynx', 'wonderswan'].includes(controls), controlsTop)
+  // A turned game fills the screen instead (see rotateGame)
+  const [rotation] = useGameRotation(rom?.id)
+  useFitGameAboveControls(
+    launched && rotation === 'none' && ['ds', 'lynx', 'wonderswan'].includes(controls),
+    controlsTop,
+  )
 
   if (!launched) {
     return

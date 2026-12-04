@@ -1,9 +1,13 @@
 import { clsx } from 'clsx'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { resolveConsole } from '#@/consoles/registry.ts'
 import { coreOptionsMap } from '#@/constants/core.ts'
+import type { GameRotation } from '#@/emulator/rotate-game.ts'
 import { useSession } from '#@/pages/library/components/emulator-portal/emulator-session-provider.tsx'
+import { useGameRotation } from '#@/pages/library/hooks/use-game-rotation.ts'
 import { usePerfOverlay } from '#@/pages/library/hooks/use-perf-overlay.ts'
+import { useRom } from '#@/pages/library/hooks/use-rom.ts'
 import { GameOverlayDiscs } from './game-overlay-discs.tsx'
 import { GameOverlayEmulatorOptions } from './game-overlay-emulator-options.tsx'
 import { GameOverlayShader } from './game-overlay-shader.tsx'
@@ -20,6 +24,9 @@ const switchRow =
 const rowFocusStyle = JSON.stringify({ backgroundColor: 'rgba(255, 255, 255, 0.2)', borderRadius: '12px' })
 const tabClass =
   'h-9 rounded-full border border-solid px-4 text-sm transition-colors aria-selected:border-white aria-selected:bg-white aria-selected:text-black border-white/40 text-white/90 hover:bg-white/15'
+// The same, for a choice of one of several
+const choiceClass =
+  'h-9 rounded-full border border-solid px-4 text-sm transition-colors aria-pressed:border-white aria-pressed:bg-white aria-pressed:text-black border-white/40 text-white/90 hover:bg-white/15'
 
 /** The performance overlay's switch, in the style of the menu's buttons: this device's own, like the volume */
 export function PerfOverlaySwitch() {
@@ -95,11 +102,52 @@ function GameOverlayFullscreen() {
   )
 }
 
+/**
+ * How a DS game's picture is turned on this device, for games held on their side like a book: a choice of three, kept
+ * for this game alone and applied at once
+ */
+function GameOverlayRotation() {
+  const { t } = useTranslation()
+  const rom = useRom()
+  const [rotation, setRotation] = useGameRotation(rom?.id)
+  const choices: { label: string; value: GameRotation }[] = [
+    { label: t('pauseMenu.rotateOff'), value: 'none' },
+    { label: t('pauseMenu.rotateLeft'), value: 'left' },
+    { label: t('pauseMenu.rotateRight'), value: 'right' },
+  ]
+  return (
+    <fieldset className='game-overlay-peek-dim m-0 flex min-w-0 flex-col gap-2 border-0 p-0'>
+      <legend className='mb-2 p-0 text-sm font-semibold tracking-wide text-white/70 uppercase'>
+        {t('pauseMenu.rotate')}
+      </legend>
+      <div className='flex flex-wrap gap-2'>
+        {choices.map(({ label, value }) => (
+          <button
+            aria-pressed={rotation === value}
+            className={choiceClass}
+            data-sn-enabled
+            data-sn-focus-style={JSON.stringify({ backgroundColor: 'rgba(255, 255, 255, 0.3)', borderRadius: '18px' })}
+            key={value}
+            onClick={() => setRotation(value)}
+            type='button'
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  )
+}
+
 /** How the game sounds and looks on this device: the volume, the shader, the disc, the performance overlay and
  * fullscreen */
 function DeviceSettings() {
   const { t } = useTranslation()
   const [perfOverlay] = usePerfOverlay()
+  const { core } = useSession()
+  const rom = useRom()
+  // Only the DS has games held on their side
+  const turnable = rom ? resolveConsole(rom.platform, core).controls === 'ds' : false
   return (
     <>
       <section className='game-overlay-peek-dim flex flex-col gap-2'>
@@ -109,6 +157,7 @@ function DeviceSettings() {
         </div>
       </section>
       <GameOverlayShader />
+      {turnable ? <GameOverlayRotation /> : null}
       <GameOverlayDiscs />
       {/* The two switches side by side where there's room, and the game's numbers across the whole width under them */}
       <section className='game-overlay-peek-dim flex flex-col gap-2'>
