@@ -2,7 +2,7 @@ import { delay } from 'es-toolkit'
 import { Nostalgist } from 'nostalgist'
 import { resolveConsole } from '#@/consoles/registry.ts'
 import { ignorePageFullscreen, nudge, pauseOutright, startWithoutCamera } from '#@/emulator/adapter.ts'
-import { watchGamePicture } from '#@/emulator/game-picture.ts'
+import { getPictureLayout, watchGamePicture } from '#@/emulator/game-picture.ts'
 import { acquireFrameWatch } from '#@/emulator/perf-monitor.ts'
 import { type FrameSample, type FrameSummary, summarizeFrames } from '#@/emulator/perf.ts'
 import { defaultRetroarchConfig } from '#@/emulator/retroarch-defaults.ts'
@@ -92,14 +92,24 @@ export async function runStressTest({
     Object.assign(canvas.style, {
       height: '100%',
       inset: 'auto',
+      left: '0',
       opacity: '0',
-      position: 'static',
+      position: 'absolute',
+      top: '0',
       transition: `opacity ${fadeIn}ms ease-in`,
       width: '100%',
     })
     stage.replaceChildren(canvas)
-    // The picture's shape, so whoever shows it can give it a stage of that shape, with no black beside or above it
-    const stopShaping = watchGamePicture(canvas, ({ aspect }) => onShape?.(aspect))
+    // The picture's shape, so whoever shows it can give it a stage of that shape. And the canvas made larger and moved
+    // so the picture alone fills the stage: on some browsers the canvas keeps the size it started at, and the emulator
+    // draws the picture smaller within it, with black beside or below it (see getPictureLayout)
+    const stopShaping = watchGamePicture(canvas, (area) => {
+      const layout = getPictureLayout(area)
+      if (layout) {
+        Object.assign(canvas.style, layout.video)
+      }
+      onShape?.(area.aspect)
+    })
     signal?.addEventListener('abort', stopShaping, { once: true })
     const reveal = setTimeout(() => {
       canvas.style.opacity = '1'
