@@ -12,6 +12,11 @@ export interface Preference {
     core: Partial<Record<CoreName, Record<string, string>>>
     /** Whether a game goes fullscreen when it starts; 'auto' is on phones and tablets (see goesFullscreen) */
     fullscreen: 'auto' | boolean
+    /**
+     * A game this player shares: whether a guest opening their menu pauses it for everyone, and how many seconds are
+     * counted down on every screen before it runs again, 0 for none
+     */
+    playTogether: { pauseForEveryone: boolean; resumeCountdown: number }
     platform: Record<
       PlatformName,
       {
@@ -174,6 +179,7 @@ export const defaultPreference: ResolvedPreference = {
       rewindEnabled: !['n64', 'nds', 'psp', 'psx'].includes(name),
       shader: 'inherit',
     })),
+    playTogether: { pauseForEveryone: true, resumeCountdown: 3 },
     shader: '',
     videoSmooth: false,
   },

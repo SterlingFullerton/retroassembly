@@ -1,7 +1,10 @@
 import { delay } from 'es-toolkit'
+import { defaultPreference } from '#@/constants/preference.ts'
+import { pauseTogether, resumeTogether } from '#@/emulator/play-together-pause.ts'
 import { useGameOverlayPage, useIsGameOverlayPendingAtom, useShowGameOverlayContent } from '#@/pages/library/atoms.ts'
 import { useSession } from '#@/pages/library/components/emulator-portal/emulator-session-provider.tsx'
 import { focusPauseMenu, type PauseMenuPage } from '#@/pages/library/components/pause-menu/pause-menu.tsx'
+import { usePreference } from '#@/pages/library/hooks/use-preference.ts'
 import { focus } from '#@/pages/library/utils/spatial-navigation.ts'
 import { useGameStates } from './use-game-states.ts'
 
@@ -15,12 +18,16 @@ export function useGameOverlay() {
   const [page, setPage] = useGameOverlayPage()
   const { emulator } = useSession()
   const { reloadStates } = useGameStates()
+  const { preference } = usePreference()
+  const { resumeCountdown } = preference.emulator.playTogether ?? defaultPreference.emulator.playTogether
 
-  async function show() {
+  /** Opens the menu and pauses the game, for everyone playing it: by `by`, a guest who asked, or else by the host */
+  async function show(by?: string) {
     if (emulator) {
       const status = emulator.getStatus()
       if (status === 'running' || status === 'paused') {
         emulator.pause()
+        pauseTogether(by)
         // The menu always opens on its own page, not its saves
         exitFromGame = false
         setPage('main')
@@ -30,14 +37,21 @@ export function useGameOverlay() {
     }
   }
 
-  async function hide() {
+  /**
+   * Closes the menu and runs the game again, after the countdown on every screen when others are playing it; leaving
+   * the game, it's closed and left paused, with nothing counted
+   */
+  async function hide({ leaving = false } = {}) {
     if (isPending) {
       return
     }
     setVisible(false)
+    if (leaving) {
+      return
+    }
     focus('canvas')
     await delay(100)
-    emulator?.resume()
+    await resumeTogether(() => emulator?.resume(), resumeCountdown)
   }
 
   /**

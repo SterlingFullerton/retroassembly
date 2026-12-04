@@ -117,6 +117,27 @@ const commandChannel = { id: 2, label: 'commands', options: { negotiated: true, 
 /** What a game on the NAS asks of its players' pause menus */
 export type NASCommand = 'pause' | 'restart' | 'resume'
 
+/**
+ * Whether a person's game is paused, as its host tells everyone in it: running; paused, and by whom; or counting down
+ * the seconds left before it runs again
+ */
+export type SharedPause =
+  | { by?: string; state: 'paused' }
+  | { seconds: number; state: 'resuming' }
+  | { state: 'running' }
+
+function isSharedPause(value: unknown): value is SharedPause {
+  if (!value || typeof value !== 'object') {
+    return false
+  }
+  const { by, seconds, state } = value as Record<string, unknown>
+  return (
+    state === 'running' ||
+    (state === 'paused' && (by === undefined || typeof by === 'string')) ||
+    (state === 'resuming' && typeof seconds === 'number' && seconds >= 0 && seconds <= 10)
+  )
+}
+
 /** A game on the NAS's numbers, for the performance overlay: over the last second, times in milliseconds */
 export interface NASNumbers {
   encodeAvg: number
@@ -301,6 +322,8 @@ export interface HostOptions {
   onGuest?: (connected: boolean, player?: number) => void
   /** How many guests the console has controllers for: the guest plays as player 2 up to this many plus one */
   places?: number
+  /** Told when the guest asks for the game to be paused or resumed, from their menu */
+  onAsk?: (ask: 'pause' | 'resume') => void
   /** The address this browser reaches the server from, where the guest can probably reach it too */
   reachableAt?: string
 }
@@ -311,7 +334,7 @@ export interface HostOptions {
  * the guest's controller away
  */
 export function hostGame(options: HostOptions) {
-  const { iceServers = [], onGuest, places, reachableAt } = options
+  const { iceServers = [], onAsk, onGuest, places, reachableAt } = options
   // The game's emulator and canvas: another pair after the game restarts where it is (see rebind)
   let { canvas, emulator } = options
   const connection = new RTCPeerConnection({ iceServers })
@@ -359,6 +382,20 @@ export function hostGame(options: HostOptions) {
     }
   }
   controlChannel.addEventListener('open', tellPlayer)
+  // The guest asking for a pause or to resume, which the host's game decides on for everyone
+  controlChannel.addEventListener('message', (event: MessageEvent<unknown>) => {
+    if (typeof event.data !== 'string') {
+      return
+    }
+    try {
+      const { ask } = JSON.parse(event.data) as { ask?: unknown }
+      if (ask === 'pause' || ask === 'resume') {
+        onAsk?.(ask)
+      }
+    } catch {
+      // Not an ask: ignored
+    }
+  })
 
   // Where the picture is, told to the guest once they're there and whenever it moves
   let area: PictureArea | undefined
@@ -545,6 +582,12 @@ export function hostGame(options: HostOptions) {
       tellPlayer()
       return true
     },
+    /** Tells the guest whether the game is paused, by whom, or counting down to run again */
+    tellPause(pause: SharedPause) {
+      if (controlChannel.readyState === 'open') {
+        controlChannel.send(JSON.stringify({ pause }))
+      }
+    },
   }
 }
 
@@ -565,6 +608,8 @@ export interface GuestOptions {
   onPicture?: (area: PictureArea) => void
   /** Told which player this end plays as, counting from 1, when the host says; none when it has no controller */
   onPlayer?: (player: number | null) => void
+  /** Told whether a person's game is paused, by whom, or counting down to run again, as its host says */
+  onPause?: (pause: SharedPause) => void
   /** Given the game's picture and sound once they arrive, to show and play */
   onStream: (stream: MediaStream) => void
   /** The address this browser reaches the server from, where the host can probably reach it too */
@@ -581,6 +626,7 @@ export async function joinGame({
   offer,
   onEnd,
   onNumbers,
+  onPause,
   onPicture,
   onPlayer,
   onStream,
@@ -619,6 +665,8 @@ export async function joinGame({
       const message: unknown = JSON.parse(event.data)
       if (isNASNumbers(message)) {
         onNumbers?.(message)
+      } else if (message && typeof message === 'object' && 'pause' in message && isSharedPause(message.pause)) {
+        onPause?.(message.pause)
       } else if (message && typeof message === 'object' && 'player' in message) {
         const { player } = message
         onPlayer?.(typeof player === 'number' && Number.isInteger(player) && player > 0 ? player : null)
@@ -651,6 +699,12 @@ export async function joinGame({
 
   return {
     answer: await describe(connection, reachableAt),
+    /** Asks the host of a person's game to pause it or resume it for everyone */
+    ask(what: 'pause' | 'resume') {
+      if (!commands && commandsChannel.readyState === 'open') {
+        commandsChannel.send(JSON.stringify({ ask: what }))
+      }
+    },
     close() {
       leaving = true
       channel.close()

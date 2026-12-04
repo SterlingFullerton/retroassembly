@@ -1,8 +1,9 @@
 import { noop } from 'es-toolkit'
 import { AnimatePresence, motion } from 'motion/react'
-import { useEffect } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import { resolveConsole } from '#@/consoles/registry.ts'
+import { getPausedBy, subscribeCountdown } from '#@/emulator/play-together-pause.ts'
 import { useSession } from '#@/pages/library/components/emulator-portal/emulator-session-provider.tsx'
 import {
   FitToWidth,
@@ -59,6 +60,8 @@ export function GameOverlayContent() {
   const { core, emulator, exit } = useSession()
   const { saveManualState, states } = useGameStates()
   const sharing = useSharing()
+  // A guest who paused the game for everyone, said in the menu
+  const pausedBy = useSyncExternalStore(subscribeCountdown, getPausedBy, () => undefined)
   const onPage = page !== 'main'
 
   useEffect(() => {
@@ -88,7 +91,7 @@ export function GameOverlayContent() {
   }
 
   async function exitGame() {
-    await hide()
+    await hide({ leaving: true })
     await exit({ reloadAfterExit: true })
   }
 
@@ -105,7 +108,7 @@ export function GameOverlayContent() {
       return
     }
     try {
-      await hide()
+      await hide({ leaving: true })
       await exit({ reloadAfterExit: true })
     } finally {
       setIsPending(false)
@@ -179,6 +182,7 @@ export function GameOverlayContent() {
             players={sharing.stage === 'sharing' && sharing.guests.length > 0 ? sharing.guests.length + 1 : undefined}
             saveCount={states.length}
             title={goodcodes.rom}
+            pausedBy={pausedBy}
             where='device'
           />
         </motion.div>

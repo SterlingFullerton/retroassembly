@@ -124,6 +124,10 @@
             }
           },
           "fullscreen": "auto",
+          "playTogether": {
+            "pauseForEveryone": true,
+            "resumeCountdown": 3
+          },
           "platform": {
             "arcade": {
               "bioses": [],
@@ -413,6 +417,10 @@
             }
           },
           "fullscreen": "auto",
+          "playTogether": {
+            "pauseForEveryone": true,
+            "resumeCountdown": 3
+          },
           "platform": {
             "arcade": {
               "bioses": [],
@@ -706,6 +714,10 @@
             }
           },
           "fullscreen": "auto",
+          "playTogether": {
+            "pauseForEveryone": true,
+            "resumeCountdown": 3
+          },
           "platform": {
             "arcade": {
               "bioses": [],
@@ -999,6 +1011,10 @@
             }
           },
           "fullscreen": "auto",
+          "playTogether": {
+            "pauseForEveryone": true,
+            "resumeCountdown": 3
+          },
           "platform": {
             "arcade": {
               "bioses": [],
@@ -1292,6 +1308,10 @@
             }
           },
           "fullscreen": "auto",
+          "playTogether": {
+            "pauseForEveryone": true,
+            "resumeCountdown": 3
+          },
           "platform": {
             "arcade": {
               "bioses": [],
@@ -1586,6 +1606,10 @@
             }
           },
           "fullscreen": "auto",
+          "playTogether": {
+            "pauseForEveryone": true,
+            "resumeCountdown": 3
+          },
           "platform": {
             "arcade": {
               "bioses": [],
@@ -1880,6 +1904,10 @@
             }
           },
           "fullscreen": "auto",
+          "playTogether": {
+            "pauseForEveryone": true,
+            "resumeCountdown": 3
+          },
           "platform": {
             "arcade": {
               "bioses": [],
@@ -2175,6 +2203,10 @@
             }
           },
           "fullscreen": "auto",
+          "playTogether": {
+            "pauseForEveryone": true,
+            "resumeCountdown": 3
+          },
           "platform": {
             "arcade": {
               "bioses": [],
@@ -2446,6 +2478,10 @@
             }
           },
           "fullscreen": "auto",
+          "playTogether": {
+            "pauseForEveryone": true,
+            "resumeCountdown": 3
+          },
           "platform": {
             "arcade": {
               "bioses": [],
@@ -2753,6 +2789,10 @@
             }
           },
           "fullscreen": "auto",
+          "playTogether": {
+            "pauseForEveryone": true,
+            "resumeCountdown": 3
+          },
           "platform": {
             "arcade": {
               "bioses": [],
@@ -3051,6 +3091,10 @@
             }
           },
           "fullscreen": "auto",
+          "playTogether": {
+            "pauseForEveryone": true,
+            "resumeCountdown": 3
+          },
           "platform": {
             "arcade": {
               "bioses": [],
@@ -3344,6 +3388,10 @@
             }
           },
           "fullscreen": "auto",
+          "playTogether": {
+            "pauseForEveryone": true,
+            "resumeCountdown": 3
+          },
           "platform": {
             "arcade": {
               "bioses": [],

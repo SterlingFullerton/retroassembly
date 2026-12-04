@@ -2,7 +2,7 @@ import { attemptAsync } from 'es-toolkit'
 import type { Nostalgist } from 'nostalgist'
 import { setHostSeat } from './adapter.ts'
 import { type Answer, getWaysIn, type Invitation, invite, type WaysIn } from './play-together-signal.ts'
-import { hostGame, type HostOptions } from './play-together.ts'
+import { hostGame, type HostOptions, type SharedPause } from './play-together.ts'
 
 // The game this device is sharing, if it is: one at a time, from the moment the host shares it until they stop
 // or leave the game. It outlives the pause menu that started it, so it's kept here and not in the menu.
@@ -21,7 +21,7 @@ export type Sharing =
    * Shared: those who've joined, by player, which player the host is (the first unless they've moved), and whether
    * it's listed in Join a game for another
    */
-  | { guests: Guest[]; host: number; listed: boolean; stage: 'sharing' }
+  | { guests: Guest[]; host: number; listed: boolean; pause: SharedPause; stage: 'sharing' }
 
 export interface ShareOptions {
   /** The console's on-screen controls, by name */
@@ -37,7 +37,10 @@ export interface ShareOptions {
   title: string
 }
 
-type Host = Pick<ReturnType<typeof hostGame>, 'accept' | 'close' | 'connection' | 'offer' | 'rebind' | 'setPlayer'>
+type Host = Pick<
+  ReturnType<typeof hostGame>,
+  'accept' | 'close' | 'connection' | 'offer' | 'rebind' | 'setPlayer' | 'tellPause'
+>
 
 /** What sharing is made of, given apart so it can be tried without a network or an emulator */
 export interface SharingParts {
@@ -54,6 +57,7 @@ export function createSharing(parts: SharingParts) {
   // The host's say over who's playing, while a game is shared (see startSharing)
   let players:
     | {
+        announce: (pause: SharedPause) => void
         move: (from: number, to: number) => void
         moveHost: (to: number) => void
         rebind: (next: Nostalgist) => Promise<void>
@@ -61,6 +65,8 @@ export function createSharing(parts: SharingParts) {
       }
     | undefined
   const listeners = new Set<() => void>()
+  // Who's listening for guests asking to pause or resume: the host's game, which decides for everyone
+  const askListeners = new Set<(ask: 'pause' | 'resume', guest?: string) => void>()
 
   function set(next: Sharing) {
     sharing = next
@@ -114,6 +120,8 @@ export function createSharing(parts: SharingParts) {
     let emulator = first
     // Which player the host is: the first, unless they move to another seat
     let hostPlayer = 1
+    // Whether the game is paused for everyone, as each guest is told (see announcePause)
+    let pause: SharedPause = { state: 'running' }
     stopSharing()
     set({ stage: 'starting' })
     // This sharing's own: once it's stopped, by the host or by another sharing starting, nothing it was waiting for
@@ -155,7 +163,7 @@ export function createSharing(parts: SharingParts) {
       const guests = joined
         .map(({ guest, player }) => ({ guest, player }))
         .toSorted((one, other) => one.player - other.player)
-      set({ guests, host: hostPlayer, listed: inviting, stage: 'sharing' })
+      set({ guests, host: hostPlayer, listed: inviting, pause, stage: 'sharing' })
     }
     function letGo(host: Host) {
       host.close()
@@ -168,6 +176,14 @@ export function createSharing(parts: SharingParts) {
     }
 
     players = {
+      // The game paused, resuming or running again, told to every guest
+      announce(next) {
+        pause = next
+        for (const { host } of joined) {
+          host.tellPause(next)
+        }
+        show()
+      },
       // A guest moved to another player; one already there takes the first's place, so the two swap
       move(from, to) {
         const moving = joined.find((each) => each.player === from)
@@ -249,12 +265,21 @@ export function createSharing(parts: SharingParts) {
         canvas: emulator.getCanvas(),
         emulator,
         iceServers: waysIn.iceServers,
+        onAsk(ask) {
+          if (!stopped) {
+            for (const listener of askListeners) {
+              listener(ask, guest)
+            }
+          }
+        },
         onGuest(connected, player) {
           if (stopped) {
             return
           }
           if (connected && player) {
             joined.push({ guest, host, player })
+            // A guest joining a paused game sees it so
+            host.tellPause(pause)
             unlist()
             show()
             // oxlint-disable-next-line typescript/no-floating-promises -- it answers for its own failures
@@ -332,6 +357,19 @@ export function createSharing(parts: SharingParts) {
     players?.move(from, to)
   }
 
+  /** Tells everyone sharing the game whether it's paused, by whom, or counting down to run again */
+  function announcePause(pause: SharedPause) {
+    players?.announce(pause)
+  }
+
+  /** Calls `listener` whenever a guest asks to pause or resume, until the function it returns is called */
+  function subscribeAsks(listener: (ask: 'pause' | 'resume', guest?: string) => void) {
+    askListeners.add(listener)
+    return () => {
+      askListeners.delete(listener)
+    }
+  }
+
   /** Has the host play as `player`, swapping with a guest who plays as that; nothing while nothing's shared */
   function moveHost(player: number) {
     players?.moveHost(player)
@@ -348,6 +386,7 @@ export function createSharing(parts: SharingParts) {
   }
 
   return {
+    announcePause,
     getSharing,
     getSharingConnections,
     moveHost,
@@ -356,11 +395,13 @@ export function createSharing(parts: SharingParts) {
     removePlayer,
     startSharing,
     stopSharing,
+    subscribeAsks,
     subscribeSharing,
   }
 }
 
 export const {
+  announcePause,
   getSharing,
   getSharingConnections,
   moveHost,
@@ -369,6 +410,7 @@ export const {
   removePlayer,
   startSharing,
   stopSharing,
+  subscribeAsks,
   subscribeSharing,
 } = createSharing({
   getWaysIn,

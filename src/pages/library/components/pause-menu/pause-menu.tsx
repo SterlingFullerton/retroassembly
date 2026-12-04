@@ -39,7 +39,12 @@ interface PauseMenuProps {
   /** Whether the game has snapshots to save and load: a linked console on the server has none */
   snapshots?: boolean
   title: string
-  where: 'device' | 'server'
+  /** Where the game runs: on this device, on the server, or a person's (`host`), joined as a guest */
+  where: 'device' | 'guest' | 'server'
+  /** The person whose game this is, for a guest */
+  host?: string
+  /** Who paused a game played together, when it wasn't this player */
+  pausedBy?: string
 }
 
 // The focus box is drawn by the item itself, filled with the accent, so the shared one is hidden here
@@ -151,12 +156,14 @@ export function PauseMenu({
   cover,
   exitActions,
   exitNote,
+  host,
   onBack,
   onOpen,
   onResume,
   onSave,
   page,
   pages,
+  pausedBy,
   players,
   saveCount,
   snapshots = true,
@@ -287,7 +294,17 @@ export function PauseMenu({
     together: t('pauseMenu.playTogether'),
   }
 
-  const whereText = where === 'server' ? t('pauseMenu.onTheServer') : t('pauseMenu.onThisDevice')
+  let whereText = t('pauseMenu.onThisDevice')
+  if (where === 'server') {
+    whereText = t('pauseMenu.onTheServer')
+  } else if (where === 'guest') {
+    whereText = host ? t('pauseMenu.hostedBy', { host }) : t('pauseMenu.playTogether')
+  }
+  const whereIcons = {
+    device: 'icon-[mdi--monitor-cellphone]',
+    guest: 'icon-[mdi--account-multiple]',
+    server: 'icon-[mdi--server]',
+  }
   const playersText = players && players > 1 ? t('pauseMenu.players', { count: players }) : ''
 
   return (
@@ -338,16 +355,20 @@ export function PauseMenu({
               <div className='min-w-0'>
                 <div className='truncate text-lg leading-tight font-semibold'>{title}</div>
                 <div className='mt-1 flex items-center gap-1.5 text-xs text-white/75' data-testid='pause-menu-where'>
-                  <span
-                    className={clsx(
-                      'size-3.5 shrink-0',
-                      where === 'server' ? 'icon-[mdi--server]' : 'icon-[mdi--monitor-cellphone]',
-                    )}
-                  />
+                  <span className={clsx('size-3.5 shrink-0', whereIcons[where])} />
                   {playersText
                     ? t('pauseMenu.whereWithPlayers', { players: playersText, where: whereText })
                     : whereText}
                 </div>
+                {pausedBy ? (
+                  <div
+                    className='mt-1 flex items-center gap-1.5 text-xs text-[#ffc46b]'
+                    data-testid='pause-menu-paused-by'
+                  >
+                    <span className='icon-[mdi--pause] size-3.5 shrink-0' />
+                    {t('pauseMenu.pausedBy', { name: pausedBy })}
+                  </div>
+                ) : null}
               </div>
             </div>
 

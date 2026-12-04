@@ -61,6 +61,7 @@ function fakeParts() {
           host.player = player
           return true
         },
+        tellPause: noop,
       }
     },
     async invite() {
@@ -122,7 +123,13 @@ async function join(fake: Awaited<ReturnType<typeof share>>, index: number, { gu
 await describe('sharing a game', async () => {
   await it('waits for a guest, then shows who joined and as which player', async () => {
     const fake = await share()
-    assert.deepEqual(fake.sharing.getSharing(), { guests: [], host: 1, listed: true, stage: 'sharing' })
+    assert.deepEqual(fake.sharing.getSharing(), {
+      guests: [],
+      host: 1,
+      listed: true,
+      pause: { state: 'running' },
+      stage: 'sharing',
+    })
     await join(fake, 0, { guest: 'sam', player: 2 })
     await fake.started
     assert.equal(fake.hosts[0].accepted, 'answer 0')
@@ -131,6 +138,7 @@ await describe('sharing a game', async () => {
       guests: [{ guest: 'sam', player: 2 }],
       host: 1,
       listed: false,
+      pause: { state: 'running' },
       stage: 'sharing',
     })
     // Every place is taken: no one else is invited
@@ -144,6 +152,7 @@ await describe('sharing a game', async () => {
       guests: [{ guest: undefined, player: 2 }],
       host: 1,
       listed: false,
+      pause: { state: 'running' },
       stage: 'sharing',
     })
   })
@@ -204,7 +213,13 @@ await describe('sharing a game', async () => {
     await flush()
     // The first guest's connection, closing, says they left
     fake.hosts[0].onGuest(false)
-    assert.deepEqual(fake.sharing.getSharing(), { guests: [], host: 1, listed: true, stage: 'sharing' })
+    assert.deepEqual(fake.sharing.getSharing(), {
+      guests: [],
+      host: 1,
+      listed: true,
+      pause: { state: 'running' },
+      stage: 'sharing',
+    })
     assert.equal(fake.invitations[1].withdrawn, false)
     fake.sharing.stopSharing()
     await second
@@ -219,6 +234,7 @@ await describe('sharing a game with several guests', async () => {
       guests: [{ guest: 'sam', player: 2 }],
       host: 1,
       listed: true,
+      pause: { state: 'running' },
       stage: 'sharing',
     })
     assert.equal(fake.invitations.length, 2)
@@ -232,6 +248,7 @@ await describe('sharing a game with several guests', async () => {
       ],
       host: 1,
       listed: false,
+      pause: { state: 'running' },
       stage: 'sharing',
     })
     assert.equal(fake.invitations.length, 3)
@@ -257,6 +274,7 @@ await describe('sharing a game with several guests', async () => {
       ],
       host: 1,
       listed: true,
+      pause: { state: 'running' },
       stage: 'sharing',
     })
     assert.equal(fake.invitations.length, 4)
@@ -273,6 +291,7 @@ await describe('sharing a game with several guests', async () => {
       guests: [{ guest: 'sam', player: 2 }],
       host: 1,
       listed: true,
+      pause: { state: 'running' },
       stage: 'sharing',
     })
     assert.equal(fake.invitations.length, 3)
@@ -290,6 +309,7 @@ await describe('sharing a game with several guests', async () => {
       guests: [{ guest: 'sam', player: 2 }],
       host: 1,
       listed: false,
+      pause: { state: 'running' },
       stage: 'sharing',
     })
     assert.equal(fake.invitations.length, 2)
@@ -313,6 +333,7 @@ await describe('sharing a game with several guests', async () => {
       ],
       host: 1,
       listed: true,
+      pause: { state: 'running' },
       stage: 'sharing',
     })
   })
@@ -324,7 +345,13 @@ await describe('sharing a game with several guests', async () => {
     fake.sharing.removePlayer(2)
     await flush()
     assert.equal(fake.hosts[0].closed, true)
-    assert.deepEqual(fake.sharing.getSharing(), { guests: [], host: 1, listed: true, stage: 'sharing' })
+    assert.deepEqual(fake.sharing.getSharing(), {
+      guests: [],
+      host: 1,
+      listed: true,
+      pause: { state: 'running' },
+      stage: 'sharing',
+    })
     assert.equal(fake.invitations.length, 2)
   })
 
@@ -339,6 +366,7 @@ await describe('sharing a game with several guests', async () => {
       guests: [{ guest: 'sam', player: 1 }],
       host: 2,
       listed: true,
+      pause: { state: 'running' },
       stage: 'sharing',
     })
     fake.sharing.moveHost(4)

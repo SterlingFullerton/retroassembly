@@ -10,11 +10,19 @@ import { getPictureLayout, type PictureArea } from '#@/emulator/game-picture.ts'
 import { failureWordsFor, isGameGone, isNASCode, stopNASGame } from '#@/emulator/nas-games.ts'
 import { connectGuestOnScreenGamepad } from '#@/emulator/on-screen-gamepad.ts'
 import { findInvitation, getWaysIn, listOpenGames, type OpenGame } from '#@/emulator/play-together-signal.ts'
-import { encodePadState, joinGame, type NASCommand, type NASNumbers, type Stylus } from '#@/emulator/play-together.ts'
+import {
+  encodePadState,
+  joinGame,
+  type NASCommand,
+  type NASNumbers,
+  type SharedPause,
+  type Stylus,
+} from '#@/emulator/play-together.ts'
 import { getConsoleKeys } from '#@/input/console-keys.ts'
 import { getConsoleKeyInputs, getKeyButtons, type KeyInputs, mergePads, stickAxes } from '#@/input/guest-pad.ts'
 import { getPadKeys } from '#@/input/pad.ts'
 import type { RetroPadButton } from '#@/input/retropad.ts'
+import { useGlobalLoaderData } from '#@/pages/hooks/use-global-loader-data.ts'
 import { useGameJoined, useSpatialNavigationPaused } from '#@/pages/library/atoms.ts'
 import { TestSessionProvider } from '#@/pages/library/components/emulator-portal/emulator-session-provider.tsx'
 import { ConsoleControls } from '#@/pages/library/components/emulator-portal/game-overlay/console-controls.tsx'
@@ -24,6 +32,7 @@ import {
   Section,
   StreamSection,
 } from '#@/pages/library/components/emulator-portal/game-overlay/perf-readout.tsx'
+import { Countdown } from '#@/pages/library/components/emulator-portal/game-overlay/shared-pause.tsx'
 import { VirtualGamepadButton } from '#@/pages/library/components/emulator-portal/game-overlay/virtual-gamepad-button.tsx'
 import { useFocusIndicator } from '#@/pages/library/hooks/use-focus-indicator.ts'
 import { useGamepadMapping } from '#@/pages/library/hooks/use-gamepad-mapping.ts'
@@ -39,7 +48,7 @@ import { cancel, holdLayer } from '#@/pages/library/utils/spatial-navigation.ts'
 import { routes } from '#@/pages/routes.ts'
 import { Gamepad } from '#@/utils/client/gamepad.ts'
 import { holdsShortcut, remapController, serverGameTitle } from './controller.ts'
-import { ServerPauseMenu } from './server-pause-menu.tsx'
+import { GuestPauseMenu, ServerPauseMenu } from './server-pause-menu.tsx'
 import { canSetVolume, closeSound, contextReady, playThroughContext, readySound } from './sound.ts'
 
 // A guest's side of a game played together: the host's game, as a picture and sound sent from their device, with this
@@ -132,8 +141,15 @@ export default function JoinPage() {
   const [startedHere, setStartedHere] = useState(false)
   const onNAS = isNASCode(joinedCode)
   const [menuOpen, setMenuOpen] = useState(false)
-  // A guest of a person's game has no pause menu: pause asks whether to leave instead
+  // Leave, from the top bar, asks first
   const [leaveAsked, setLeaveAsked] = useState(false)
+  // A person's game: whether it's paused for everyone and by whom, or counting down to run again, as the host says, and
+  // which player this guest is. Asking the host to pause or resume goes through `ask`
+  const [sharedPause, setSharedPause] = useState<SharedPause>({ state: 'running' })
+  const [guestPlayer, setGuestPlayer] = useState<number | null>()
+  const ask = useRef<(what: 'pause' | 'resume') => void>(undefined)
+  const { currentUser } = useGlobalLoaderData()
+  const myName = currentUser && 'username' in currentUser ? currentUser.username : ''
   const overlayOpen = menuOpen || leaveAsked
   const { preference } = usePreference()
   const [nasNumbers, setNASNumbers] = useState<NASNumbers>()
@@ -470,7 +486,13 @@ export default function JoinPage() {
           lastNumbers.current = performance.now()
           setNASNumbers(numbers)
         },
+        onPause(pause) {
+          setSharedPause(pause)
+          // Paused for everyone, the menu opens here too; counting down or running again, it closes
+          setMenuOpen(pause.state === 'paused')
+        },
         onPicture: setArea,
+        onPlayer: setGuestPlayer,
         onStream(given) {
           // oxlint-disable-next-line typescript/no-floating-promises -- showPicture() answers for its own failures
           showPicture(given)
@@ -482,6 +504,7 @@ export default function JoinPage() {
         return
       }
       sendCommand.current = session.sendCommand
+      ask.current = session.ask
       const { connection } = session
       connection.addEventListener('connectionstatechange', () => {
         if (closed) {
@@ -717,9 +740,18 @@ export default function JoinPage() {
       } else {
         setMenuOpen(true)
       }
+    } else if (menuOpen) {
+      closeGuestMenu()
     } else {
-      setLeaveAsked(!leaveAsked)
+      setMenuOpen(true)
+      ask.current?.('pause')
     }
+  }
+
+  // The guest's menu closes, and the host is asked to run the game again for everyone
+  function closeGuestMenu() {
+    setMenuOpen(false)
+    ask.current?.('resume')
   }
 
   // A controller's pause buttons, as set in Settings, do the same, as they do in a game on this device
@@ -1027,6 +1059,25 @@ export default function JoinPage() {
           startedHere={startedHere}
           title={title}
         />
+      ) : null}
+
+      {playing && !onNAS && menuOpen && found ? (
+        <GuestPauseMenu
+          host={found.invitation.host}
+          onClose={closeGuestMenu}
+          onLeave={leave}
+          pad={padKeys}
+          pausedBy={
+            sharedPause.state === 'paused' && (sharedPause.by ?? found.invitation.host) !== myName
+              ? (sharedPause.by ?? found.invitation.host)
+              : undefined
+          }
+          player={guestPlayer}
+          title={title}
+        />
+      ) : null}
+      {playing && !onNAS ? (
+        <Countdown seconds={sharedPause.state === 'resuming' ? sharedPause.seconds : undefined} />
       ) : null}
 
       {/* A guest of a person's game, asked whether to leave it */}

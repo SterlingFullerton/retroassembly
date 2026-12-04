@@ -371,3 +371,114 @@ export function ServerPauseMenu({
     </div>
   )
 }
+
+/**
+ * The pause menu of a guest in a person's game: Resume, Controls, Settings and Leave. Opening it asks the host to pause
+ * the game for everyone, which the host may allow (see SharedPauseHost); it opens as well when anyone else pauses, and
+ * says who did. Resuming asks the host to run the game again, after the countdown on every screen
+ */
+export function GuestPauseMenu({
+  host,
+  onClose,
+  onLeave,
+  pad,
+  pausedBy,
+  player,
+  title,
+}: Readonly<{
+  /** The host's name */
+  host?: string
+  onClose: () => void
+  onLeave: () => Promise<void>
+  /** The console's controller with the keys that play it, drawn in Controls on a computer */
+  pad?: PadKeys
+  /** Who paused the game for everyone, when someone has */
+  pausedBy?: string
+  /** Which player this guest is, when the host has said */
+  player?: number | null
+  title: string
+}>) {
+  const { t } = useTranslation()
+  const keyboard = useKeyboardMapping()
+  const { connected } = useGamepads()
+  const [page, setPage] = useState<PauseMenuPage>('main')
+
+  useEffect(() => {
+    focusPauseMenu('main')
+  }, [])
+
+  async function open(next: Exclude<PauseMenuPage, 'main'>) {
+    setPage(next)
+    await delay(0)
+    focusPauseMenu(next)
+  }
+
+  async function back() {
+    const from = page
+    setPage('main')
+    await delay(0)
+    focusPauseMenu('main', from)
+  }
+
+  // A gamepad's back button goes back from a page, and closes the menu from the menu
+  useEffect(() => {
+    onCancel(page === 'main' ? onClose : back)
+    return offCancel
+  })
+
+  const exitActions: PauseMenuAction[] = [
+    { icon: 'icon-[mdi--exit-to-app]', label: t('pauseMenu.leave'), onClick: onLeave, testId: 'pause-leave' },
+  ]
+
+  return (
+    <div className='game-overlay absolute inset-0'>
+      <PauseMenu
+        exitActions={exitActions}
+        host={host}
+        onBack={back}
+        onOpen={open}
+        onResume={onClose}
+        onSave={() => Promise.resolve()}
+        page={page}
+        pages={{
+          controls: (
+            <>
+              <div className='flex flex-wrap gap-x-4 gap-y-2 text-sm'>
+                <GameInputMessageItem keyNames={[keyboard.$pause]}>{t('emulator.pause')}</GameInputMessageItem>
+              </div>
+              {pad && !connected ? (
+                <div className='hidden lg:block'>
+                  <FitToWidth>
+                    <PadView pad={pad} />
+                  </FitToWidth>
+                </div>
+              ) : null}
+            </>
+          ),
+          load: null,
+          settings: (
+            <div className='flex w-full flex-col gap-6'>
+              <section className='flex flex-col gap-2'>
+                <h3 className='text-sm font-semibold tracking-wide text-white/70 uppercase'>{t('emulator.volume')}</h3>
+                <div className='flex'>
+                  <GameOverlayVolume />
+                </div>
+              </section>
+              <PerfOverlaySwitch />
+              <FullscreenSwitch />
+            </div>
+          ),
+          together: player ? (
+            <p className='text-sm' data-testid='guest-player'>
+              {t('playTogether.youArePlayer', { player })}
+            </p>
+          ) : undefined,
+        }}
+        pausedBy={pausedBy}
+        snapshots={false}
+        title={title}
+        where='guest'
+      />
+    </div>
+  )
+}

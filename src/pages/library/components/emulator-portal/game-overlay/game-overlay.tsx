@@ -12,6 +12,7 @@ import { GameOverlayVirtualGamepad } from './game-overlay-virtual-gamepad.tsx'
 import { GameRotation } from './game-rotation.ts'
 import { HostSeatKeys } from './host-seat-keys.ts'
 import { PerfReadout } from './perf-readout.tsx'
+import { SharedPauseHost } from './shared-pause.tsx'
 
 export function GameOverlay() {
   const keyboardMapping = useKeyboardMapping()
@@ -59,6 +60,7 @@ export function GameOverlay() {
       <PlayTogetherLifetime />
       <GameRotation />
       <HostSeatKeys />
+      <SharedPauseHost />
       {/* While the pause menu is open, the on-screen controls and the performance overlay are put away, so nothing shows
           through it; the overlay's numbers are in its settings */}
       <div
