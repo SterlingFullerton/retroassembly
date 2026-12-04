@@ -30,6 +30,8 @@ function fakeParts() {
     closed: boolean
     onGuest: NonNullable<HostOptions['onGuest']>
     places?: number
+    /** The player its guest's controller is, as the host last moved it */
+    player?: number
   }[] = []
   const invitations: { answer: ReturnType<typeof deferred<Answer>>; withdrawn: boolean }[] = []
   const parts: SharingParts = {
@@ -48,6 +50,17 @@ function fakeParts() {
         // Told apart by the order they were made in
         connection: { made: hosts.length } as unknown as RTCPeerConnection,
         offer: () => Promise.resolve('offer'),
+        rebind: () => Promise.resolve(),
+        setPlayer(player?: number) {
+          if (
+            player !== undefined &&
+            hosts.some((other) => other !== host && !other.closed && other.player === player)
+          ) {
+            return false
+          }
+          host.player = player
+          return true
+        },
       }
     },
     async invite() {
@@ -68,12 +81,19 @@ function fakeParts() {
 }
 
 // A console with two controllers: one guest
+// The seats the host plays from, as the emulator would be told: the first, unless moved
+const seated: number[] = []
+
 const game = {
   controls: 'snes',
   core: 'snes9x',
   emulator: { getCanvas: () => ({}) } as unknown as Nostalgist,
   places: 1,
   platform: 'snes',
+  seatHost: (_emulator: Nostalgist, place: number) => {
+    seated.push(place)
+    return true
+  },
   title: 'A game',
 } satisfies ShareOptions
 
@@ -102,13 +122,14 @@ async function join(fake: Awaited<ReturnType<typeof share>>, index: number, { gu
 await describe('sharing a game', async () => {
   await it('waits for a guest, then shows who joined and as which player', async () => {
     const fake = await share()
-    assert.deepEqual(fake.sharing.getSharing(), { guests: [], listed: true, stage: 'sharing' })
+    assert.deepEqual(fake.sharing.getSharing(), { guests: [], host: 1, listed: true, stage: 'sharing' })
     await join(fake, 0, { guest: 'sam', player: 2 })
     await fake.started
     assert.equal(fake.hosts[0].accepted, 'answer 0')
     assert.equal(fake.hosts[0].places, 1)
     assert.deepEqual(fake.sharing.getSharing(), {
       guests: [{ guest: 'sam', player: 2 }],
+      host: 1,
       listed: false,
       stage: 'sharing',
     })
@@ -121,6 +142,7 @@ await describe('sharing a game', async () => {
     await join(fake, 0, { player: 2 })
     assert.deepEqual(fake.sharing.getSharing(), {
       guests: [{ guest: undefined, player: 2 }],
+      host: 1,
       listed: false,
       stage: 'sharing',
     })
@@ -182,7 +204,7 @@ await describe('sharing a game', async () => {
     await flush()
     // The first guest's connection, closing, says they left
     fake.hosts[0].onGuest(false)
-    assert.deepEqual(fake.sharing.getSharing(), { guests: [], listed: true, stage: 'sharing' })
+    assert.deepEqual(fake.sharing.getSharing(), { guests: [], host: 1, listed: true, stage: 'sharing' })
     assert.equal(fake.invitations[1].withdrawn, false)
     fake.sharing.stopSharing()
     await second
@@ -195,6 +217,7 @@ await describe('sharing a game with several guests', async () => {
     await join(fake, 0, { guest: 'sam', player: 2 })
     assert.deepEqual(fake.sharing.getSharing(), {
       guests: [{ guest: 'sam', player: 2 }],
+      host: 1,
       listed: true,
       stage: 'sharing',
     })
@@ -207,6 +230,7 @@ await describe('sharing a game with several guests', async () => {
         { guest: 'ada', player: 3 },
         { guest: 'lin', player: 4 },
       ],
+      host: 1,
       listed: false,
       stage: 'sharing',
     })
@@ -231,6 +255,7 @@ await describe('sharing a game with several guests', async () => {
         { guest: 'sam', player: 2 },
         { guest: 'lin', player: 4 },
       ],
+      host: 1,
       listed: true,
       stage: 'sharing',
     })
@@ -246,6 +271,7 @@ await describe('sharing a game with several guests', async () => {
     await flush()
     assert.deepEqual(fake.sharing.getSharing(), {
       guests: [{ guest: 'sam', player: 2 }],
+      host: 1,
       listed: true,
       stage: 'sharing',
     })
@@ -262,10 +288,65 @@ await describe('sharing a game with several guests', async () => {
     await flush()
     assert.deepEqual(fake.sharing.getSharing(), {
       guests: [{ guest: 'sam', player: 2 }],
+      host: 1,
       listed: false,
       stage: 'sharing',
     })
     assert.equal(fake.invitations.length, 2)
+  })
+
+  await it('moves a guest to a free player, and swaps two guests', async () => {
+    const fake = await share(fourPlayers)
+    await join(fake, 0, { guest: 'sam', player: 2 })
+    await join(fake, 1, { guest: 'ada', player: 3 })
+    fake.hosts[0].player = 2
+    fake.hosts[1].player = 3
+    fake.sharing.movePlayer(2, 4)
+    assert.equal(fake.hosts[0].player, 4)
+    fake.sharing.movePlayer(4, 3)
+    assert.equal(fake.hosts[0].player, 3)
+    assert.equal(fake.hosts[1].player, 4)
+    assert.deepEqual(fake.sharing.getSharing(), {
+      guests: [
+        { guest: 'sam', player: 3 },
+        { guest: 'ada', player: 4 },
+      ],
+      host: 1,
+      listed: true,
+      stage: 'sharing',
+    })
+  })
+
+  await it('lets go of a guest the host removes, and lists the game again', async () => {
+    const fake = await share()
+    await join(fake, 0, { guest: 'sam', player: 2 })
+    assert.equal(fake.invitations.length, 1)
+    fake.sharing.removePlayer(2)
+    await flush()
+    assert.equal(fake.hosts[0].closed, true)
+    assert.deepEqual(fake.sharing.getSharing(), { guests: [], host: 1, listed: true, stage: 'sharing' })
+    assert.equal(fake.invitations.length, 2)
+  })
+
+  await it('moves the host to another seat, swapping with the guest there', async () => {
+    const fake = await share(fourPlayers)
+    await join(fake, 0, { guest: 'sam', player: 2 })
+    fake.hosts[0].player = 2
+    fake.sharing.moveHost(2)
+    assert.equal(seated.at(-1), 1)
+    assert.equal(fake.hosts[0].player, 1)
+    assert.deepEqual(fake.sharing.getSharing(), {
+      guests: [{ guest: 'sam', player: 1 }],
+      host: 2,
+      listed: true,
+      stage: 'sharing',
+    })
+    fake.sharing.moveHost(4)
+    assert.equal(seated.at(-1), 3)
+    assert.equal((fake.sharing.getSharing() as { host: number }).host, 4)
+    // Stopping seats the host first again
+    fake.sharing.stopSharing()
+    assert.equal(seated.at(-1), 0)
   })
 
   await it('takes every guest’s game away when stopped', async () => {

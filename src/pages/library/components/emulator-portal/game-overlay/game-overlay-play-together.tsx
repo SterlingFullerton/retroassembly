@@ -1,7 +1,8 @@
-import { useEffect } from 'react'
+import { clsx } from 'clsx'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { resolveConsole } from '#@/consoles/registry.ts'
-import { startSharing, stopSharing } from '#@/emulator/play-together-session.ts'
+import { moveHost, movePlayer, removePlayer, startSharing, stopSharing } from '#@/emulator/play-together-session.ts'
 import { useEmulatorLaunched } from '#@/pages/library/atoms.ts'
 import { useSession } from '#@/pages/library/components/emulator-portal/emulator-session-provider.tsx'
 import { useSharing } from '#@/pages/library/hooks/use-play-together.ts'
@@ -14,6 +15,13 @@ import { getRomGoodcodes } from '#@/utils/client/library.ts'
 const button =
   'flex h-12 shrink-0 items-center gap-3 rounded-full border border-solid border-white bg-black/30 px-4 text-white transition-colors hover:bg-white/15'
 const focusStyle = JSON.stringify({ backgroundColor: 'rgba(255, 255, 255, 0.2)', borderRadius: '24px' })
+// A player number to move a guest to, filled for the one they play as
+const placeButton =
+  'flex size-9 shrink-0 items-center justify-center rounded-full border border-solid border-white/40 text-sm text-white/90 transition-colors hover:bg-white/15 aria-pressed:border-white aria-pressed:bg-white aria-pressed:text-black'
+const placeFocusStyle = JSON.stringify({ backgroundColor: 'rgba(255, 255, 255, 0.3)', borderRadius: '18px' })
+// A round icon button at the end of a seat's row: change seat, or remove a guest
+const iconButton =
+  'flex size-9 shrink-0 items-center justify-center rounded-full text-white/80 transition-colors hover:bg-white/15 aria-expanded:bg-white aria-expanded:text-black'
 
 /** Ends the sharing when the game does. It's part of the game's screen, so it's there for as long as the game is */
 export function PlayTogetherLifetime() {
@@ -29,6 +37,8 @@ export function PlayTogetherLifetime() {
 export function GameOverlayPlayTogether() {
   const { t } = useTranslation()
   const sharing = useSharing()
+  // The seat whose Move is open, showing the seats it can go to
+  const [movingSeat, setMovingSeat] = useState<number>()
   const { core, emulator } = useSession()
   const rom = useRom()
   if (!emulator || !rom) {
@@ -58,22 +68,104 @@ export function GameOverlayPlayTogether() {
   if (idle) {
     buttonLabel = places > 1 ? t('playTogether.invitePlayers') : t('playTogether.invite')
   }
+  const seated = new Set([...guests.map(({ player }) => player), sharing.stage === 'sharing' ? sharing.host : 1])
+  const nextOpenSeat = Array.from({ length: places + 1 }, (_, index) => index + 1).find((seat) => !seated.has(seat))
   return (
     <section className='game-overlay-peek-dim flex flex-col gap-2' data-testid='play-together'>
-      {guests.map(({ guest, player }) => (
-        <div className='text-sm' key={player}>
-          {guest ? t('playTogether.connectedNamed', { guest, player }) : t('playTogether.connected', { player })}
-        </div>
-      ))}
-      {listed ? (
-        <div className='text-sm text-white/70' data-testid='play-together-waiting'>
-          {guests.length > 0
-            ? t('playTogether.waitingAnother', { joinGame: t('nav.joinGame') })
-            : t('playTogether.waitingListed', { joinGame: t('nav.joinGame') })}
-        </div>
-      ) : null}
-      {sharing.stage === 'sharing' && !listed && places > 1 && guests.length > 0 ? (
-        <div className='text-sm text-white/70'>{t('playTogether.full')}</div>
+      {/* Every seat, in order: the host's, each guest's and the open ones. Move offers the other seats, and taking one
+          that's taken swaps the two; a guest can also be removed */}
+      {sharing.stage === 'sharing' ? (
+        <ol className='m-0 flex list-none flex-col p-0' data-testid='play-together-seats'>
+          {Array.from({ length: places + 1 }, (_, index) => index + 1).map((seat) => {
+            const isHost = seat === sharing.host
+            const guest = guests.find(({ player }) => player === seat)
+            const taken = isHost || Boolean(guest)
+            // The next seat to fill says someone can take it now, from Join a game; the others are just open
+            let name = listed && seat === nextOpenSeat ? t('playTogether.waiting') : t('playTogether.open')
+            if (isHost) {
+              name = t('playTogether.you')
+            } else if (guest) {
+              name = guest.guest ?? t('playTogether.guest')
+            }
+            const moving = movingSeat === seat
+            return (
+              <li className='flex flex-col gap-2 border-b border-white/10 py-2' key={seat}>
+                <div className='flex items-center gap-3'>
+                  <span
+                    className={clsx(
+                      'flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold',
+                      isHost ? 'bg-(--accent-9) text-white' : 'bg-white/15 text-white',
+                    )}
+                  >
+                    {seat}
+                  </span>
+                  <span className={clsx('min-w-0 flex-1 text-sm break-words', taken ? 'text-white' : 'text-white/50')}>
+                    {name}
+                  </span>
+                  {/* The same two places on every row, so the buttons line up whether or not a seat has them */}
+                  {taken ? (
+                    <button
+                      aria-expanded={moving}
+                      aria-label={t('playTogether.changeSeat', { name })}
+                      className={iconButton}
+                      data-sn-enabled
+                      data-sn-focus-style={placeFocusStyle}
+                      onClick={() => setMovingSeat(moving ? undefined : seat)}
+                      title={t('playTogether.changeSeat', { name })}
+                      type='button'
+                    >
+                      <span className='icon-[mdi--swap-vertical] size-5' />
+                    </button>
+                  ) : (
+                    <span aria-hidden className='size-9 shrink-0' />
+                  )}
+                  {guest ? (
+                    <button
+                      aria-label={t('playTogether.removePlayer', { name })}
+                      className={iconButton}
+                      data-sn-enabled
+                      data-sn-focus-style={placeFocusStyle}
+                      onClick={() => removePlayer(seat)}
+                      title={t('playTogether.removePlayer', { name })}
+                      type='button'
+                    >
+                      <span className='icon-[mdi--account-remove] size-5' />
+                    </button>
+                  ) : (
+                    <span aria-hidden className='size-9 shrink-0' />
+                  )}
+                </div>
+                {moving ? (
+                  <div className='flex flex-wrap items-center gap-2 pl-11'>
+                    <span className='text-xs text-white/60'>{t('playTogether.seat')}</span>
+                    {Array.from({ length: places + 1 }, (_, index) => index + 1)
+                      .filter((each) => each !== seat)
+                      .map((each) => (
+                        <button
+                          aria-label={t('playTogether.asPlayer', { player: each })}
+                          className={placeButton}
+                          data-sn-enabled
+                          data-sn-focus-style={placeFocusStyle}
+                          key={each}
+                          onClick={() => {
+                            setMovingSeat(undefined)
+                            if (isHost) {
+                              moveHost(each)
+                            } else {
+                              movePlayer(seat, each)
+                            }
+                          }}
+                          type='button'
+                        >
+                          {each}
+                        </button>
+                      ))}
+                  </div>
+                ) : null}
+              </li>
+            )
+          })}
+        </ol>
       ) : null}
       {sharing.stage === 'starting' ? <div className='text-sm text-white/70'>{t('playTogether.starting')}</div> : null}
       {sharing.stage === 'failed' ? <div className='text-sm text-[#ffc46b]'>{t('playTogether.failed')}</div> : null}

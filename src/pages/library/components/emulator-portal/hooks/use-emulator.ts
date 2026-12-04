@@ -40,6 +40,7 @@ import {
 } from '#@/emulator/game-storage.ts'
 import { keepLastFrame } from '#@/emulator/keep-last-frame.ts'
 import { connectOnScreenGamepad, disconnectOnScreenGamepad } from '#@/emulator/on-screen-gamepad.ts'
+import { rebindSharing } from '#@/emulator/play-together-session.ts'
 import { type SaveFiles, unzipSaveFiles } from '#@/emulator/save-folder.ts'
 import { saveQueue } from '#@/emulator/save-queue.ts'
 import { getSessionPhase } from '#@/emulator/session.ts'
@@ -815,6 +816,10 @@ export function useEmulatorSessionController({
       }
       const restarted = await launch({ fresh: true, from })
       await start(restarted)
+      // Anyone playing along is carried over to the restarted game, over the same connection
+      if (restarted) {
+        await attemptAsync(() => rebindSharing(restarted))
+      }
     } finally {
       exitingRef.current = false
       setRestarting(false)

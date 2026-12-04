@@ -1,5 +1,6 @@
 import { attemptAsync } from 'es-toolkit'
 import type { Nostalgist } from 'nostalgist'
+import { setHostSeat } from './adapter.ts'
 import { type Answer, getWaysIn, type Invitation, invite, type WaysIn } from './play-together-signal.ts'
 import { hostGame, type HostOptions } from './play-together.ts'
 
@@ -16,8 +17,11 @@ export interface Guest {
 
 export type Sharing =
   | { stage: 'failed' | 'idle' | 'starting' }
-  /** Shared: those who've joined, by player, and whether it's listed in Join a game for another */
-  | { guests: Guest[]; listed: boolean; stage: 'sharing' }
+  /**
+   * Shared: those who've joined, by player, which player the host is (the first unless they've moved), and whether
+   * it's listed in Join a game for another
+   */
+  | { guests: Guest[]; host: number; listed: boolean; stage: 'sharing' }
 
 export interface ShareOptions {
   /** The console's on-screen controls, by name */
@@ -28,10 +32,12 @@ export interface ShareOptions {
   platform: string
   /** How many guests can join: the console's controllers, less the host's */
   places: number
+  /** Has the host play from a seat, counting from 0: the emulator then reads their controls there (see setHostSeat) */
+  seatHost?: (emulator: Nostalgist, place: number) => boolean
   title: string
 }
 
-type Host = Pick<ReturnType<typeof hostGame>, 'accept' | 'close' | 'connection' | 'offer'>
+type Host = Pick<ReturnType<typeof hostGame>, 'accept' | 'close' | 'connection' | 'offer' | 'rebind' | 'setPlayer'>
 
 /** What sharing is made of, given apart so it can be tried without a network or an emulator */
 export interface SharingParts {
@@ -45,6 +51,15 @@ export function createSharing(parts: SharingParts) {
   let sharing: Sharing = { stage: 'idle' }
   let stop: (() => void) | undefined
   let connections: RTCPeerConnection[] = []
+  // The host's say over who's playing, while a game is shared (see startSharing)
+  let players:
+    | {
+        move: (from: number, to: number) => void
+        moveHost: (to: number) => void
+        rebind: (next: Nostalgist) => Promise<void>
+        remove: (player: number) => void
+      }
+    | undefined
   const listeners = new Set<() => void>()
 
   function set(next: Sharing) {
@@ -78,6 +93,7 @@ export function createSharing(parts: SharingParts) {
   function stopSharing() {
     stop?.()
     stop = undefined
+    players = undefined
     connections = []
     if (sharing.stage !== 'idle') {
       set({ stage: 'idle' })
@@ -85,7 +101,19 @@ export function createSharing(parts: SharingParts) {
   }
 
   /** Shares the game `emulator` runs with as many guests as it has `places` for, who join it from Join a game */
-  async function startSharing({ controls, core, emulator, places, platform, title }: ShareOptions) {
+  async function startSharing({
+    controls,
+    core,
+    emulator: first,
+    places,
+    platform,
+    seatHost = setHostSeat,
+    title,
+  }: ShareOptions) {
+    // The game's emulator: another after the game restarts where it is (see rebindSharing)
+    let emulator = first
+    // Which player the host is: the first, unless they move to another seat
+    let hostPlayer = 1
     stopSharing()
     set({ stage: 'starting' })
     // This sharing's own: once it's stopped, by the host or by another sharing starting, nothing it was waiting for
@@ -102,6 +130,10 @@ export function createSharing(parts: SharingParts) {
 
     stop = () => {
       stopped = true
+      // The host plays as the first player again, as everyone does alone
+      if (hostPlayer !== 1) {
+        seatHost(emulator, 0)
+      }
       for (const host of hosts) {
         host.close()
       }
@@ -123,7 +155,7 @@ export function createSharing(parts: SharingParts) {
       const guests = joined
         .map(({ guest, player }) => ({ guest, player }))
         .toSorted((one, other) => one.player - other.player)
-      set({ guests, listed: inviting, stage: 'sharing' })
+      set({ guests, host: hostPlayer, listed: inviting, stage: 'sharing' })
     }
     function letGo(host: Host) {
       host.close()
@@ -133,6 +165,66 @@ export function createSharing(parts: SharingParts) {
     function unlist() {
       inviting = false
       listing = undefined
+    }
+
+    players = {
+      // A guest moved to another player; one already there takes the first's place, so the two swap
+      move(from, to) {
+        const moving = joined.find((each) => each.player === from)
+        if (stopped || !moving || from === to) {
+          return
+        }
+        const there = joined.find((each) => each.player === to)
+        if (there) {
+          moving.host.setPlayer(undefined)
+          there.host.setPlayer(from)
+          there.player = from
+        }
+        if (moving.host.setPlayer(to)) {
+          moving.player = to
+        } else {
+          moving.host.setPlayer(from)
+        }
+        show()
+      },
+      // The host moved to another seat; a guest already there takes the host's last one, so the two swap
+      moveHost(to) {
+        const from = hostPlayer
+        if (stopped || from === to) {
+          return
+        }
+        const there = joined.find((each) => each.player === to)
+        there?.host.setPlayer(undefined)
+        if (!seatHost(emulator, to - 1)) {
+          there?.host.setPlayer(to)
+          return
+        }
+        hostPlayer = to
+        if (there?.host.setPlayer(from)) {
+          there.player = from
+        }
+        show()
+      },
+      // The game restarted where it was in `next`: every guest is carried over to it, and anyone invited is invited to it
+      async rebind(next) {
+        emulator = next
+        if (hostPlayer !== 1) {
+          seatHost(next, hostPlayer - 1)
+        }
+        await Promise.all([...hosts].map((host) => host.rebind(next)))
+      },
+      // A guest the host lets go: their game ends, and their place is offered again
+      remove(player) {
+        const index = joined.findIndex((each) => each.player === player)
+        if (stopped || index === -1) {
+          return
+        }
+        letGo(joined[index].host)
+        joined.splice(index, 1)
+        show()
+        // oxlint-disable-next-line typescript/no-floating-promises -- it answers for its own failures
+        inviteAnother()
+      },
     }
 
     let waysIn: WaysIn
@@ -235,10 +327,50 @@ export function createSharing(parts: SharingParts) {
     await inviteAnother()
   }
 
-  return { getSharing, getSharingConnections, startSharing, stopSharing, subscribeSharing }
+  /** Moves the guest playing as `from` to `to`, swapping with whoever plays as that; nothing while nothing's shared */
+  function movePlayer(from: number, to: number) {
+    players?.move(from, to)
+  }
+
+  /** Has the host play as `player`, swapping with a guest who plays as that; nothing while nothing's shared */
+  function moveHost(player: number) {
+    players?.moveHost(player)
+  }
+
+  /** Carries what's shared over to `next`, the emulator the game restarted in where it was; nothing while nothing's shared */
+  async function rebindSharing(next: Nostalgist) {
+    await players?.rebind(next)
+  }
+
+  /** Lets go of the guest playing as `player`, whose game ends, and lists the game again for someone else */
+  function removePlayer(player: number) {
+    players?.remove(player)
+  }
+
+  return {
+    getSharing,
+    getSharingConnections,
+    moveHost,
+    movePlayer,
+    rebindSharing,
+    removePlayer,
+    startSharing,
+    stopSharing,
+    subscribeSharing,
+  }
 }
 
-export const { getSharing, getSharingConnections, startSharing, stopSharing, subscribeSharing } = createSharing({
+export const {
+  getSharing,
+  getSharingConnections,
+  moveHost,
+  movePlayer,
+  rebindSharing,
+  removePlayer,
+  startSharing,
+  stopSharing,
+  subscribeSharing,
+} = createSharing({
   getWaysIn,
   hostGame,
   invite,

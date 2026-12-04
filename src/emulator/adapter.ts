@@ -480,6 +480,33 @@ interface AttachedGamepad {
 // The gamepads each emulator reads besides the real ones, by the place each takes among them
 const attachedGamepads = new WeakMap<object, Map<number, AttachedGamepad>>()
 
+/**
+ * The keys the host holds while they play from a seat other than the first, as a standard gamepad's buttons and sticks
+ * (see HostSeatKeys): the emulator only reads its own keys for the first player
+ */
+export const hostKeys = { axes: [0, 0, 0, 0], buttons: new Set<number>() }
+
+// Each emulator's host seat, the place among its gamepads the host plays from, when it isn't the first
+const hostSeats = new WeakMap<object, { pad: EmulatorGamepad; place: number }>()
+
+// The host's controller at their seat: the keys they hold, the controller they play with, and the on-screen controls,
+// as one gamepad, as a guest's is
+function hostPadFrom(pad: EmulatorGamepad, sources: unknown[]) {
+  for (let index = 0; index < pad.buttons.length; index += 1) {
+    const pressed =
+      hostKeys.buttons.has(index) ||
+      sources.some((source) => Boolean((source as Gamepad | undefined)?.buttons?.[index]?.pressed))
+    pad.buttons[index] = { pressed, touched: pressed, value: pressed ? 1 : 0 }
+  }
+  for (let index = 0; index < pad.axes.length; index += 1) {
+    const pushed = sources
+      .map((source) => (source as Gamepad | undefined)?.axes?.[index] ?? 0)
+      .find((value) => Math.abs(value) > 0.1)
+    pad.axes[index] = hostKeys.axes[index] || pushed || 0
+  }
+  pad.timestamp = performance.now()
+}
+
 /** The gamepads attached to `emulator`, which from the first one on are added to the ones it reads each frame */
 function getAttachedGamepads(emulator: Nostalgist) {
   const { JSEvents } = emulator.getEmscripten() as { JSEvents?: Record<string, unknown> }
@@ -494,12 +521,25 @@ function getAttachedGamepads(emulator: Nostalgist) {
   attachedGamepads.set(JSEvents, attached)
   function withAttached(gamepads: (Gamepad | null)[] | null | undefined) {
     const list: unknown[] = gamepads ? [...gamepads] : []
+    const seat = hostSeats.get(JSEvents as object)
+    // The host's own controller and on-screen controls, which play from their seat when it isn't the first
+    const hostSources = seat ? [list[0], attached.get(0)?.yields ? attached.get(0)?.gamepad : undefined] : []
+    if (seat) {
+      list[0] = null
+    }
     for (const [place, { gamepad, yields }] of attached) {
+      if (seat && place === 0 && yields) {
+        continue
+      }
       // A real controller in the on-screen controls' place is the one being played with
       if (!(yields && list[place])) {
         gamepad.timestamp = performance.now()
         list[place] = gamepad
       }
+    }
+    if (seat) {
+      hostPadFrom(seat.pad, hostSources)
+      list[seat.place] = seat.pad
     }
     return list
   }
@@ -548,18 +588,35 @@ const lastPlace = 3
  * at this device, keyboard or controller. Returns a function that takes it away again, or nothing when every place is
  * taken
  */
-export function attachPlayerGamepad(emulator: Nostalgist, gamepad: EmulatorGamepad, last = lastPlace) {
+export function attachPlayerGamepad(
+  emulator: Nostalgist,
+  gamepad: EmulatorGamepad,
+  { last = lastPlace, wanted }: { last?: number; wanted?: number } = {},
+) {
   const attached = getAttachedGamepads(emulator)
   if (!attached) {
     return
   }
   const real = globalThis.navigator?.getGamepads?.() ?? []
-  let place = 1
   const final = Math.min(last, lastPlace)
-  while (place <= final && (attached.has(place) || real[place])) {
-    place += 1
+  const taken = attached
+  const seat = hostSeats.get(emulator.getEmscripten().JSEvents as object)
+  function free(place: number) {
+    // The first place is the host's, unless they play from another seat; then a guest may have it
+    if (place === 0) {
+      return Boolean(seat) && !(taken.get(0) && !taken.get(0)?.yields)
+    }
+    return place <= final && place !== seat?.place && !taken.has(place) && !real[place]
   }
-  if (place > final) {
+  // The place asked for, when the host moves a guest there, or else the first free one: the first player's only once the
+  // host plays from another seat
+  let place = wanted ?? 0
+  if (wanted === undefined) {
+    while (place <= final && !free(place)) {
+      place += 1
+    }
+  }
+  if (!free(place)) {
     return
   }
   gamepad.index = place
@@ -571,6 +628,44 @@ export function attachPlayerGamepad(emulator: Nostalgist, gamepad: EmulatorGamep
       announceGamepad('gamepaddisconnected', gamepad)
     }
   }
+}
+
+/**
+ * Has the host play from `place` among the emulator's gamepads (counting from 0, the first player's), or from the first
+ * again with 0: their controller, on-screen controls and keys (see hostKeys) are then read there, at once, with no
+ * restart. False when that place has a guest or a controller of its own
+ */
+export function setHostSeat(emulator: Nostalgist, place: number) {
+  const { JSEvents } = emulator.getEmscripten() as { JSEvents?: object }
+  const attached = getAttachedGamepads(emulator)
+  if (!JSEvents || !attached) {
+    return false
+  }
+  const before = hostSeats.get(JSEvents)
+  if (place === 0) {
+    if (before) {
+      hostSeats.delete(JSEvents)
+      announceGamepad('gamepaddisconnected', before.pad)
+    }
+    return true
+  }
+  const real = globalThis.navigator?.getGamepads?.() ?? []
+  if (place > lastPlace || attached.has(place) || real[place]) {
+    return false
+  }
+  const pad: EmulatorGamepad = before?.pad ?? {
+    axes: [0, 0, 0, 0],
+    buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })),
+    connected: true,
+    id: 'RetroAssembly host',
+    index: place,
+    mapping: 'standard',
+    timestamp: 0,
+  }
+  pad.index = place
+  hostSeats.set(JSEvents, { pad, place })
+  announceGamepad('gamepadconnected', pad)
+  return true
 }
 
 /**

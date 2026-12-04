@@ -310,14 +310,18 @@ export interface HostOptions {
  * player. `offer()` is the text for the guest, and `accept()` takes the text they give back. `close()` ends it and takes
  * the guest's controller away
  */
-export function hostGame({ canvas, emulator, iceServers = [], onGuest, places, reachableAt }: HostOptions) {
+export function hostGame(options: HostOptions) {
+  const { iceServers = [], onGuest, places, reachableAt } = options
+  // The game's emulator and canvas: another pair after the game restarts where it is (see rebind)
+  let { canvas, emulator } = options
   const connection = new RTCPeerConnection({ iceServers })
   // The picture alone, copied off the canvas. Should the emulator draw where that can't be seen, the whole canvas is
   // sent instead, with where the picture is in it
-  const copy = copyGamePicture(canvas, tallestPicture)
+  let copy = copyGamePicture(canvas, tallestPicture)
   let whole: MediaStream | undefined
-  const sound = captureGameAudio()
+  let sound = captureGameAudio()
   const senders: RTCRtpSender[] = []
+  let soundSender: RTCRtpSender | undefined
   for (const track of copy.stream.getVideoTracks()) {
     // A game is all movement: frames are kept coming even when that costs sharpness
     track.contentHint = 'motion'
@@ -328,7 +332,7 @@ export function hostGame({ canvas, emulator, iceServers = [], onGuest, places, r
   // step by a few hundredths of a second is felt far less than late
   const soundStream = new MediaStream()
   for (const track of sound?.stream.getAudioTracks() ?? []) {
-    connection.addTrack(track, soundStream)
+    soundSender = connection.addTrack(track, soundStream)
   }
 
   const gamepad = createGuestGamepad()
@@ -343,6 +347,18 @@ export function hostGame({ canvas, emulator, iceServers = [], onGuest, places, r
       decodePadState(new Uint8Array(event.data), gamepad)
     }
   })
+
+  // Told to the guest: which player they are, when they join and whenever the host moves them
+  const controlChannel = connection.createDataChannel(commandChannel.label, {
+    ...commandChannel.options,
+    id: commandChannel.id,
+  })
+  function tellPlayer() {
+    if (controlChannel.readyState === 'open') {
+      controlChannel.send(JSON.stringify({ player: detachGamepad ? gamepad.index + 1 : null }))
+    }
+  }
+  controlChannel.addEventListener('open', tellPlayer)
 
   // Where the picture is, told to the guest once they're there and whenever it moves
   let area: PictureArea | undefined
@@ -370,14 +386,15 @@ export function hostGame({ canvas, emulator, iceServers = [], onGuest, places, r
     const height = whole && area ? area.height * canvas.height : 0
     await Promise.all(senders.map((sender) => tunePicture(sender, height)))
   }
-  const stopWatchingPicture = watchGamePicture(canvas, async (found) => {
+  async function pictureFound(found: PictureArea) {
     area = found
     copy.setArea(found)
     tellArea()
     if (connection.connectionState === 'connected') {
       await tune()
     }
-  })
+  }
+  let stopWatchingPicture = watchGamePicture(canvas, pictureFound)
 
   // How long the game has to run, once the guest is there, drawing nothing the copy can see before the whole canvas is
   // sent. Time paused doesn't count: a paused game draws nothing
@@ -426,8 +443,9 @@ export function hostGame({ canvas, emulator, iceServers = [], onGuest, places, r
     const state = connection.connectionState
     if (state === 'connected' && !joined) {
       joined = true
-      detachGamepad = attachPlayerGamepad(emulator, gamepad, places)
+      detachGamepad = attachPlayerGamepad(emulator, gamepad, { last: places })
       onGuest?.(true, detachGamepad ? gamepad.index + 1 : undefined)
+      tellPlayer()
       clearInterval(checkCopy)
       checkCopy = setInterval(checkCopying, checkEvery)
       await tune()
@@ -456,6 +474,7 @@ export function hostGame({ canvas, emulator, iceServers = [], onGuest, places, r
       stopWatchingPicture()
       channel.close()
       areaChannel.close()
+      controlChannel.close()
       connection.close()
       sound?.stop()
       copy.stop()
@@ -467,6 +486,64 @@ export function hostGame({ canvas, emulator, iceServers = [], onGuest, places, r
     async offer() {
       await connection.setLocalDescription(await connection.createOffer())
       return describe(connection, reachableAt)
+    },
+    /**
+     * Carries the game on with `next`, the emulator the game restarted in where it was: its picture and sound are sent
+     * in place of the last one's, over the same connection, and the guest's controller is the same player in it
+     */
+    async rebind(next: Nostalgist) {
+      if (ended) {
+        return
+      }
+      const player = detachGamepad ? gamepad.index : undefined
+      detachGamepad?.()
+      detachGamepad = undefined
+      emulator = next
+      canvas = next.getCanvas()
+      stopWatchingPicture()
+      copy.stop()
+      for (const track of whole?.getTracks() ?? []) {
+        track.stop()
+      }
+      whole = undefined
+      copy = copyGamePicture(canvas, tallestPicture)
+      const [track] = copy.stream.getVideoTracks()
+      if (track) {
+        track.contentHint = 'motion'
+        await Promise.all(senders.map((sender) => sender.replaceTrack(track)))
+      }
+      stopWatchingPicture = watchGamePicture(canvas, pictureFound)
+      sound?.stop()
+      sound = captureGameAudio()
+      const [soundTrack] = sound?.stream.getAudioTracks() ?? []
+      await soundSender?.replaceTrack(soundTrack ?? null)
+      if (player !== undefined) {
+        detachGamepad = attachPlayerGamepad(next, gamepad, { last: places, wanted: player })
+      }
+      tellPlayer()
+      // The copy is watched again, as when the guest first arrived
+      runningFor = 0
+      clearInterval(checkCopy)
+      checkCopy = setInterval(checkCopying, checkEvery)
+    },
+    /**
+     * Gives the guest's controller another player's place, `player` counting from 1, or takes it away for now with
+     * none, as the host moves and swaps players. False when that place isn't free
+     */
+    setPlayer(player: number | undefined) {
+      if (!joined || ended) {
+        return false
+      }
+      detachGamepad?.()
+      detachGamepad = undefined
+      if (player !== undefined) {
+        detachGamepad = attachPlayerGamepad(emulator, gamepad, { last: places, wanted: player - 1 })
+        if (!detachGamepad) {
+          return false
+        }
+      }
+      tellPlayer()
+      return true
     },
   }
 }
@@ -486,6 +563,8 @@ export interface GuestOptions {
   onNumbers?: (numbers: NASNumbers) => void
   /** Told where the game's picture is in what arrives, and again whenever it moves */
   onPicture?: (area: PictureArea) => void
+  /** Told which player this end plays as, counting from 1, when the host says; none when it has no controller */
+  onPlayer?: (player: number | null) => void
   /** Given the game's picture and sound once they arrive, to show and play */
   onStream: (stream: MediaStream) => void
   /** The address this browser reaches the server from, where the host can probably reach it too */
@@ -503,6 +582,7 @@ export async function joinGame({
   onEnd,
   onNumbers,
   onPicture,
+  onPlayer,
   onStream,
   reachableAt,
 }: GuestOptions) {
@@ -526,20 +606,25 @@ export async function joinGame({
     ...pictureChannel.options,
     id: pictureChannel.id,
   })
-  const commandsChannel = commands
-    ? connection.createDataChannel(commandChannel.label, { ...commandChannel.options, id: commandChannel.id })
-    : undefined
-  commandsChannel?.addEventListener('message', (event: MessageEvent<unknown>) => {
+  // A game on the NAS sends its numbers here, and takes commands; a person's game says which player this end is
+  const commandsChannel = connection.createDataChannel(commandChannel.label, {
+    ...commandChannel.options,
+    id: commandChannel.id,
+  })
+  commandsChannel.addEventListener('message', (event: MessageEvent<unknown>) => {
     if (typeof event.data !== 'string') {
       return
     }
     try {
-      const numbers: unknown = JSON.parse(event.data)
-      if (isNASNumbers(numbers)) {
-        onNumbers?.(numbers)
+      const message: unknown = JSON.parse(event.data)
+      if (isNASNumbers(message)) {
+        onNumbers?.(message)
+      } else if (message && typeof message === 'object' && 'player' in message) {
+        const { player } = message
+        onPlayer?.(typeof player === 'number' && Number.isInteger(player) && player > 0 ? player : null)
       }
     } catch {
-      // Not the game's numbers: ignored
+      // Neither: ignored
     }
   })
   let leaving = false
@@ -570,13 +655,13 @@ export async function joinGame({
       leaving = true
       channel.close()
       areaChannel.close()
-      commandsChannel?.close()
+      commandsChannel.close()
       connection.close()
     },
     connection,
     /** Asks a game on the NAS to pause, resume or restart; nothing for a person's game */
     sendCommand(command: NASCommand) {
-      if (commandsChannel?.readyState === 'open') {
+      if (commands && commandsChannel.readyState === 'open') {
         commandsChannel.send(JSON.stringify({ do: command }))
       }
     },
