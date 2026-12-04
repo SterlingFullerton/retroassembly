@@ -201,6 +201,13 @@ func main() {
 		log.Fatal(err)
 	}
 	auth.UseChildProcess(executable)
+	// Adding games already on the server, beside the running server
+	if len(os.Args) > 1 && os.Args[1] == importCommand {
+		if err := importRoms(os.Args[2:]); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 	if err := run(); err != nil {
 		log.Fatal(err)
 	}
