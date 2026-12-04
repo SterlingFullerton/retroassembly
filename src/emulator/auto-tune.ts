@@ -98,9 +98,39 @@ export interface GameTuning {
   roomy?: boolean
 }
 
+/** What a console's test found: the level its games start at, when, and how it ran there */
+export interface TestedCore {
+  at: number
+  level: number
+  result?: TestResult
+}
+
+/** How a console's test ran at the level it ended at, from the frames of its last few seconds (see FrameSummary) */
+export interface TestResult {
+  /** Draw calls a frame, on average */
+  draws?: number
+  dropped: number
+  fps: number
+  /** Frames measured */
+  frames?: number
+  /** The time from one frame to the next, usually and at the slowest 5 in 100, in milliseconds */
+  frameP50?: number
+  frameP95?: number
+  load: number
+  loadPeak?: number
+  low01?: number
+  low1: number
+  /** Frames whose work alone took longer than a full-speed frame has */
+  overBudget?: number
+  target?: number
+  /** The emulator's work in a frame, on average and at the slowest 5 in 100, in milliseconds */
+  workAverage?: number
+  workP95?: number
+}
+
 export interface TuneStore {
   /** What each console's test found its emulator needs on this device (see device-speed): where its games start */
-  cores?: Record<string, { at: number; level: number }>
+  cores?: Record<string, TestedCore>
   enabled: boolean
   games: Record<string, GameTuning>
 }

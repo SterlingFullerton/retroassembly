@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { type GameTuning, getStartTuning, type TuneStore, tuneKey } from '#@/emulator/auto-tune.ts'
+import { type GameTuning, getStartTuning, type TestResult, type TuneStore, tuneKey } from '#@/emulator/auto-tune.ts'
 
 // Auto-tuning's memory, kept in this browser: whether it's on, and what each game needed on this device (see
 // emulator/auto-tune.ts). And the game playing now: the tuning it started with, and any steps taken since
@@ -61,11 +61,11 @@ function gamesOutside(core: string) {
  * Keeps what a console's test found `core` needs on this device: the level all its games start at, so what each game
  * learned before is let go
  */
-export function setTestedLevel(core: string, level: number) {
+export function setTestedLevel(core: string, level: number, result?: TestResult) {
   if (playing?.key.startsWith(`${core}:`)) {
     playing = undefined
   }
-  save({ ...store, cores: { ...store.cores, [core]: { at: Date.now(), level } }, games: gamesOutside(core) })
+  save({ ...store, cores: { ...store.cores, [core]: { at: Date.now(), level, result } }, games: gamesOutside(core) })
 }
 
 /** Puts `core` back to full settings on this device: its test's finding and what its games learned are let go */

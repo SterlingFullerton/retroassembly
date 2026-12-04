@@ -1,10 +1,14 @@
-import { Button } from '@radix-ui/themes'
+import { Badge, Button } from '@radix-ui/themes'
+import { clsx } from 'clsx'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { consoles } from '#@/consoles/registry.ts'
+import { orderedShaders } from '#@/consoles/shaders.ts'
 import type { ConsoleDefinition } from '#@/consoles/types.ts'
+import { coreDisplayNameMap } from '#@/constants/core.ts'
 import { platformMap } from '#@/constants/platform.ts'
-import { getTunedSettings, getTuneSteps, judgePlay, type TuneStep } from '#@/emulator/auto-tune.ts'
+import { getTunedSettings, getTuneSteps, judgePlay, type TestResult, type TuneStep } from '#@/emulator/auto-tune.ts'
+import { type FrameBar, frameBars, frameBudget, type FrameSummary } from '#@/emulator/perf.ts'
 import { getDeviceCoreOptions, useDeviceSettings } from '#@/pages/library/hooks/device-settings.ts'
 import { forgetCore, setTestedLevel, useTuneStore } from '#@/pages/library/hooks/use-auto-tune.ts'
 import { useDate } from '#@/pages/library/hooks/use-date.ts'
@@ -13,7 +17,52 @@ import { getFileUrl } from '#@/pages/library/utils/file.ts'
 import { runStressTest } from './run-stress-test.ts'
 
 // How a console runs on this device: a short test of its emulator, run as its games are, and run again a step lower
-// each time it can't keep full speed. Where it ends is where the console's games start here, said in plain words
+// each time it can't keep full speed. Where it ends is where the console's games start here. Its window, with a graph
+// of its frames under it, and its figures keep their place whether a test runs or not, so nothing moves as one starts
+// or ends
+
+/** Each console's picture shape as its test last found it, so its window has that shape before the test starts */
+const shapesKey = 'retroassembly-test-shapes'
+/** The window's height, and the graph's bars */
+const windowHeight = '15rem'
+const barCount = 60
+
+function loadShapes(): Record<string, number> {
+  try {
+    return JSON.parse(globalThis.localStorage?.getItem(shapesKey) ?? '{}') as Record<string, number>
+  } catch {
+    return {}
+  }
+}
+
+function keepShape(platform: string, aspect: number) {
+  try {
+    globalThis.localStorage?.setItem(shapesKey, JSON.stringify({ ...loadShapes(), [platform]: aspect }))
+  } catch {}
+}
+
+function toResult(summary: FrameSummary): TestResult {
+  return {
+    draws: summary.draws,
+    dropped: summary.dropped,
+    fps: summary.fps,
+    frameP50: summary.interval.p50,
+    frameP95: summary.interval.p95,
+    frames: summary.frames,
+    load: summary.loadAverage,
+    loadPeak: summary.loadPeak,
+    low01: summary.low01,
+    low1: summary.low1,
+    overBudget: summary.overBudget,
+    target: summary.target,
+    workAverage: summary.work.avg,
+    workP95: summary.work.p95,
+  }
+}
+
+function countText(value?: number) {
+  return value === undefined ? undefined : String(Math.round(value))
+}
 
 /** What a step changes, said as a setting and what it means for play */
 function StepLine({ step }: Readonly<{ step: TuneStep }>) {
@@ -26,6 +75,68 @@ function StepLine({ step }: Readonly<{ step: TuneStep }>) {
   )
 }
 
+/** One of the main figures, large, with what it is under it */
+function Tile({ label, value }: Readonly<{ label: string; value?: string }>) {
+  return (
+    <div className='flex flex-col gap-0.5 rounded-lg bg-(--gray-a3) px-3 py-2'>
+      <span className='text-2xl font-semibold tabular-nums'>{value ?? '–'}</span>
+      <span className='text-xs text-(--gray-11)'>{label}</span>
+    </div>
+  )
+}
+
+/** A figure of the details: its label, and its value or a dash while there's none */
+function Detail({ label, value }: Readonly<{ label: string; value?: string }>) {
+  return (
+    <>
+      <dt className='text-(--gray-11)'>{label}</dt>
+      <dd className='text-right tabular-nums'>{value ?? '–'}</dd>
+    </>
+  )
+}
+
+/**
+ * The frames of the last few seconds, a bar each run of them, as tall as its slowest: the dashed line is a full-speed
+ * frame's time. Amber for a late frame, red for a hitch
+ */
+function FrameGraph({ bars }: Readonly<{ bars: FrameBar[] }>) {
+  const width = barCount * 3
+  const height = 40
+  return (
+    <svg aria-hidden className='block h-10 w-full' preserveAspectRatio='none' viewBox={`0 0 ${width} ${height}`}>
+      <line
+        stroke='var(--gray-8)'
+        strokeDasharray='3 3'
+        strokeWidth={0.5}
+        vectorEffect='non-scaling-stroke'
+        x1={0}
+        x2={width}
+        y1={height / 2}
+        y2={height / 2}
+      />
+      {bars.map((bar, index) => {
+        const tall = Math.max(1, bar.height * height)
+        return (
+          <rect
+            className={clsx({
+              'fill-(--amber-9)': bar.late && !bar.stalled,
+              'fill-(--green-9)': !bar.late,
+              'fill-(--red-9)': bar.stalled,
+            })}
+            height={tall}
+            // The bars only ever change in place, so their place is their identity
+            // eslint-disable-next-line react/no-array-index-key
+            key={index}
+            width={2}
+            x={(barCount - bars.length + index) * 3}
+            y={height - tall}
+          />
+        )
+      })}
+    </svg>
+  )
+}
+
 export function DeviceSpeed({ platform }: Readonly<{ platform: string }>) {
   const { t } = useTranslation()
   const { formatDate } = useDate()
@@ -34,6 +145,10 @@ export function DeviceSpeed({ platform }: Readonly<{ platform: string }>) {
   const store = useTuneStore()
   const [testing, setTesting] = useState<TuneStep | 'full'>()
   const [failed, setFailed] = useState(false)
+  const [live, setLive] = useState<TestResult>()
+  const [bars, setBars] = useState<FrameBar[]>([])
+  const [detailsOpen, setDetailsOpen] = useState(false)
+  const [aspect, setAspect] = useState(() => loadShapes()[platform] ?? 4 / 3)
   const stage = useRef<HTMLDivElement>(null)
   const stopper = useRef<AbortController>(undefined)
 
@@ -54,6 +169,8 @@ export function DeviceSpeed({ platform }: Readonly<{ platform: string }>) {
     const controller = new AbortController()
     stopper.current = controller
     setFailed(false)
+    setLive(undefined)
+    setBars([])
     const bios = settings.bioses.map(({ fileId, fileName }) => ({ fileContent: getFileUrl(fileId), fileName }))
     try {
       for (let level = 0; ; level += 1) {
@@ -66,13 +183,21 @@ export function DeviceSpeed({ platform }: Readonly<{ platform: string }>) {
           bios,
           core,
           coreOptions: { ...getDeviceCoreOptions(core, device), ...tuned.coreOptions },
+          onSample: (sample, recent) => {
+            setLive(toResult(sample))
+            setBars(frameBars(recent, barCount, frameBudget(sample.target)))
+          },
+          onShape: (shape) => {
+            setAspect(shape)
+            keepShape(platform, shape)
+          },
           platform,
           shader: tuned.shaderOff ? '' : shader,
           signal: controller.signal,
           stage: stage.current,
         })
         if (judgePlay(summary) !== 'slow' || level >= steps.length) {
-          setTestedLevel(core, level)
+          setTestedLevel(core, level, toResult(summary))
           return
         }
       }
@@ -83,74 +208,174 @@ export function DeviceSpeed({ platform }: Readonly<{ platform: string }>) {
     } finally {
       stage.current?.replaceChildren()
       setTesting(undefined)
+      setLive(undefined)
       stopper.current = undefined
     }
   }
 
-  function status() {
+  function badge() {
+    if (testing) {
+      return <Badge color='gray'>{t('deviceSpeed.badge.testing')}</Badge>
+    }
+    if (lacksBios) {
+      return <Badge color='gray'>{t('deviceSpeed.badge.needsBios')}</Badge>
+    }
+    if (failed) {
+      return <Badge color='red'>{t('deviceSpeed.badge.failed')}</Badge>
+    }
+    if (!tested) {
+      return <Badge color='gray'>{t('deviceSpeed.badge.untested')}</Badge>
+    }
+    return applied.length > 0 ? (
+      <Badge color='amber'>{t('deviceSpeed.badge.lowered', { count: applied.length })}</Badge>
+    ) : (
+      <Badge color='green'>{t('deviceSpeed.badge.full')}</Badge>
+    )
+  }
+
+  // A line under the badge, where there's more to say than it does
+  function note() {
+    if (testing) {
+      return testing === 'full'
+        ? t('deviceSpeed.testingFull')
+        : t('deviceSpeed.testingStep', { step: t(`deviceSpeed.change.${testing.label}`) })
+    }
     if (lacksBios) {
       return t('deviceSpeed.needsBios')
     }
     if (failed) {
       return t('deviceSpeed.failed')
     }
-    if (!tested) {
-      return t('deviceSpeed.untested')
+    if (tested) {
+      return t('deviceSpeed.testedOn', { date: formatDate(new Date(tested.at)) })
     }
-    return applied.length > 0 ? t('deviceSpeed.lowered', { name }) : t('deviceSpeed.full', { name })
+  }
+
+  // While testing, the last second's figures; otherwise the last test's
+  const shown = testing ? live : tested?.result
+  const shaderOff = (testing && testing !== 'full' ? steps.slice(0, steps.indexOf(testing) + 1) : applied).some(
+    ({ shaderOff: off }) => off,
+  )
+  const shaderName =
+    !shader || shaderOff
+      ? t('settings.shaderOff')
+      : (orderedShaders.find(({ id }) => id === shader)?.name ?? shader.slice(shader.lastIndexOf('/') + 1))
+
+  function fpsText(value?: number) {
+    return value === undefined ? undefined : t('deviceSpeed.fpsValue', { fps: Math.round(value) })
+  }
+  function percentText(value?: number) {
+    return value === undefined ? undefined : t('deviceSpeed.percent', { value: Math.round(value * 100) })
+  }
+  /** Usual and slowest-5-in-100 milliseconds, as "16.7 / 17.2 ms" */
+  function pairText(usual?: number, slow?: number) {
+    return usual === undefined || slow === undefined
+      ? undefined
+      : t('deviceSpeed.milliseconds', { slow: slow.toFixed(1), usual: usual.toFixed(1) })
   }
 
   return (
-    <div className='flex flex-col gap-3 text-sm'>
+    <div className='flex flex-col gap-4 text-sm'>
       <p className='text-(--gray-11)'>{t('deviceSpeed.note', { name })}</p>
 
-      {/* The test's picture, there only while it runs */}
-      <div
-        className={testing ? 'aspect-4/3 w-full max-w-sm overflow-hidden rounded-lg bg-black' : 'hidden'}
-        ref={stage}
-      />
-      {testing ? (
-        <div className='flex flex-col gap-2'>
-          <div className='flex items-center gap-3'>
-            <span className='text-(--gray-11)'>
-              {testing === 'full'
-                ? t('deviceSpeed.testingFull')
-                : t('deviceSpeed.testingStep', { step: t(`deviceSpeed.change.${testing.label}`) })}
-            </span>
-            <Button color='gray' onClick={() => stopper.current?.abort()} size='1' variant='soft'>
-              {t('deviceSpeed.stop')}
-            </Button>
+      <div className='flex flex-col gap-4 sm:flex-row sm:items-start'>
+        {/* The test's window in the console's shape, there all the time, with the graph of its frames under it */}
+        <div
+          className='flex shrink-0 flex-col gap-1.5 self-center sm:self-start'
+          style={{ width: `min(100%, ${windowHeight} * ${aspect})` }}
+        >
+          <div className='relative w-full overflow-hidden rounded-lg bg-black' style={{ aspectRatio: String(aspect) }}>
+            <div className='absolute inset-0' ref={stage} />
+            {testing ? null : (
+              <button
+                aria-label={tested ? t('deviceSpeed.testAgain') : t('deviceSpeed.test')}
+                className='absolute inset-0 flex items-center justify-center text-white/60 transition-colors enabled:hover:text-white disabled:cursor-not-allowed disabled:opacity-40'
+                data-sn-enabled
+                disabled={lacksBios}
+                onClick={test}
+                type='button'
+              >
+                <span className='icon-[mdi--play-circle-outline] size-14' />
+              </button>
+            )}
+          </div>
+          <div className='rounded-md bg-(--gray-a3) px-2 py-1.5'>
+            <FrameGraph bars={bars} />
+          </div>
+          <span className='text-xs text-(--gray-11)'>{t('deviceSpeed.graph')}</span>
+        </div>
+
+        <div className='flex min-w-0 flex-1 flex-col gap-3'>
+          <div className='flex flex-wrap items-center gap-x-3 gap-y-1'>
+            {badge()}
+            <span className='text-xs text-(--gray-11)'>{note()}</span>
+          </div>
+
+          <div className='grid max-w-sm grid-cols-2 gap-2'>
+            <Tile label={t('deviceSpeed.metric.fps')} value={fpsText(shown?.fps)} />
+            <Tile label={t('deviceSpeed.metric.load')} value={percentText(shown?.load)} />
+            <Tile label={t('deviceSpeed.metric.low1')} value={fpsText(shown?.low1)} />
+            <Tile label={t('deviceSpeed.metric.dropped')} value={countText(shown?.dropped)} />
+          </div>
+
+          <div className='flex flex-wrap items-center gap-2'>
+            {testing ? (
+              <Button color='gray' onClick={() => stopper.current?.abort()} size='1' variant='soft'>
+                {t('deviceSpeed.stop')}
+              </Button>
+            ) : (
+              <>
+                <Button disabled={lacksBios} onClick={test} size='1'>
+                  {tested ? t('deviceSpeed.testAgain') : t('deviceSpeed.test')}
+                </Button>
+                {tested ? (
+                  <Button color='gray' onClick={() => forgetCore(core)} size='1' variant='soft'>
+                    {t('deviceSpeed.reset')}
+                  </Button>
+                ) : null}
+              </>
+            )}
+          </div>
+
+          <div>
+            <button
+              aria-expanded={detailsOpen}
+              className='flex items-center gap-0.5 text-xs font-semibold text-(--accent-11) hover:underline'
+              data-sn-enabled
+              onClick={() => setDetailsOpen(!detailsOpen)}
+              type='button'
+            >
+              {t('deviceSpeed.moreDetails')}
+              <span className={clsx('size-4', detailsOpen ? 'icon-[mdi--chevron-up]' : 'icon-[mdi--chevron-down]')} />
+            </button>
+            {detailsOpen ? (
+              <dl className='mt-2 grid w-max max-w-full grid-cols-[auto_auto] gap-x-6 gap-y-0.5 text-xs'>
+                <Detail label={t('common.emulator')} value={coreDisplayNameMap[core]} />
+                <Detail label={t('settings.shader')} value={shaderName} />
+                <Detail label={t('deviceSpeed.metric.target')} value={fpsText(shown?.target)} />
+                <Detail label={t('deviceSpeed.metric.frameTime')} value={pairText(shown?.frameP50, shown?.frameP95)} />
+                <Detail label={t('deviceSpeed.metric.work')} value={pairText(shown?.workAverage, shown?.workP95)} />
+                <Detail label={t('deviceSpeed.metric.loadPeak')} value={percentText(shown?.loadPeak)} />
+                <Detail label={t('deviceSpeed.metric.low01')} value={fpsText(shown?.low01)} />
+                <Detail label={t('deviceSpeed.metric.overBudget')} value={countText(shown?.overBudget)} />
+                <Detail label={t('deviceSpeed.metric.draws')} value={countText(shown?.draws)} />
+                <Detail label={t('deviceSpeed.metric.frames')} value={countText(shown?.frames)} />
+              </dl>
+            ) : null}
           </div>
         </div>
-      ) : (
-        <>
-          <div className='flex flex-col gap-2'>
-            <span>{status()}</span>
-            {tested && applied.length > 0 && !failed && !lacksBios ? (
-              <ul className='flex flex-col gap-2 border-l-2 border-(--gray-a5) pl-3'>
-                {applied.map((step) => (
-                  <StepLine key={step.label} step={step} />
-                ))}
-              </ul>
-            ) : null}
-            {tested && !lacksBios ? (
-              <span className='text-xs text-(--gray-11)'>
-                {t('deviceSpeed.testedOn', { date: formatDate(new Date(tested.at)) })}
-              </span>
-            ) : null}
-          </div>
-          <div className='flex flex-wrap gap-2'>
-            <Button disabled={lacksBios} onClick={test} size='1'>
-              {tested ? t('deviceSpeed.testAgain') : t('deviceSpeed.test')}
-            </Button>
-            {tested ? (
-              <Button color='gray' onClick={() => forgetCore(core)} size='1' variant='soft'>
-                {t('deviceSpeed.reset')}
-              </Button>
-            ) : null}
-          </div>
-        </>
-      )}
+      </div>
+
+      {tested && applied.length > 0 && !failed && !lacksBios && !testing ? (
+        <div className='flex flex-col gap-2'>
+          <span>{t('deviceSpeed.lowered', { name })}</span>
+          <ul className='flex flex-col gap-2 border-l-2 border-(--gray-a5) pl-3'>
+            {applied.map((step) => (
+              <StepLine key={step.label} step={step} />
+            ))}
+          </ul>
+        </div>
+      ) : null}
     </div>
   )
 }

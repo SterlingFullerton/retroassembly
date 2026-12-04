@@ -2,8 +2,9 @@ import { delay } from 'es-toolkit'
 import { Nostalgist } from 'nostalgist'
 import { resolveConsole } from '#@/consoles/registry.ts'
 import { ignorePageFullscreen, nudge, pauseOutright, startWithoutCamera } from '#@/emulator/adapter.ts'
+import { watchGamePicture } from '#@/emulator/game-picture.ts'
 import { acquireFrameWatch } from '#@/emulator/perf-monitor.ts'
-import { type FrameSummary, summarizeFrames } from '#@/emulator/perf.ts'
+import { type FrameSample, type FrameSummary, summarizeFrames } from '#@/emulator/perf.ts'
 import { defaultRetroarchConfig } from '#@/emulator/retroarch-defaults.ts'
 import { getStressTestUrl } from '#@/emulator/stress-tests.ts'
 // Has Nostalgist fetch the emulators as the app's games do
@@ -18,6 +19,11 @@ const settleFor = 5000
 const measureFor = 6000
 /** How long the test is hidden as it starts, and how long it then takes to fade in */
 const hiddenFor = 600
+/** How often the frames so far are summed up while the test runs, and over how long */
+const sampleEvery = 500
+const sampleOver = 1000
+/** How far back the recent frames go, for a graph of them */
+const recentOver = 4000
 const fadeIn = 400
 
 export interface StressTestRun {
@@ -29,6 +35,10 @@ export interface StressTestRun {
   platform: string
   shader: string
   signal?: AbortSignal
+  /** Told the shape of the console's picture, its width over its height, once it's drawn */
+  onShape?: (aspect: number) => void
+  /** Told how the frames of the last second ran, and the frames of the last few seconds, every half a second while the test runs */
+  onSample?: (summary: FrameSummary, recent: readonly FrameSample[]) => void
 }
 
 /** Runs the test, and says how it ran; throws if the console has no test, or its emulator won't start */
@@ -36,6 +46,8 @@ export async function runStressTest({
   bios,
   core,
   coreOptions,
+  onSample,
+  onShape,
   platform,
   shader,
   signal,
@@ -86,6 +98,9 @@ export async function runStressTest({
       width: '100%',
     })
     stage.replaceChildren(canvas)
+    // The picture's shape, so whoever shows it can give it a stage of that shape, with no black beside or above it
+    const stopShaping = watchGamePicture(canvas, ({ aspect }) => onShape?.(aspect))
+    signal?.addEventListener('abort', stopShaping, { once: true })
     const reveal = setTimeout(() => {
       canvas.style.opacity = '1'
     }, hiddenFor)
@@ -96,13 +111,21 @@ export async function runStressTest({
       await nudge(emulator)
     }
     const { release, watch } = acquireFrameWatch(canvas)
+    const sampling = setInterval(() => {
+      const frames = watch.log.latest(sampleOver)
+      if (frames.length > 1) {
+        onSample?.(summarizeFrames(frames), watch.log.latest(recentOver))
+      }
+    }, sampleEvery)
     try {
       await delay(settleFor, { signal })
       watch.log.clear()
       await delay(measureFor, { signal })
       return summarizeFrames(watch.log.latest(measureFor))
     } finally {
+      clearInterval(sampling)
       release()
+      stopShaping()
     }
   } finally {
     // Hidden before the emulator ends, as it may leave a bright last frame on show while the next test loads
