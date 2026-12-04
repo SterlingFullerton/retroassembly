@@ -341,6 +341,7 @@
   "pauseMenu.emulatorOptionsNote": "{{emulator}}のオプション（この機種のすべてのゲームに適用）。",
   "pauseMenu.restartToApply": "変更を適用するには再起動してください。ゲームは今の場面から続きます。",
   "pauseMenu.restartNow": "今すぐ再起動",
+  "pauseMenu.exitEndsSharing": "参加しているプレイヤーはゲームから外れます。",
   "pauseMenu.rotate": "回転",
   "pauseMenu.rotateOff": "オフ",
   "pauseMenu.rotateLeft": "左",

@@ -347,6 +347,7 @@
   "pauseMenu.emulatorOptionsNote": "Optionen von {{emulator}}, für jedes Spiel dieser Konsole.",
   "pauseMenu.restartToApply": "Starten Sie neu, um die Änderungen zu übernehmen. Das Spiel geht an derselben Stelle weiter.",
   "pauseMenu.restartNow": "Jetzt neu starten",
+  "pauseMenu.exitEndsSharing": "Beigetretene Spieler verlieren das Spiel.",
   "pauseMenu.rotate": "Drehen",
   "pauseMenu.rotateOff": "Aus",
   "pauseMenu.rotateLeft": "Links",

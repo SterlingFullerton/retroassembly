@@ -347,6 +347,7 @@
   "pauseMenu.emulatorOptionsNote": "Opzioni di {{emulator}}, per ogni gioco di questa console.",
   "pauseMenu.restartToApply": "Riavvia per applicare le modifiche. Il gioco riprende da dove sei.",
   "pauseMenu.restartNow": "Riavvia ora",
+  "pauseMenu.exitEndsSharing": "I giocatori che si sono uniti perderanno la partita.",
   "pauseMenu.rotate": "Ruota",
   "pauseMenu.rotateOff": "No",
   "pauseMenu.rotateLeft": "Sinistra",

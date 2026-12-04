@@ -363,6 +363,7 @@
   "pauseMenu.emulatorOptionsNote": "Možnosti {{emulator}} pro každou hru této konzole.",
   "pauseMenu.restartToApply": "Restartujte pro použití změn. Hra pokračuje tam, kde jste.",
   "pauseMenu.restartNow": "Restartovat",
+  "pauseMenu.exitEndsSharing": "Hráči, kteří se připojili, o hru přijdou.",
   "pauseMenu.rotate": "Otočení",
   "pauseMenu.rotateOff": "Vypnuto",
   "pauseMenu.rotateLeft": "Doleva",

@@ -26,6 +26,8 @@ interface PauseMenuProps {
   /** The pages a step away. Play together's is left out where the game can't be shared */
   pages: { controls: ReactNode; load: ReactNode; settings: ReactNode; together?: ReactNode }
   exitActions: PauseMenuAction[]
+  /** Said above the ways to exit, such as that players who joined would lose the game */
+  exitNote?: string
   onBack: () => void
   onOpen: (page: Exclude<PauseMenuPage, 'main'>) => void
   onResume: () => unknown
@@ -148,6 +150,7 @@ function MenuKeys({ onPage }: Readonly<{ onPage: boolean }>) {
 export function PauseMenu({
   cover,
   exitActions,
+  exitNote,
   onBack,
   onOpen,
   onResume,
@@ -425,6 +428,7 @@ export function PauseMenu({
             </div>
             {page === 'exit' ? (
               <div className='pause-page-body flex shrink-0 flex-col gap-0.5'>
+                {exitNote ? <p className='mb-2 px-3 text-sm text-[#ffc46b]'>{exitNote}</p> : null}
                 {exitActions.map((action) => (
                   <Fragment key={action.label}>
                     {action.apart ? <Divider /> : null}

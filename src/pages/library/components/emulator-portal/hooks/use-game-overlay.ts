@@ -35,6 +35,15 @@ export function useGameOverlay() {
     emulator?.resume()
   }
 
+  /**
+   * Opens the menu on its ways to exit, which ask which way before anything's left: for the Exit button and the browser's
+   * Back, so a press of either never ends the game by accident
+   */
+  async function showExit() {
+    await show()
+    await open('exit')
+  }
+
   /** Opens a page of the menu, with the focus on its first item */
   async function open(next: Exclude<PauseMenuPage, 'main'>) {
     setPage(next)
@@ -59,5 +68,5 @@ export function useGameOverlay() {
     await (visible ? hide() : show())
   }
 
-  return { back, hide, isPending, open, page, setIsPending, show, toggle, visible }
+  return { back, hide, isPending, open, page, setIsPending, show, showExit, toggle, visible }
 }

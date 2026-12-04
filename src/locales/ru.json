@@ -367,6 +367,7 @@
   "pauseMenu.emulatorOptionsNote": "Параметры {{emulator}} для всех игр этой консоли.",
   "pauseMenu.restartToApply": "Перезапустите, чтобы применить изменения. Игра продолжится с того же места.",
   "pauseMenu.restartNow": "Перезапустить",
+  "pauseMenu.exitEndsSharing": "Подключившиеся игроки потеряют игру.",
   "pauseMenu.rotate": "Поворот",
   "pauseMenu.rotateOff": "Нет",
   "pauseMenu.rotateLeft": "Влево",

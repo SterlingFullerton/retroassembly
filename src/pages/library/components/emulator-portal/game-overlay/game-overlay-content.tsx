@@ -153,6 +153,9 @@ export function GameOverlayContent() {
           <PauseMenu
             cover={cover?.src}
             exitActions={exitActions}
+            exitNote={
+              sharing.stage === 'sharing' && sharing.guests.length > 0 ? t('pauseMenu.exitEndsSharing') : undefined
+            }
             onBack={back}
             onOpen={open}
             onResume={hide}

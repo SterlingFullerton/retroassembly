@@ -18,12 +18,13 @@ export function GameOverlayController() {
     throw new Error('No rom found')
   }
   const idle = useMouseIdle(3000)
-  const { hide, show, visible } = useGameOverlay()
-  const { emulator, exit, isFullscreen, toggleFullscreen } = useSession()
+  const { show, showExit, visible } = useGameOverlay()
+  const { emulator, isFullscreen, toggleFullscreen } = useSession()
   const [launched] = useEmulatorLaunched()
 
+  // Asks which way to exit, as the menu does, rather than leaving at once and unsaved
   async function handleClickExit() {
-    await Promise.all([hide(), exit({ reloadAfterExit: true })])
+    await showExit()
   }
 
   async function handleClickPause() {
