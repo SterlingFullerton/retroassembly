@@ -1,0 +1,169 @@
+import type { FrameSummary } from './perf.ts'
+
+// Auto-tuning: keeping a game at full speed on the device in hand. While a game plays, its frames are watched; when it
+// can't keep up, a setting that costs little to the eye is lowered, the game restarted where it was with it, and so on
+// down its emulator's list until it keeps up. What each game needed is kept on this device, so the next time it starts
+// as it ended. A game that later runs with plenty to spare is tried one step up again, and kept there if it holds.
+//
+// A setting the player chose themselves, in Settings or the pause menu, is never changed; nor is anything on another
+// device, where the same game may run at full quality
+
+/** A step down: emulator options set, or the shader turned off */
+export interface TuneStep {
+  /** The emulator's options it sets, by name */
+  coreOptions?: Record<string, string>
+  /** Says what it did, as a key into the strings */
+  label: 'colorCopy' | 'depthCopy' | 'frameskip' | 'resolution' | 'shader'
+  /** Turns off the shader */
+  shaderOff?: boolean
+}
+
+// Each emulator's steps, the least seen first. The shader comes last for every emulator, and only when one is on
+const ladders: Record<string, TuneStep[]> = {
+  desmume: [
+    { coreOptions: { desmume_internal_resolution: '256x192' }, label: 'resolution' },
+    { coreOptions: { desmume_frameskip: '1' }, label: 'frameskip' },
+  ],
+  desmume2015: [
+    { coreOptions: { desmume_internal_resolution: '256x192' }, label: 'resolution' },
+    { coreOptions: { desmume_frameskip: '1' }, label: 'frameskip' },
+  ],
+  mupen64plus_next: [
+    { coreOptions: { 'mupen64plus-EnableCopyDepthToRDRAM': 'Off' }, label: 'depthCopy' },
+    { coreOptions: { 'mupen64plus-EnableCopyColorToRDRAM': 'Off' }, label: 'colorCopy' },
+    { coreOptions: { 'mupen64plus-43screensize': '320x240' }, label: 'resolution' },
+  ],
+  pcsx_rearmed: [{ coreOptions: { pcsx_rearmed_frameskip_type: 'auto' }, label: 'frameskip' }],
+}
+
+const shaderStep: TuneStep = { label: 'shader', shaderOff: true }
+
+/**
+ * The steps auto-tuning may take for `core`, in order: its emulator's, less any option the player set themselves (in
+ * `chosen`), then the shader when `shader` is one
+ */
+export function getTuneSteps(core: string, chosen: Record<string, string> | undefined, shader: string) {
+  const steps = (ladders[core] ?? []).filter(
+    ({ coreOptions }) => !Object.keys(coreOptions ?? {}).some((name) => chosen?.[name] !== undefined),
+  )
+  return shader ? [...steps, shaderStep] : steps
+}
+
+/** What the first `level` of `steps` come to: the options they set, and whether the shader's off */
+export function getTunedSettings(steps: TuneStep[], level: number) {
+  const coreOptions: Record<string, string> = {}
+  let shaderOff = false
+  for (const step of steps.slice(0, Math.max(0, level))) {
+    Object.assign(coreOptions, step.coreOptions)
+    shaderOff ||= Boolean(step.shaderOff)
+  }
+  return { coreOptions, shaderOff }
+}
+
+/** How a stretch of play went: too slow, fine, or fine with plenty to spare */
+export type PlayVerdict = 'fine' | 'roomy' | 'slow'
+
+/**
+ * How `summary` says a game ran. Slow is short of full speed while the device worked flat out: a game that draws at
+ * half speed by design, with the device idle half the time, is fine. Roomy is full speed with the device busy for less
+ * than half of each frame
+ */
+export function judgePlay(summary: FrameSummary): PlayVerdict {
+  const dropped = summary.frames > 0 ? summary.dropped / summary.frames : 0
+  if ((summary.fps < summary.target * 0.92 || dropped > 0.08) && summary.loadAverage >= 0.85) {
+    return 'slow'
+  }
+  if (summary.fps >= summary.target * 0.98 && dropped < 0.01 && summary.loadAverage < 0.5) {
+    return 'roomy'
+  }
+  return 'fine'
+}
+
+/** What's kept for one game on this device */
+export interface GameTuning {
+  /** Until when, in milliseconds since 1970, a step up isn't tried, as one just failed */
+  ceilingUntil?: number
+  /** The player undid a step: no more are taken for this game */
+  held?: boolean
+  /** Steps taken */
+  level: number
+  /** This start is a step up being tried, one below `level`'s settings */
+  probing?: boolean
+  /** It ran with plenty to spare: the next start tries one step up */
+  roomy?: boolean
+}
+
+export interface TuneStore {
+  enabled: boolean
+  games: Record<string, GameTuning>
+}
+
+/** How long a failed step up keeps another from being tried */
+export const ceilingFor = 14 * 24 * 60 * 60 * 1000
+
+/** The key a game's tuning is kept by: its emulator and the game */
+export function tuneKey(core: string, romId: string) {
+  return `${core}:${romId}`
+}
+
+/**
+ * The level a game starts at: the one it ended at, or one up from it when it last ran with plenty to spare and no step
+ * up failed lately (tried, and marked as being tried). A game never tuned starts at the level most of its emulator's
+ * games on this device needed, the lower when as many needed each
+ */
+export function getStartTuning(
+  store: TuneStore,
+  { core, romId }: { core: string; romId: string },
+  now: number,
+): GameTuning {
+  const own = store.games[tuneKey(core, romId)]
+  if (own) {
+    if (own.roomy && own.level > 0 && !own.held && (own.ceilingUntil ?? 0) <= now) {
+      return { ...own, level: own.level - 1, probing: true, roomy: false }
+    }
+    return { ...own, probing: false, roomy: false }
+  }
+  const counts = new Map<number, number>()
+  for (const [key, tuning] of Object.entries(store.games)) {
+    if (key.startsWith(`${core}:`)) {
+      counts.set(tuning.level, (counts.get(tuning.level) ?? 0) + 1)
+    }
+  }
+  let level = 0
+  let most = 0
+  for (const [each, count] of [...counts].toSorted(([a], [b]) => a - b)) {
+    if (count > most) {
+      level = each
+      most = count
+    }
+  }
+  return { level }
+}
+
+/**
+ * The next tuning, after a stretch of play judged `verdict`, for a game with `stepCount` steps. Slow takes a step down,
+ * or back down from a step up being tried, marking that step up as not to be tried for a while. Roomy notes that a
+ * step up may be tried next time. Nothing changes otherwise, or when there's no step left
+ */
+export function nextTuning(
+  tuning: GameTuning,
+  verdict: PlayVerdict,
+  { now, stepCount }: { now: number; stepCount: number },
+) {
+  if (verdict === 'slow') {
+    if (tuning.held || tuning.level >= stepCount) {
+      return tuning
+    }
+    return {
+      ...tuning,
+      ceilingUntil: tuning.probing ? now + ceilingFor : tuning.ceilingUntil,
+      level: tuning.level + 1,
+      probing: false,
+      roomy: false,
+    }
+  }
+  if (verdict === 'roomy' && tuning.level > 0 && !tuning.roomy) {
+    return { ...tuning, roomy: true }
+  }
+  return tuning
+}

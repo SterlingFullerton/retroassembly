@@ -3,7 +3,9 @@ import { type ReactNode, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { resolveConsole } from '#@/consoles/registry.ts'
 import { orderedShaders } from '#@/consoles/shaders.ts'
+import { coreOptionsMap } from '#@/constants/core.ts'
 import { metadata } from '#@/constants/metadata.ts'
+import { getTunedSettings, getTuneSteps } from '#@/emulator/auto-tune.ts'
 import { getFrameWatch, readSystem } from '#@/emulator/perf-monitor.ts'
 import {
   describeBrowser,
@@ -15,6 +17,9 @@ import {
 } from '#@/emulator/perf-report.ts'
 import { summarizeFrames } from '#@/emulator/perf.ts'
 import { useSession } from '#@/pages/library/components/emulator-portal/emulator-session-provider.tsx'
+import { getLaunchedShader } from '#@/pages/library/components/emulator-portal/live-shader.ts'
+import { getDeviceCoreOptions, useDeviceSettings } from '#@/pages/library/hooks/device-settings.ts'
+import { usePlayingTuning, useTuneStore } from '#@/pages/library/hooks/use-auto-tune.ts'
 import { useSharingConnection } from '#@/pages/library/hooks/use-play-together.ts'
 import { usePreference } from '#@/pages/library/hooks/use-preference.ts'
 import { useRom } from '#@/pages/library/hooks/use-rom.ts'
@@ -76,6 +81,9 @@ export function PerfDetails() {
     return () => clearTimeout(timer)
   }, [copied])
 
+  const device = useDeviceSettings()
+  const tuneStore = useTuneStore()
+  const tuning = usePlayingTuning(core, rom?.id ?? '')
   const watch = getFrameWatch()
   const samples = watch?.log.latest(seconds * 1000) ?? []
   if (!watch || !emulator || !rom || samples.length < 2) {
@@ -86,10 +94,33 @@ export function PerfDetails() {
   const platformSettings = preference.emulator.platform[rom.platform]
   const ownShader = platformSettings?.shader
   const startShader = ownShader === 'inherit' || ownShader === undefined ? preference.emulator.shader || '' : ownShader
-  const shaderId = getShownShader(emulator) ?? startShader
+  const shaderId = getShownShader(emulator) ?? getLaunchedShader(emulator) ?? startShader
+  // What auto-tuning did, and the emulator's options as the game was started with them
+  const tuneSteps = getTuneSteps(core, device.core[core], startShader)
+  const tuneLevel = tuneStore.enabled ? (tuning?.level ?? 0) : 0
+  const tuned = getTunedSettings(tuneSteps, tuneLevel)
+  const defaults = Object.fromEntries(
+    (coreOptionsMap[core] ?? []).map(({ defaultOption, name, options }) => [name, defaultOption ?? options[0]]),
+  )
+  const startOptions: Record<string, string> = { ...getDeviceCoreOptions(core, device), ...tuned.coreOptions }
+  const coreOptions = Object.entries(startOptions)
+    .filter(([name, value]) => name in defaults && defaults[name] !== value)
+    .map(([name, value]) => `${name}=${value}`)
+  let autoTune = 'off'
+  if (tuneStore.enabled) {
+    autoTune =
+      tuneLevel > 0
+        ? `${tuneLevel} of ${tuneSteps.length} steps (${tuneSteps
+            .slice(0, tuneLevel)
+            .map(({ label }) => label)
+            .join(', ')})`
+        : `on, no steps (${tuneSteps.length} available)`
+  }
   const details: Details = {
     appVersion: metadata.version,
+    autoTune,
     browser: describeBrowser(navigator.userAgent, navigator.maxTouchPoints),
+    coreOptions,
     emulator: resolveConsole(rom.platform, core).emulator?.displayName ?? core,
     exact: watch.exact,
     game: getRomGoodcodes(rom).rom,

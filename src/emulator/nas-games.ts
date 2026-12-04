@@ -32,6 +32,8 @@ export function getNASCores() {
 export async function startNASGame(start: {
   controls: string
   core: string
+  /** The emulator's options as this device has them, which the server's emulator starts with */
+  coreOptions?: Record<string, string>
   linked?: boolean
   rom: string
   saveFileType?: string

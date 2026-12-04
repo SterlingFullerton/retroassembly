@@ -1,3 +1,4 @@
+import { AutoTuneSettings } from './auto-tune-settings.tsx'
 import { AutosaveSettings } from './autosave-settings.tsx'
 import { DeviceStorageSettings } from './device-storage-settings.tsx'
 import { PerfOverlaySettings } from './perf-overlay-settings.tsx'
@@ -10,6 +11,7 @@ export function PlayingSettings() {
     <div className='flex flex-col divide-y divide-(--gray-a4) *:py-5 *:first:pt-0 *:last:pb-0'>
       <AutosaveSettings />
       <ShaderSettings />
+      <AutoTuneSettings />
       <PerfOverlaySettings />
       <PlayTogetherSettings />
       <DeviceStorageSettings />

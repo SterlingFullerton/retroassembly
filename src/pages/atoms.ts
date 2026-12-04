@@ -7,4 +7,11 @@ export const preferenceAtom = atom<ResolvedPreference>()
 export const preferenceSaveFailedAtom = atom(false)
 
 /** A short message about something that just failed, shown over the page for a few seconds */
-export const noticeAtom = atom<{ id: number; message: string }>()
+export const noticeAtom = atom<{
+  /** A button beside the message, such as Undo */
+  action?: { label: string; run: () => unknown }
+  id: number
+  message: string
+  /** What it says: that something failed (the default), or simply what happened */
+  tone?: 'error' | 'info'
+}>()

@@ -121,6 +121,38 @@ export function getFrameWatch() {
   return current
 }
 
+// Each canvas's watch, shared by all who read it (the performance overlay, auto-tuning), and how many do
+const shared = new Map<HTMLCanvasElement, { users: number; watch: FrameWatch }>()
+
+/**
+ * The watch on the game on `canvas`, started if no one's watching it yet, and kept until everyone who asked for it has
+ * called their `release()`
+ */
+export function acquireFrameWatch(canvas: HTMLCanvasElement) {
+  let entry = shared.get(canvas)
+  if (!entry) {
+    entry = { users: 0, watch: watchFrames(canvas) }
+    shared.set(canvas, entry)
+  }
+  entry.users += 1
+  const held = entry
+  let released = false
+  return {
+    release() {
+      if (released) {
+        return
+      }
+      released = true
+      held.users -= 1
+      if (held.users === 0) {
+        held.watch.stop()
+        shared.delete(canvas)
+      }
+    },
+    watch: held.watch,
+  }
+}
+
 interface Renderer {
   /** The graphics chip's name as the browser gives it; some give only a general one */
   gpu?: string

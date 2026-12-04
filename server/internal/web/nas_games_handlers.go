@@ -492,6 +492,12 @@ func (s *Server) startNASGame(w http.ResponseWriter, r *http.Request, scope libr
 		writeError(w, failure.New(http.StatusBadRequest, "saveFileType must be lower-case letters and digits"))
 		return
 	}
+	// The emulator's options as the player's device has them: they're kept on each device, not with the account
+	sentOptions, sentAsObject := object["coreOptions"].(preference.Object)
+	if value, present := object["coreOptions"]; present && value != nil && !sentAsObject {
+		writeError(w, failure.New(http.StatusBadRequest, "coreOptions must be an object"))
+		return
+	}
 	linked, isBool := object["linked"].(bool)
 	if _, present := object["linked"]; present && !isBool {
 		writeError(w, failure.New(http.StatusBadRequest, "linked must be true or false"))
@@ -592,7 +598,7 @@ func (s *Server) startNASGame(w http.ResponseWriter, r *http.Request, scope libr
 		writeError(w, err)
 		return
 	}
-	bioses, options, err := s.nasSettings(r, scope, platform, core)
+	bioses, options, err := s.nasSettings(r, scope, nasStart{core: core, options: sentOptions, platform: platform})
 	if err != nil {
 		writeError(w, err)
 		return
@@ -1073,14 +1079,27 @@ func (s *Server) nasStatePicture(w http.ResponseWriter, r *http.Request, scope l
 // as their settings list them, and their settings for the emulator, such as the DS's stylus following the pointer.
 // Only the settings the app shows for the emulator are given, at the values it offers, and those that would have one
 // game take what the others need are the NAS's own (serverCoreOptions)
-func (s *Server) nasSettings(r *http.Request, scope library.Scope, platform, core string) ([]nasgames.File, map[string]string, error) {
+// nasStart is what a game on the NAS is started for: its console and emulator, and the emulator's options as the
+// player's device sent them, if it did
+type nasStart struct {
+	core     string
+	options  preference.Object
+	platform string
+}
+
+func (s *Server) nasSettings(r *http.Request, scope library.Scope, start nasStart) ([]nasgames.File, map[string]string, error) {
+	platform, core := start.platform, start.core
 	resolved, err := s.preference.Get(r.Context(), s.database, scope.User.ID, scope.LibraryOwnerID)
 	if err != nil {
 		return nil, nil, err
 	}
 	emulator, _ := resolved["emulator"].(preference.Object)
-	cores, _ := emulator["core"].(preference.Object)
-	coreSettings, _ := cores[core].(preference.Object)
+	// A device that sent its options is followed; an older one that didn't has the account's, as before
+	coreSettings := start.options
+	if coreSettings == nil {
+		cores, _ := emulator["core"].(preference.Object)
+		coreSettings, _ = cores[core].(preference.Object)
+	}
 	allowed := s.nas.coreOptions[core]
 	options := map[string]string{}
 	for key, value := range coreSettings {

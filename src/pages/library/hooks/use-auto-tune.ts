@@ -1,0 +1,91 @@
+import { useSyncExternalStore } from 'react'
+import { type GameTuning, getStartTuning, type TuneStore, tuneKey } from '#@/emulator/auto-tune.ts'
+
+// Auto-tuning's memory, kept in this browser: whether it's on, and what each game needed on this device (see
+// emulator/auto-tune.ts). And the game playing now: the tuning it started with, and any steps taken since
+
+const storageKey = 'retroassembly-auto-tune'
+
+function load(): TuneStore {
+  try {
+    const kept = JSON.parse(globalThis.localStorage?.getItem(storageKey) ?? 'null') as Partial<TuneStore> | null
+    return { enabled: kept?.enabled ?? true, games: kept?.games ?? {} }
+  } catch {
+    return { enabled: true, games: {} }
+  }
+}
+
+let store = load()
+// The game playing now, and its tuning: what its emulator is started with
+let playing: { key: string; tuning: GameTuning } | undefined
+const listeners = new Set<() => void>()
+
+function save(next: TuneStore) {
+  store = next
+  try {
+    globalThis.localStorage?.setItem(storageKey, JSON.stringify(next))
+  } catch {}
+  for (const listener of listeners) {
+    listener()
+  }
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
+
+export function getTuneStore() {
+  return store
+}
+
+/** Turns auto-tuning on or off on this device */
+export function setAutoTuneEnabled(enabled: boolean) {
+  save({ ...store, enabled })
+}
+
+/** Forgets what every game needed on this device */
+export function forgetTuning() {
+  playing = undefined
+  save({ ...store, games: {} })
+}
+
+/**
+ * The tuning `romId` plays with in `core` this time, worked out once as it starts (see getStartTuning) and kept for it,
+ * so a step up being tried is remembered as tried
+ */
+export function startTuning(core: string, romId: string) {
+  const key = tuneKey(core, romId)
+  if (playing?.key !== key) {
+    const tuning = getStartTuning(store, { core, romId }, Date.now())
+    playing = { key, tuning }
+    save({ ...store, games: { ...store.games, [key]: tuning } })
+  }
+  return playing.tuning
+}
+
+/** Sets the tuning of the game playing now, which its emulator takes when next started */
+export function setPlayingTuning(core: string, romId: string, tuning: GameTuning) {
+  const key = tuneKey(core, romId)
+  playing = { key, tuning }
+  save({ ...store, games: { ...store.games, [key]: tuning } })
+}
+
+/** Lets go of the game playing now: the next time it starts, its tuning is worked out afresh */
+export function endTuning() {
+  playing = undefined
+}
+
+/** Auto-tuning's memory, as it changes */
+export function useTuneStore() {
+  return useSyncExternalStore(subscribe, getTuneStore, getTuneStore)
+}
+
+/** The tuning `romId` plays with in `core` now, as it changes */
+export function usePlayingTuning(core: string, romId: string) {
+  const current = useTuneStore()
+  const own = current.games[tuneKey(core, romId)]
+  return playing?.key === tuneKey(core, romId) ? playing.tuning : own
+}

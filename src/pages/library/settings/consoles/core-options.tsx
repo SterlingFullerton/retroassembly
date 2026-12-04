@@ -1,6 +1,7 @@
-import { Callout, Select } from '@radix-ui/themes'
+import { Button, Callout, Select } from '@radix-ui/themes'
 import { useTranslation } from 'react-i18next'
 import type { CoreName } from '#@/constants/core.ts'
+import { resetDeviceCoreOptions, useDeviceSettings } from '#@/pages/library/hooks/device-settings.ts'
 import { usePreference } from '#@/pages/library/hooks/use-preference.ts'
 
 export function CoreOptions({
@@ -14,6 +15,8 @@ export function CoreOptions({
   const { isLoading, preference, update } = usePreference()
 
   const coreOption = preference.emulator.core[core]
+  // Kept on this device; any changed here can be put back to the app's defaults
+  const changedHere = Object.keys(useDeviceSettings().core[core] ?? {}).length > 0
 
   async function handleValueChange(name: string, value: string) {
     await update({
@@ -36,6 +39,13 @@ export function CoreOptions({
           </Callout.Icon>
           <Callout.Text>{t('settings.advancedOptionsWarning')}</Callout.Text>
         </Callout.Root>
+
+        <div className='flex flex-wrap items-center justify-between gap-2'>
+          <p className='text-xs text-(--gray-11)'>{t('settings.coreOptionsThisDevice')}</p>
+          <Button disabled={!changedHere} onClick={() => resetDeviceCoreOptions(core)} size='1' variant='soft'>
+            {t('settings.resetToDefaults')}
+          </Button>
+        </div>
 
         {/* A list: each option's name on the left and its choice on the right, in two columns on a computer */}
         <div className='mb-2 grid grid-cols-1 lg:grid-cols-2 lg:gap-x-8'>

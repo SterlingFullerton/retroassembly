@@ -28,6 +28,7 @@ import {
   switchDisc,
   takeState,
 } from '#@/emulator/adapter.ts'
+import { getTunedSettings, getTuneSteps } from '#@/emulator/auto-tune.ts'
 import {
   canKeepGames,
   canStoreGames,
@@ -52,6 +53,9 @@ import {
   useLaunchButton,
   useSpatialNavigationPaused,
 } from '#@/pages/library/atoms.ts'
+import { setLaunchedShader } from '#@/pages/library/components/emulator-portal/live-shader.ts'
+import { announceDeviceSettings } from '#@/pages/library/hooks/device-settings.ts'
+import { endTuning, startTuning, usePlayingTuning, useTuneStore } from '#@/pages/library/hooks/use-auto-tune.ts'
 import { useGamepads } from '#@/pages/library/hooks/use-gamepads.ts'
 import { useLibraryRefresh } from '#@/pages/library/hooks/use-library-refresh.ts'
 import { useRom } from '#@/pages/library/hooks/use-rom.ts'
@@ -198,7 +202,7 @@ export function useEmulatorSessionController({
   // save it came from, so a newer one from another device is fetched instead. The session is one game's, with one
   // emulator (see EmulatorSessionProvider), so it's never another game's save
   const knownGameSave = useRef<{ content?: Uint8Array; from?: string }>({})
-  const { preference, setPreference } = usePreference()
+  const { preference } = usePreference()
   // The gamepad in use, which may have buttons of its own for this console
   const gamepadId = useGamepads().gamepad?.id
   // The wake lock that keeps the screen on while playing
@@ -297,8 +301,27 @@ export function useEmulatorSessionController({
   } = useMemo(() => resolveConsole(rom.platform, core), [rom.platform, core])
 
   const platformShader = preference.emulator.platform[rom.platform].shader
-  const shader =
+  const chosenShader =
     platformShader === 'inherit' ? preference.emulator.shader : (platformShader ?? preference.emulator.shader)
+
+  // Auto-tuning: the settings this game needed on this device to keep full speed, over the player's (see auto-tune.ts).
+  // Worked out as the game's page opens, and changed as steps are taken while it plays
+  useEffect(() => {
+    startTuning(core, rom.id)
+    return endTuning
+  }, [core, rom.id])
+  const tuneStore = useTuneStore()
+  const tuning = usePlayingTuning(core, rom.id)
+  const chosenCoreOptions = preference.emulator.core[core]
+  const tuned = useMemo(
+    () =>
+      getTunedSettings(
+        getTuneSteps(core, chosenCoreOptions, chosenShader || ''),
+        tuneStore.enabled ? (tuning?.level ?? 0) : 0,
+      ),
+    [core, chosenCoreOptions, chosenShader, tuneStore.enabled, tuning?.level],
+  )
+  const shader = tuned.shaderOff ? '' : chosenShader
 
   // What the emulator is given depends on the game's files, by name and id, not on the objects the page's data holds
   // them in: the page's data is fetched afresh while a game runs (when an upload ends, say), and a game made anew
@@ -368,7 +391,7 @@ export function useEmulatorSessionController({
         // A larger audio buffer keeps sound from crackling when a frame takes too long
         ...(launchProfile.audioLatency ? { audio_latency: launchProfile.audioLatency } : {}),
       },
-      retroarchCoreConfig: preference.emulator.core[core],
+      retroarchCoreConfig: { ...preference.emulator.core[core], ...tuned.coreOptions },
       rom: romObject,
       shader,
       // The game's own save is named as this emulator names it, and put in place at launch. Nostalgist's types only list
@@ -391,6 +414,7 @@ export function useEmulatorSessionController({
       multiDisc,
       saveFileType,
       download,
+      tuned,
     ],
   )
 
@@ -432,6 +456,7 @@ export function useEmulatorSessionController({
         ...options,
         retroarchConfig: { ...options.retroarchConfig, video_swap_interval: 1 },
       })
+      setLaunchedShader(prepared, options.shader || '')
       // Ready only after the player left the game, or its settings changed: let go, rather than kept for as long as the
       // tab is open
       if (currentKey.current !== preparedKey) {
@@ -934,24 +959,9 @@ export function useEmulatorSessionController({
         setLaunched(false)
         setPlaying(undefined)
       }
-      // Shaders picked in the pause menu, saved already, now in the page's settings too, for the next game started
-      const shaders = Object.entries(takeDeferredShaders())
-      if (shaders.length > 0) {
-        setPreference(
-          (current) =>
-            current && {
-              ...current,
-              emulator: {
-                ...current.emulator,
-                platform: {
-                  ...current.emulator.platform,
-                  ...Object.fromEntries(
-                    shaders.map(([platform, shader]) => [platform, { ...current.emulator.platform[platform], shader }]),
-                  ),
-                },
-              },
-            },
-        )
+      // Shaders picked in the pause menu, kept on this device already, now in the page's settings too, for the next game
+      if (Object.keys(takeDeferredShaders()).length > 0) {
+        announceDeviceSettings()
       }
       // Otherwise the browser would keep the shut-down emulator, and the game in its memory, for as long as the page is open
       disconnectOnScreenGamepad(gamepad.current)

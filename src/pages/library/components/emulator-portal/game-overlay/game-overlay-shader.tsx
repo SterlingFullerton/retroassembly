@@ -1,14 +1,14 @@
 import { clsx } from 'clsx'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { client } from '#@/api/client.ts'
 import { orderedShaders } from '#@/consoles/shaders.ts'
 import type { PlatformName } from '#@/constants/platform.ts'
 import { defaultPreference, type Preference } from '#@/constants/preference.ts'
 import { deferShader } from '#@/pages/library/components/emulator-portal/deferred-shaders.ts'
 import { useSession } from '#@/pages/library/components/emulator-portal/emulator-session-provider.tsx'
-import { showLook } from '#@/pages/library/components/emulator-portal/live-shader.ts'
+import { getLaunchedShader, showLook } from '#@/pages/library/components/emulator-portal/live-shader.ts'
 import { ShaderBar } from '#@/pages/library/components/shader-bar.tsx'
+import { saveDeviceSettings } from '#@/pages/library/hooks/device-settings.ts'
 import { useSharing } from '#@/pages/library/hooks/use-play-together.ts'
 import { usePreference } from '#@/pages/library/hooks/use-preference.ts'
 import { useRom } from '#@/pages/library/hooks/use-rom.ts'
@@ -37,6 +37,10 @@ export function getGameShader(emulator: object, preference: Preference, platform
   const picked = getShownShader(emulator)
   if (picked !== undefined) {
     return picked
+  }
+  const launched = getLaunchedShader(emulator)
+  if (launched !== undefined) {
+    return launched
   }
   const own = preference.emulator.platform[platform as PlatformName]?.shader
   return own === 'inherit' || own === undefined ? preference.emulator.shader || '' : own || ''
@@ -125,18 +129,10 @@ export function GameOverlayShader() {
     setStatus('idle')
     peek()
     const saved = inherit ? 'inherit' : looks[lookIndex].id
-    // Saved on the server only: the settings in the page are what the running game was started with, and changing them
-    // would have the page prepare a fresh emulator in its place, leaving the menu's buttons on one that isn't running.
-    // Leaving the game puts it in them (see deferred-shaders.ts)
-    try {
-      await client.preference.$post({ json: { emulator: { platform: { [platform]: { shader: saved } } } } })
-    } catch {
-      // Shown on the game, but not kept for the next one: said with the alert beside the name
-      if (attempt === applying.current) {
-        setStatus('failed')
-      }
-      return
-    }
+    // Kept on this device at once, but quietly: the settings in the page are what the running game was started with,
+    // and changing them would have the page prepare a fresh emulator in its place, leaving the menu's buttons on one
+    // that isn't running. Leaving the game puts it in them (see deferred-shaders.ts)
+    saveDeviceSettings({ emulator: { platform: { [platform]: { shader: saved } } } }, { quiet: true })
     deferShader(platform, saved)
   }
 

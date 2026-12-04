@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router'
 import { resolveConsole } from '#@/consoles/registry.ts'
 import { goesFullscreen } from '#@/constants/preference.ts'
 import { failureWordsFor, getNASCores, startNASGame } from '#@/emulator/nas-games.ts'
+import { getDeviceCoreOptions } from '#@/pages/library/hooks/device-settings.ts'
 import { usePreference } from '#@/pages/library/hooks/use-preference.ts'
 import { closeSound, readySound } from '#@/pages/library/join/sound.ts'
 import { routes } from '#@/pages/routes.ts'
@@ -74,8 +75,14 @@ export function useServerStart(rom: { id: string; platform: string }, enabled = 
       // An emulator that keeps its own save, such as the DS's, keeps it in a file of its own kind
       const code = await startNASGame(
         linked
-          ? { controls, core, linked, rom: rom.id }
-          : { controls, core, rom: rom.id, saveFileType: resolved.saveFileType },
+          ? { controls, core, coreOptions: getDeviceCoreOptions(core), linked, rom: rom.id }
+          : {
+              controls,
+              core,
+              coreOptions: getDeviceCoreOptions(core),
+              rom: rom.id,
+              saveFileType: resolved.saveFileType,
+            },
       )
       // Whoever starts it joins first, and is its first player. The join page drops the code from the address once it
       // has it, so going back to it doesn't join again

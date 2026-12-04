@@ -1,6 +1,6 @@
 import { clsx } from 'clsx'
 import { type ReactNode, useEffect, useEffectEvent, useState } from 'react'
-import { getFrameWatch, readSystem, type SystemReading, watchFrames } from '#@/emulator/perf-monitor.ts'
+import { getFrameWatch, readSystem, type SystemReading, acquireFrameWatch } from '#@/emulator/perf-monitor.ts'
 import { formatFps, formatMegabytes, formatMilliseconds, formatPercent } from '#@/emulator/perf-report.ts'
 import { type FrameBar, frameBars, frameBudget, type FrameSummary, summarizeFrames } from '#@/emulator/perf.ts'
 import { getStreamRows, type StreamStats } from '#@/emulator/stream-stats.ts'
@@ -190,7 +190,7 @@ export function PerfReadout() {
     if (!watching || !emulator) {
       return
     }
-    const started = watchFrames(emulator.getCanvas())
+    const { release, watch: started } = acquireFrameWatch(emulator.getCanvas())
     applyPaused()
     const timer = setInterval(() => {
       const summary = summarizeFrames(started.log.latest(summaryWindow))
@@ -202,7 +202,7 @@ export function PerfReadout() {
     }, refreshEvery)
     return () => {
       clearInterval(timer)
-      started.stop()
+      release()
       setReading(undefined)
     }
   }, [watching, emulator])

@@ -129,3 +129,16 @@ export function showClearPicture(emulator: Pick<Nostalgist, 'getEmscriptenFS' | 
   fs.writeFile(lookPreset, 'shaders = 1\nshader0 = lib/clear.glsl\nfilter_linear0 = false\n')
   emulator.sendCommand('SHADER_NEXT')
 }
+
+// The shader each emulator was started with, which auto-tuning may have turned off (see auto-tune.ts)
+const launchedShaders = new WeakMap<object, string>()
+
+/** Notes the shader `emulator` was started with: its id, or '' for none */
+export function setLaunchedShader(emulator: object, shader: string) {
+  launchedShaders.set(emulator, shader)
+}
+
+/** The shader `emulator` was started with, when that's known */
+export function getLaunchedShader(emulator: object) {
+  return launchedShaders.get(emulator)
+}

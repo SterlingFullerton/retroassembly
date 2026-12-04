@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { coreDisplayNameMap, coreOptionsMap } from '#@/constants/core.ts'
 import { useSession } from '#@/pages/library/components/emulator-portal/emulator-session-provider.tsx'
 import { useGameOverlay } from '#@/pages/library/components/emulator-portal/hooks/use-game-overlay.ts'
+import { resetDeviceCoreOptions, useDeviceSettings } from '#@/pages/library/hooks/device-settings.ts'
 import { usePreference } from '#@/pages/library/hooks/use-preference.ts'
 
 // The emulator's options in the pause menu, the same as Settings, Consoles has them for this console: each changed here
@@ -27,6 +28,17 @@ export function GameOverlayEmulatorOptions() {
   const options = coreOptionsMap[coreName] ?? []
   const saved = preference.emulator.core[coreName]
   const changed = Object.keys(pending).length
+  // Options changed on this device, which can be put back to the app's defaults
+  const changedHere = Object.keys(useDeviceSettings().core[coreName] ?? {}).length > 0
+
+  async function resetToDefaults() {
+    setPending({})
+    await restartInPlace(() => {
+      resetDeviceCoreOptions(coreName)
+      return Promise.resolve()
+    })
+    await hide()
+  }
 
   function valueOf(name: string, defaultOption: string | undefined, choices: string[]) {
     return pending[name] ?? saved?.[name] ?? defaultOption ?? choices[0]
@@ -112,6 +124,21 @@ export function GameOverlayEmulatorOptions() {
           )
         })}
       </div>
+      {changedHere && changed === 0 ? (
+        <div className='flex'>
+          <button
+            className={clsx(pill, 'border-white/40 text-white hover:bg-white/15')}
+            data-sn-enabled
+            data-sn-focus-style={arrowFocusStyle}
+            disabled={restarting}
+            onClick={resetToDefaults}
+            type='button'
+          >
+            {restarting ? <span className='icon-[svg-spinners--180-ring] size-4' /> : null}
+            {t('settings.resetToDefaults')}
+          </button>
+        </div>
+      ) : null}
       {/* Kept in sight at the foot of the panel while there are changes, wherever in the list they were made */}
       {changed > 0 ? (
         <div className='sticky bottom-0 z-10 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-neutral-800 p-3 shadow-[0_-8px_24px_rgba(0,0,0,0.45)]'>
