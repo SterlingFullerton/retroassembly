@@ -7,6 +7,7 @@ import { resolveConsole } from '#@/consoles/registry.ts'
 import { goesFullscreen } from '#@/constants/preference.ts'
 import { followVolume } from '#@/emulator/audio.ts'
 import { getPictureLayout, type PictureArea } from '#@/emulator/game-picture.ts'
+import { guestLookStyle } from '#@/emulator/guest-look.ts'
 import { failureWordsFor, isGameGone, isNASCode, stopNASGame } from '#@/emulator/nas-games.ts'
 import { connectGuestOnScreenGamepad } from '#@/emulator/on-screen-gamepad.ts'
 import { findInvitation, getWaysIn, listOpenGames, type OpenGame } from '#@/emulator/play-together-signal.ts'
@@ -26,6 +27,7 @@ import { useGlobalLoaderData } from '#@/pages/hooks/use-global-loader-data.ts'
 import { useGameJoined, useSpatialNavigationPaused } from '#@/pages/library/atoms.ts'
 import { TestSessionProvider } from '#@/pages/library/components/emulator-portal/emulator-session-provider.tsx'
 import { ConsoleControls } from '#@/pages/library/components/emulator-portal/game-overlay/console-controls.tsx'
+import { useGuestLook } from '#@/pages/library/components/emulator-portal/game-overlay/guest-look-picker.tsx'
 import {
   readoutBox,
   Row,
@@ -639,6 +641,7 @@ export default function JoinPage() {
     return () => abortController.abort()
   }, [showControls])
   const layout = getPictureLayout(area, showControls ? room : undefined)
+  const guestLook = useGuestLook()
 
   // The game's sound plays as loud as the volume in the pause menu's settings, the same one games on this device use.
   // Where a video's volume can't be set, the sound plays through an AudioContext, which follows it by itself
@@ -655,6 +658,7 @@ export default function JoinPage() {
   // The game's console, where the host said: its keys are the ones the player plays it with in the browser, and its
   // controller is drawn with them in a NAS game's menu. Otherwise the shared keys play the standard buttons
   const platform = found?.invitation.platform
+  const lookStyle = guestLookStyle(guestLook, platform)
   const core = found?.invitation.core
   const gameConsole = useMemo(() => (platform && core ? findConsole(platform, core) : undefined), [platform, core])
   const ownKeys = platform
@@ -981,6 +985,10 @@ export default function JoinPage() {
           ref={video}
           style={layout?.video}
         />
+        {/* This player's own look over the game's clean picture, once it's known where the picture is */}
+        {layout && lookStyle ? (
+          <div className='pointer-events-none absolute inset-0' data-testid='guest-look' style={lookStyle} />
+        ) : null}
       </div>
 
       {showControls && found ? (

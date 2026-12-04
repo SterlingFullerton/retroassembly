@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 
@@ -80,6 +81,11 @@ func (s *Server) importRom(ctx context.Context, scope library.Scope, platform, p
 		"", false, platform)
 	if err != nil {
 		return "", err
+	}
+	// A file whose content was stored already (another game's, or the same game's added before) isn't moved: it's
+	// let go, as an upload is, so it isn't added again the next time
+	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+		log.Printf("import: %s was added but couldn't be removed: %v", path, err)
 	}
 	id, _ := rom.Get("id").(string)
 	return id, nil

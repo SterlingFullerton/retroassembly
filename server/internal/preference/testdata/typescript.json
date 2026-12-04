@@ -125,6 +125,7 @@
           },
           "fullscreen": "auto",
           "playTogether": {
+            "guestLook": "off",
             "pauseForEveryone": true,
             "resumeCountdown": 3
           },
@@ -418,6 +419,7 @@
           },
           "fullscreen": "auto",
           "playTogether": {
+            "guestLook": "off",
             "pauseForEveryone": true,
             "resumeCountdown": 3
           },
@@ -715,6 +717,7 @@
           },
           "fullscreen": "auto",
           "playTogether": {
+            "guestLook": "off",
             "pauseForEveryone": true,
             "resumeCountdown": 3
           },
@@ -1012,6 +1015,7 @@
           },
           "fullscreen": "auto",
           "playTogether": {
+            "guestLook": "off",
             "pauseForEveryone": true,
             "resumeCountdown": 3
           },
@@ -1309,6 +1313,7 @@
           },
           "fullscreen": "auto",
           "playTogether": {
+            "guestLook": "off",
             "pauseForEveryone": true,
             "resumeCountdown": 3
           },
@@ -1607,6 +1612,7 @@
           },
           "fullscreen": "auto",
           "playTogether": {
+            "guestLook": "off",
             "pauseForEveryone": true,
             "resumeCountdown": 3
           },
@@ -1905,6 +1911,7 @@
           },
           "fullscreen": "auto",
           "playTogether": {
+            "guestLook": "off",
             "pauseForEveryone": true,
             "resumeCountdown": 3
           },
@@ -2204,6 +2211,7 @@
           },
           "fullscreen": "auto",
           "playTogether": {
+            "guestLook": "off",
             "pauseForEveryone": true,
             "resumeCountdown": 3
           },
@@ -2479,6 +2487,7 @@
           },
           "fullscreen": "auto",
           "playTogether": {
+            "guestLook": "off",
             "pauseForEveryone": true,
             "resumeCountdown": 3
           },
@@ -2790,6 +2799,7 @@
           },
           "fullscreen": "auto",
           "playTogether": {
+            "guestLook": "off",
             "pauseForEveryone": true,
             "resumeCountdown": 3
           },
@@ -3092,6 +3102,7 @@
           },
           "fullscreen": "auto",
           "playTogether": {
+            "guestLook": "off",
             "pauseForEveryone": true,
             "resumeCountdown": 3
           },
@@ -3389,6 +3400,7 @@
           },
           "fullscreen": "auto",
           "playTogether": {
+            "guestLook": "off",
             "pauseForEveryone": true,
             "resumeCountdown": 3
           },

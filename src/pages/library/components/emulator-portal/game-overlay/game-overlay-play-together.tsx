@@ -1,4 +1,5 @@
 import { clsx } from 'clsx'
+import { attemptAsync, delay } from 'es-toolkit'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { resolveConsole } from '#@/consoles/registry.ts'
@@ -12,7 +13,10 @@ import {
 } from '#@/emulator/play-together-session.ts'
 import { useEmulatorLaunched } from '#@/pages/library/atoms.ts'
 import { useSession } from '#@/pages/library/components/emulator-portal/emulator-session-provider.tsx'
+import { getGameShader } from '#@/pages/library/components/emulator-portal/game-overlay/game-overlay-shader.tsx'
+import { showLook } from '#@/pages/library/components/emulator-portal/live-shader.ts'
 import { useSharing } from '#@/pages/library/hooks/use-play-together.ts'
+import { usePreference } from '#@/pages/library/hooks/use-preference.ts'
 import { useRom } from '#@/pages/library/hooks/use-rom.ts'
 import { getRomGoodcodes } from '#@/utils/client/library.ts'
 
@@ -38,6 +42,56 @@ export function PlayTogetherLifetime() {
       return stopSharing
     }
   }, [launched])
+  return null
+}
+
+/** Whether the host's shader is off for now, as it is while anyone's joined: their picture is what guests are sent */
+export function useClearForGuests() {
+  const sharing = useSharing()
+  return sharing.stage === 'sharing' && sharing.guests.length > 0
+}
+
+/**
+ * Turns the host's shader off while anyone's joined, and back on once they've all gone. A shader's fine lines, scaled
+ * down to be sent, come out as stripes on a guest's screen, and each guest has their own look instead (see
+ * guest-look.ts). A game restarted in place starts with its shader again, and has it turned off again
+ */
+export function ClearPictureForGuests() {
+  const clear = useClearForGuests()
+  const { emulator } = useSession()
+  const rom = useRom()
+  const { preference } = usePreference()
+  const latest = useRef(preference)
+  useEffect(() => {
+    latest.current = preference
+  }, [preference])
+  const platform = rom?.platform
+  useEffect(() => {
+    if (!clear || !emulator || !platform || !getGameShader(emulator, latest.current, platform)) {
+      return
+    }
+    let over = false
+    async function turnOff() {
+      // A game restarted in place takes a moment before it can change shaders
+      for (let tries = 0; tries < 40; tries += 1) {
+        const status = emulator?.getStatus()
+        if (over || status === 'running' || status === 'paused') {
+          break
+        }
+        await delay(250)
+      }
+      if (!over && emulator) {
+        await attemptAsync(() => showLook(emulator, ''))
+      }
+    }
+    // oxlint-disable-next-line typescript/no-floating-promises -- it answers for its own failures
+    turnOff()
+    return () => {
+      over = true
+      // oxlint-disable-next-line typescript/no-floating-promises -- a game that's gone has nothing to show it on
+      attemptAsync(() => showLook(emulator, getGameShader(emulator, latest.current, platform)))
+    }
+  }, [clear, emulator, platform])
   return null
 }
 

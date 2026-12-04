@@ -7,6 +7,7 @@ import type { PadKeys } from '#@/input/pad.ts'
 import { GameInputMessageItem } from '#@/pages/library/components/emulator-portal/game-overlay/game-input-message-item.tsx'
 import { PerfOverlaySwitch } from '#@/pages/library/components/emulator-portal/game-overlay/game-overlay-settings.tsx'
 import { GameOverlayVolume } from '#@/pages/library/components/emulator-portal/game-overlay/game-overlay-volume.tsx'
+import { GuestLookPicker } from '#@/pages/library/components/emulator-portal/game-overlay/guest-look-picker.tsx'
 import { PadView } from '#@/pages/library/components/emulator-portal/game-overlay/keyboard-pad.tsx'
 import {
   FitToWidth,
@@ -464,6 +465,7 @@ export function GuestPauseMenu({
                   <GameOverlayVolume />
                 </div>
               </section>
+              <GuestLookPicker />
               <PerfOverlaySwitch />
               <FullscreenSwitch />
             </div>

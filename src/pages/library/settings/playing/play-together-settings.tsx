@@ -2,6 +2,7 @@ import { Select, Switch } from '@radix-ui/themes'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { defaultPreference } from '#@/constants/preference.ts'
+import { guestLooks, isGuestLook } from '#@/emulator/guest-look.ts'
 import { usePreference } from '#@/pages/library/hooks/use-preference.ts'
 import { routes } from '#@/pages/routes.ts'
 import { SettingsTitle } from '../settings-title.tsx'
@@ -16,8 +17,9 @@ const countdowns = [0, 3, 5]
 export function PlayTogetherSettings() {
   const { t } = useTranslation()
   const { isLoading, preference, update } = usePreference()
-  const { pauseForEveryone, resumeCountdown } =
-    preference.emulator.playTogether ?? defaultPreference.emulator.playTogether
+  const playTogether = preference.emulator.playTogether ?? defaultPreference.emulator.playTogether
+  const { pauseForEveryone, resumeCountdown } = playTogether
+  const guestLook = playTogether.guestLook ?? 'off'
 
   return (
     <div>
@@ -60,6 +62,29 @@ export function PlayTogetherSettings() {
             </Select.Root>
           </SettingsTitle>
           <div className='text-xs text-(--gray-11)'>{t('playTogether.resumeCountdownNote')}</div>
+        </div>
+        <div>
+          <SettingsTitle className='mb-0 justify-between text-base font-normal'>
+            {t('playTogether.look')}
+            <Select.Root
+              onValueChange={async (value) => {
+                if (isGuestLook(value)) {
+                  await update({ emulator: { playTogether: { guestLook: value } } })
+                }
+              }}
+              value={guestLook}
+            >
+              <Select.Trigger disabled={isLoading} />
+              <Select.Content>
+                {guestLooks.map((look) => (
+                  <Select.Item key={look} value={look}>
+                    {t(`playTogether.looks.${look}`)}
+                  </Select.Item>
+                ))}
+              </Select.Content>
+            </Select.Root>
+          </SettingsTitle>
+          <div className='text-xs text-(--gray-11)'>{t('playTogether.lookNote')}</div>
         </div>
       </div>
     </div>

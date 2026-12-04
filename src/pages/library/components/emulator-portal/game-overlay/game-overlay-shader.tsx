@@ -2,50 +2,23 @@ import { clsx } from 'clsx'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { client } from '#@/api/client.ts'
-import { shadersRepository } from '#@/consoles/assets.ts'
 import { orderedShaders } from '#@/consoles/shaders.ts'
+import type { PlatformName } from '#@/constants/platform.ts'
+import type { Preference } from '#@/constants/preference.ts'
 import { deferShader } from '#@/pages/library/components/emulator-portal/deferred-shaders.ts'
 import { useSession } from '#@/pages/library/components/emulator-portal/emulator-session-provider.tsx'
+import { showLook } from '#@/pages/library/components/emulator-portal/live-shader.ts'
 import { ShaderBar } from '#@/pages/library/components/shader-bar.tsx'
+import { useSharing } from '#@/pages/library/hooks/use-play-together.ts'
 import { usePreference } from '#@/pages/library/hooks/use-preference.ts'
 import { useRom } from '#@/pages/library/hooks/use-rom.ts'
-import { toCDNCacheUrl } from '#@/utils/isomorphic/cdn.ts'
 
 // Switching shaders live in the pause menu
-
-// Where RetroArch looks for the shaders it steps through with SHADER_NEXT and SHADER_PREV (video_shader_dir)
-const cycleDirectory = '/home/web_user/retroarch/bundle/shaders'
-const repository = `https://cdn.jsdelivr.net/gh/${shadersRepository.repository}@${shadersRepository.version}/`
 
 interface Look {
   id: string
   name: string
 }
-
-function mkdirs(fs: any, directory: string) {
-  let current = ''
-  for (const part of directory.split('/').filter(Boolean)) {
-    current += `/${part}`
-    try {
-      fs.mkdir(current)
-    } catch {}
-  }
-}
-
-async function fetchText(path: string) {
-  const response = await fetch(toCDNCacheUrl(repository + path))
-  if (!response.ok) {
-    throw new Error(`${response.status} ${path}`)
-  }
-  return response.text()
-}
-
-// The file RetroArch is pointed at: the only preset in its shader folder, so SHADER_NEXT always loads it again, whatever
-// it loaded before. A look is shown by writing its preset here and sending SHADER_NEXT: nothing depends on counting
-const lookPreset = `${cycleDirectory}/look.glslp`
-
-// The shader files already put in each emulator
-const writtenFiles = new WeakMap<object, Set<string>>()
 
 // The look each running emulator shows, once changed here: the menu is made afresh each time it opens, and the settings
 // in the page still say the one the game started with
@@ -56,34 +29,17 @@ export function getShownShader(emulator: object) {
   return shownLooks.get(emulator)?.id
 }
 
-/** Puts a look's preset, and the shader files it names (in lib/, beside it), in the emulator's file system */
-async function writeLook(fs: any, written: Set<string>, look: Look) {
-  async function writeFile(path: string) {
-    if (written.has(path)) {
-      return
-    }
-    const target = `${cycleDirectory}/lib/${path}`
-    mkdirs(fs, target.slice(0, target.lastIndexOf('/')))
-    fs.writeFile(target, await fetchText(path))
-    written.add(path)
+/**
+ * The shader the game `emulator` runs shows: the one last picked in the pause menu, else the console's own in `preference`,
+ * else the one for all consoles. '' for none
+ */
+export function getGameShader(emulator: object, preference: Preference, platform: string) {
+  const picked = getShownShader(emulator)
+  if (picked !== undefined) {
+    return picked
   }
-  // No shader is libretro's plain one, with square pixels
-  let preset = 'shaders = 1\nshader0 = lib/stock.glsl\nfilter_linear0 = false\n'
-  if (look.id) {
-    const folder = look.id.slice(0, look.id.lastIndexOf('/') + 1)
-    const original = await fetchText(`${look.id}.glslp`)
-    const files: string[] = []
-    preset = original.replaceAll(/^(?<key>\s*shader\d+\s*=\s*)"?(?<file>[^"\n]+?)"?\s*$/gmu, (...match) => {
-      const { file, key } = match.at(-1) as Record<string, string>
-      const path = folder + file.trim()
-      files.push(path)
-      return `${key}"lib/${path}"`
-    })
-    await Promise.all(files.map((file) => writeFile(file)))
-  } else {
-    await writeFile('stock.glsl')
-  }
-  fs.writeFile(lookPreset, preset)
+  const own = preference.emulator.platform[platform as PlatformName]?.shader
+  return own === 'inherit' || own === undefined ? preference.emulator.shader || '' : own || ''
 }
 
 /**
@@ -96,6 +52,9 @@ export function GameOverlayShader() {
   const { emulator } = useSession()
   const rom = useRom()
   const { preference } = usePreference()
+  const sharing = useSharing()
+  // Off while anyone's joined (see ClearPictureForGuests), and kept as it is until they've gone
+  const clearForGuests = sharing.stage === 'sharing' && sharing.guests.length > 0
   const platform = rom?.platform
   const own = preference.emulator.platform[platform]?.shader
   const forAll = preference.emulator.shader || ''
@@ -149,14 +108,9 @@ export function GameOverlayShader() {
     }
     applying.current += 1
     const attempt = applying.current
-    let written = writtenFiles.get(emulator)
-    if (!written) {
-      written = new Set()
-      writtenFiles.set(emulator, written)
-    }
     setStatus('loading')
     try {
-      await writeLook(emulator.getEmscriptenFS(), written, looks[lookIndex])
+      await showLook(emulator, looks[lookIndex].id)
     } catch {
       setStatus('failed')
       return
@@ -165,7 +119,6 @@ export function GameOverlayShader() {
     if (attempt !== applying.current) {
       return
     }
-    emulator.sendCommand('SHADER_NEXT')
     shownLooks.set(emulator, { id: looks[lookIndex].id, inherited: inherit })
     setStatus('idle')
     peek()
@@ -186,6 +139,9 @@ export function GameOverlayShader() {
   }
 
   function step(direction: -1 | 1) {
+    if (clearForGuests) {
+      return
+    }
     indexRef.current = (indexRef.current + direction + looks.length) % looks.length
     setIndex(indexRef.current)
     setInherited(false)
@@ -196,6 +152,9 @@ export function GameOverlayShader() {
 
   // Back to the shader for all consoles
   async function reset() {
+    if (clearForGuests) {
+      return
+    }
     clearTimeout(applyTimer.current)
     indexRef.current = Math.max(
       0,
@@ -231,7 +190,7 @@ export function GameOverlayShader() {
           className='game-overlay-shader-reset flex h-8 items-center gap-1.5 rounded-full border border-solid border-white bg-black/30 px-3 text-xs text-white transition-colors hover:bg-white/15 disabled:pointer-events-none disabled:opacity-40'
           data-sn-enabled
           data-sn-focus-style={JSON.stringify({ backgroundColor: 'rgba(255, 255, 255, 0.2)', borderRadius: '16px' })}
-          disabled={inherited}
+          disabled={inherited || clearForGuests}
           onClick={reset}
           title={t('settings.shaderSameAsAll')}
           type='button'
@@ -240,8 +199,10 @@ export function GameOverlayShader() {
           {t('common.reset')}
         </button>
       </div>
+      {clearForGuests ? <p className='text-sm text-white/70'>{t('playTogether.shaderOffWhileJoined')}</p> : null}
       <div
         className={clsx(
+          clearForGuests && 'opacity-50',
           'game-overlay-shader flex w-full flex-col rounded-3xl border border-solid border-white bg-black/30 p-1.5 text-white',
           'transition-colors duration-300 has-[button[data-sn-adjust]:focus]:bg-white/20',
         )}

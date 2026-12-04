@@ -110,6 +110,7 @@
         "https://cdn.jsdelivr.net/gh/Mattersons/es-theme-neutral@c9b38e7265d680d3da68e96df1bc2ed1cfefb79f/systems/logo/tecmo.svg"
       ],
       "shaders": [
+        "https://cdn.jsdelivr.net/gh/libretro/glsl-shaders@468f67b6f6788e2719d1dd28dfb2c9b7c3db3cc7/stock.glsl",
         "https://cdn.jsdelivr.net/gh/libretro/glsl-shaders@468f67b6f6788e2719d1dd28dfb2c9b7c3db3cc7/anti-aliasing/fxaa.glslp",
         "https://cdn.jsdelivr.net/gh/libretro/glsl-shaders@468f67b6f6788e2719d1dd28dfb2c9b7c3db3cc7/anti-aliasing/shaders/fxaa.glsl",
         "https://cdn.jsdelivr.net/gh/libretro/glsl-shaders@468f67b6f6788e2719d1dd28dfb2c9b7c3db3cc7/crt/crt-aperture.glslp",
@@ -2438,10 +2439,6 @@
         }
       },
       "fullscreen": "auto",
-      "playTogether": {
-        "pauseForEveryone": true,
-        "resumeCountdown": 3
-      },
       "platform": {
         "arcade": {
           "bioses": [],
@@ -2647,6 +2644,11 @@
           "rewindEnabled": false,
           "shader": "inherit"
         }
+      },
+      "playTogether": {
+        "guestLook": "off",
+        "pauseForEveryone": true,
+        "resumeCountdown": 3
       },
       "shader": "",
       "videoSmooth": false

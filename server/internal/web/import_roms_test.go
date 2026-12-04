@@ -59,6 +59,28 @@ func TestImportRoms(t *testing.T) {
 		t.Fatalf("not in the games folder: %v", err)
 	}
 
+	// The same content again, under another name: added, its file stored once, and the copy let go
+	twin := filepath.Join(staging, "Puzzle Game (Europe).cso")
+	if err := os.WriteFile(twin, []byte("a compressed disc"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var again []ImportedRom
+	if err := api.server.ImportRoms(context.Background(), "psp", []string{twin}, func(result ImportedRom) {
+		again = append(again, result)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(again) != 1 || again[0].Err != nil {
+		t.Fatalf("again %+v", again)
+	}
+	if _, err := os.Stat(twin); !os.IsNotExist(err) {
+		t.Fatalf("the copy was left in the staging folder: %v", err)
+	}
+	var twinFileID string
+	if err := api.database.QueryRow(`SELECT file_id FROM roms WHERE id = ?`, again[0].ID).Scan(&twinFileID); err != nil || twinFileID != fileID {
+		t.Fatalf("file %q, not the stored %q: %v", twinFileID, fileID, err)
+	}
+
 	if err := api.server.ImportRoms(context.Background(), "nope", []string{game}, func(ImportedRom) {}); err == nil {
 		t.Fatal("an unknown platform was accepted")
 	}

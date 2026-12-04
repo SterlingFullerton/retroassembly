@@ -7,7 +7,7 @@ import { Gamepad } from '#@/utils/client/gamepad.ts'
 import { useGameOverlay } from '../hooks/use-game-overlay.ts'
 import { GameOverlayContent } from './game-overlay-content.tsx'
 import { GameOverlayController } from './game-overlay-controller.tsx'
-import { PlayTogetherLifetime } from './game-overlay-play-together.tsx'
+import { ClearPictureForGuests, PlayTogetherLifetime } from './game-overlay-play-together.tsx'
 import { GameOverlayVirtualGamepad } from './game-overlay-virtual-gamepad.tsx'
 import { GameRotation } from './game-rotation.ts'
 import { HostSeatKeys } from './host-seat-keys.ts'
@@ -58,6 +58,7 @@ export function GameOverlay() {
   return (
     <>
       <PlayTogetherLifetime />
+      <ClearPictureForGuests />
       <GameRotation />
       <HostSeatKeys />
       <SharedPauseHost />
