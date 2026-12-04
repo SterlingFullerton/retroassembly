@@ -45,6 +45,8 @@ export interface ResolvedConsole {
   emulator: (typeof emulators)[CoreName]
   hints: HintsKind
   keyboard: KeyboardKind
+  /** How many play a game together: the controllers the console takes (see ConsoleDefinition.players) */
+  players: number
   /** The extension of the game's own save as the emulator writes it */
   saveFileType: string
   launch: {
@@ -89,6 +91,7 @@ export function resolveConsole(platform: string, core: string): ResolvedConsole 
       stickAxes: launch.stickAxes ?? null,
       threads: Boolean(launch.threads),
     },
+    players: definition?.players ?? 1,
     saveFileType: (emulator as EmulatorDefinition | undefined)?.saveFileType ?? 'srm',
     saveFolder: (emulator as EmulatorDefinition | undefined)?.saveFolder ?? null,
   }

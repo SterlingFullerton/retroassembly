@@ -299,6 +299,8 @@ export interface HostOptions {
    * taken), and when they leave or can't be reached at all
    */
   onGuest?: (connected: boolean, player?: number) => void
+  /** How many guests the console has controllers for: the guest plays as player 2 up to this many plus one */
+  places?: number
   /** The address this browser reaches the server from, where the guest can probably reach it too */
   reachableAt?: string
 }
@@ -308,7 +310,7 @@ export interface HostOptions {
  * player. `offer()` is the text for the guest, and `accept()` takes the text they give back. `close()` ends it and takes
  * the guest's controller away
  */
-export function hostGame({ canvas, emulator, iceServers = [], onGuest, reachableAt }: HostOptions) {
+export function hostGame({ canvas, emulator, iceServers = [], onGuest, places, reachableAt }: HostOptions) {
   const connection = new RTCPeerConnection({ iceServers })
   // The picture alone, copied off the canvas. Should the emulator draw where that can't be seen, the whole canvas is
   // sent instead, with where the picture is in it
@@ -424,7 +426,7 @@ export function hostGame({ canvas, emulator, iceServers = [], onGuest, reachable
     const state = connection.connectionState
     if (state === 'connected' && !joined) {
       joined = true
-      detachGamepad = attachPlayerGamepad(emulator, gamepad)
+      detachGamepad = attachPlayerGamepad(emulator, gamepad, places)
       onGuest?.(true, detachGamepad ? gamepad.index + 1 : undefined)
       clearInterval(checkCopy)
       checkCopy = setInterval(checkCopying, checkEvery)

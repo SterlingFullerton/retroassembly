@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { afterEach, describe, it } from 'node:test'
 import { noop } from 'es-toolkit'
 import type { Nostalgist } from 'nostalgist'
-import { createSharing, type ShareOptions, type SharingParts } from '#@/emulator/play-together-session.ts'
+import { createSharing, type Guest, type ShareOptions, type SharingParts } from '#@/emulator/play-together-session.ts'
 import { type Answer, invite } from '#@/emulator/play-together-signal.ts'
 import type { HostOptions } from '#@/emulator/play-together.ts'
 
@@ -25,12 +25,17 @@ function flush() {
 function fakeParts() {
   const address = deferred<string>()
   const invited = deferred<undefined>()
-  const hosts: { closed: boolean; onGuest: NonNullable<HostOptions['onGuest']>; accepted?: string }[] = []
+  const hosts: {
+    accepted?: string
+    closed: boolean
+    onGuest: NonNullable<HostOptions['onGuest']>
+    places?: number
+  }[] = []
   const invitations: { answer: ReturnType<typeof deferred<Answer>>; withdrawn: boolean }[] = []
   const parts: SharingParts = {
     getWaysIn: async () => ({ address: await address.promise, iceServers: [] }),
     hostGame(options) {
-      const host = { closed: false, onGuest: options.onGuest ?? noop } as (typeof hosts)[number]
+      const host = { closed: false, onGuest: options.onGuest ?? noop, places: options.places } as (typeof hosts)[number]
       hosts.push(host)
       return {
         accept(answer: string) {
@@ -40,7 +45,8 @@ function fakeParts() {
         close() {
           host.closed = true
         },
-        connection: {} as RTCPeerConnection,
+        // Told apart by the order they were made in
+        connection: { made: hosts.length } as unknown as RTCPeerConnection,
         offer: () => Promise.resolve('offer'),
       }
     },
@@ -61,41 +67,63 @@ function fakeParts() {
   return { address, hosts, invitations, invited, parts }
 }
 
+// A console with two controllers: one guest
 const game = {
   controls: 'snes',
   core: 'snes9x',
   emulator: { getCanvas: () => ({}) } as unknown as Nostalgist,
+  places: 1,
   platform: 'snes',
   title: 'A game',
 } satisfies ShareOptions
 
+// A console with four: three guests
+const fourPlayers = { ...game, controls: 'n64', core: 'mupen64plus_next', places: 3, platform: 'n64' }
+
+/** Starts sharing with the network's steps let go at once, waiting until the first invitation is listed */
+async function share(options: ShareOptions = game) {
+  const fake = fakeParts()
+  const sharing = createSharing(fake.parts)
+  const started = sharing.startSharing(options)
+  fake.address.resolve('')
+  fake.invited.resolve(undefined)
+  await flush()
+  return { ...fake, sharing, started }
+}
+
+/** The guest who answered invitation `index` joins as `player` */
+async function join(fake: Awaited<ReturnType<typeof share>>, index: number, { guest, player }: Guest) {
+  fake.invitations[index].answer.resolve({ answer: `answer ${index}`, guest })
+  await flush()
+  fake.hosts[index].onGuest(true, player)
+  await flush()
+}
+
 await describe('sharing a game', async () => {
   await it('waits for a guest, then shows who joined and as which player', async () => {
-    const { address, hosts, invitations, invited, parts } = fakeParts()
-    const sharing = createSharing(parts)
-    const started = sharing.startSharing(game)
-    address.resolve('')
-    invited.resolve(undefined)
-    await flush()
-    assert.deepEqual(sharing.getSharing(), { stage: 'inviting' })
-    invitations[0].answer.resolve({ answer: 'answer', guest: 'sam' })
-    await started
-    assert.equal(hosts[0].accepted, 'answer')
-    hosts[0].onGuest(true, 2)
-    assert.deepEqual(sharing.getSharing(), { guest: 'sam', player: 2, stage: 'connected' })
+    const fake = await share()
+    assert.deepEqual(fake.sharing.getSharing(), { guests: [], listed: true, stage: 'sharing' })
+    await join(fake, 0, { guest: 'sam', player: 2 })
+    await fake.started
+    assert.equal(fake.hosts[0].accepted, 'answer 0')
+    assert.equal(fake.hosts[0].places, 1)
+    assert.deepEqual(fake.sharing.getSharing(), {
+      guests: [{ guest: 'sam', player: 2 }],
+      listed: false,
+      stage: 'sharing',
+    })
+    // Every place is taken: no one else is invited
+    assert.equal(fake.hosts.length, 1)
   })
 
   await it('still says a guest joined when the server doesn’t say who', async () => {
-    const { address, hosts, invitations, invited, parts } = fakeParts()
-    const sharing = createSharing(parts)
-    const started = sharing.startSharing(game)
-    address.resolve('')
-    invited.resolve(undefined)
-    await flush()
-    invitations[0].answer.resolve({ answer: 'answer' })
-    await started
-    hosts[0].onGuest(true, 3)
-    assert.deepEqual(sharing.getSharing(), { guest: undefined, player: 3, stage: 'connected' })
+    const fake = await share()
+    await join(fake, 0, { player: 2 })
+    assert.deepEqual(fake.sharing.getSharing(), {
+      guests: [{ guest: undefined, player: 2 }],
+      listed: false,
+      stage: 'sharing',
+    })
   })
 
   await it('makes nothing when stopped while it asks for its address', async () => {
@@ -123,66 +151,134 @@ await describe('sharing a game', async () => {
     assert.equal(sharing.getSharing().stage, 'idle')
   })
 
-  await it('can invite again when the guest answered but was never reached', async () => {
-    const { address, hosts, invitations, invited, parts } = fakeParts()
-    const sharing = createSharing(parts)
-    const started = sharing.startSharing(game)
-    address.resolve('')
-    invited.resolve(undefined)
-    await flush()
-    invitations[0].answer.resolve({ answer: 'answer' })
-    await started
-    hosts[0].onGuest(false)
-    assert.equal(sharing.getSharing().stage, 'failed')
-    assert.equal(hosts[0].closed, true)
+  await it('can invite again when the first guest answered but was never reached', async () => {
+    const fake = await share()
+    fake.invitations[0].answer.resolve({ answer: 'answer' })
+    await fake.started
+    fake.hosts[0].onGuest(false)
+    assert.equal(fake.sharing.getSharing().stage, 'failed')
+    assert.equal(fake.hosts[0].closed, true)
   })
 
-  await it('ends when a guest who joined leaves', async () => {
-    const { address, hosts, invitations, invited, parts } = fakeParts()
-    const sharing = createSharing(parts)
-    const started = sharing.startSharing(game)
-    address.resolve('')
-    invited.resolve(undefined)
-    await flush()
-    invitations[0].answer.resolve({ answer: 'answer' })
-    await started
-    hosts[0].onGuest(true, 2)
-    hosts[0].onGuest(false)
-    assert.equal(sharing.getSharing().stage, 'idle')
-    assert.equal(sharing.getSharingConnection(), undefined)
+  await it('ends when the last guest leaves', async () => {
+    const fake = await share()
+    await join(fake, 0, { player: 2 })
+    fake.hosts[0].onGuest(false)
+    assert.equal(fake.sharing.getSharing().stage, 'idle')
+    assert.deepEqual(fake.sharing.getSharingConnections(), [])
   })
 
-  await it('fails when the invitation is lost while it waits for an answer', async () => {
-    const { address, invitations, invited, parts } = fakeParts()
-    const sharing = createSharing(parts)
-    const started = sharing.startSharing(game)
-    address.resolve('')
-    invited.resolve(undefined)
-    await flush()
-    invitations[0].answer.reject(new Error('gone'))
-    await started
-    assert.equal(sharing.getSharing().stage, 'failed')
+  await it('fails when the invitation is lost while it waits for the first answer', async () => {
+    const fake = await share()
+    fake.invitations[0].answer.reject(new Error('gone'))
+    await fake.started
+    assert.equal(fake.sharing.getSharing().stage, 'failed')
   })
 
   await it('keeps a new sharing when the one it replaced hears its guest leave', async () => {
-    const { address, hosts, invitations, invited, parts } = fakeParts()
-    const sharing = createSharing(parts)
-    const first = sharing.startSharing(game)
-    address.resolve('')
-    invited.resolve(undefined)
-    await flush()
-    invitations[0].answer.resolve({ answer: 'answer' })
-    await first
-    hosts[0].onGuest(true, 2)
-
-    const second = sharing.startSharing(game)
+    const fake = await share()
+    await join(fake, 0, { player: 2 })
+    const second = fake.sharing.startSharing(game)
     await flush()
     // The first guest's connection, closing, says they left
-    hosts[0].onGuest(false)
-    assert.deepEqual(sharing.getSharing(), { stage: 'inviting' })
-    assert.equal(invitations[1].withdrawn, false)
-    sharing.stopSharing()
+    fake.hosts[0].onGuest(false)
+    assert.deepEqual(fake.sharing.getSharing(), { guests: [], listed: true, stage: 'sharing' })
+    assert.equal(fake.invitations[1].withdrawn, false)
+    fake.sharing.stopSharing()
     await second
+  })
+})
+
+await describe('sharing a game with several guests', async () => {
+  await it('stays listed until every controller is taken', async () => {
+    const fake = await share(fourPlayers)
+    await join(fake, 0, { guest: 'sam', player: 2 })
+    assert.deepEqual(fake.sharing.getSharing(), {
+      guests: [{ guest: 'sam', player: 2 }],
+      listed: true,
+      stage: 'sharing',
+    })
+    assert.equal(fake.invitations.length, 2)
+    await join(fake, 1, { guest: 'ada', player: 3 })
+    await join(fake, 2, { guest: 'lin', player: 4 })
+    assert.deepEqual(fake.sharing.getSharing(), {
+      guests: [
+        { guest: 'sam', player: 2 },
+        { guest: 'ada', player: 3 },
+        { guest: 'lin', player: 4 },
+      ],
+      listed: false,
+      stage: 'sharing',
+    })
+    assert.equal(fake.invitations.length, 3)
+    assert.deepEqual(
+      fake.sharing.getSharingConnections().map((connection) => (connection as unknown as { made: number }).made),
+      [1, 2, 3],
+    )
+  })
+
+  await it('is listed again when a guest leaves, and the others play on', async () => {
+    const fake = await share(fourPlayers)
+    await join(fake, 0, { guest: 'sam', player: 2 })
+    await join(fake, 1, { guest: 'ada', player: 3 })
+    await join(fake, 2, { guest: 'lin', player: 4 })
+    fake.hosts[1].onGuest(false)
+    await flush()
+    assert.equal(fake.hosts[1].closed, true)
+    assert.equal(fake.hosts[0].closed, false)
+    assert.deepEqual(fake.sharing.getSharing(), {
+      guests: [
+        { guest: 'sam', player: 2 },
+        { guest: 'lin', player: 4 },
+      ],
+      listed: true,
+      stage: 'sharing',
+    })
+    assert.equal(fake.invitations.length, 4)
+  })
+
+  await it('lists the game again when a later guest can’t be reached, rather than failing', async () => {
+    const fake = await share(fourPlayers)
+    await join(fake, 0, { guest: 'sam', player: 2 })
+    fake.invitations[1].answer.resolve({ answer: 'answer' })
+    await flush()
+    fake.hosts[1].onGuest(false)
+    await flush()
+    assert.deepEqual(fake.sharing.getSharing(), {
+      guests: [{ guest: 'sam', player: 2 }],
+      listed: true,
+      stage: 'sharing',
+    })
+    assert.equal(fake.invitations.length, 3)
+  })
+
+  await it('stops listing when a guest finds every controller taken', async () => {
+    const fake = await share(fourPlayers)
+    await join(fake, 0, { guest: 'sam', player: 2 })
+    // A controller plugged in at the host's device took the next place
+    fake.invitations[1].answer.resolve({ answer: 'answer' })
+    await flush()
+    fake.hosts[1].onGuest(true)
+    await flush()
+    assert.deepEqual(fake.sharing.getSharing(), {
+      guests: [{ guest: 'sam', player: 2 }],
+      listed: false,
+      stage: 'sharing',
+    })
+    assert.equal(fake.invitations.length, 2)
+  })
+
+  await it('takes every guest’s game away when stopped', async () => {
+    const fake = await share(fourPlayers)
+    await join(fake, 0, { guest: 'sam', player: 2 })
+    await join(fake, 1, { guest: 'ada', player: 3 })
+    fake.sharing.stopSharing()
+    assert.deepEqual(
+      fake.hosts.map(({ closed }) => closed),
+      [true, true, true],
+    )
+    assert.equal(fake.invitations[2].withdrawn, true)
+    assert.equal(fake.sharing.getSharing().stage, 'idle')
   })
 })
 

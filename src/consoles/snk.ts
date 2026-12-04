@@ -14,6 +14,7 @@ export const snkConsoles = {
     },
     libretroName: 'SNK - Neo Geo Pocket',
     // Beetle Neo Geo Pocket reads A, B and Option as the Pocket has them, for both Pockets
+    players: 1,
     setups: [
       {
         controls: 'ngp',
@@ -33,6 +34,7 @@ export const snkConsoles = {
     },
     libretroName: 'SNK - Neo Geo Pocket Color',
     // Beetle Neo Geo Pocket reads A, B and Option as the Pocket has them, for both Pockets
+    players: 1,
     setups: [
       {
         controls: 'ngp',

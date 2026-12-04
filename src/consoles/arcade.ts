@@ -84,6 +84,7 @@ export const arcadeConsoles = {
     },
     libretroName: 'MAME',
     // Drawn like a cabinet with FinalBurn Neo, whose button numbers are known; MAME 2003-Plus keeps the generic layout
+    players: 4,
     setups: [
       {
         controller: [

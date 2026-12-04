@@ -32,6 +32,7 @@ export const otherConsoles = {
     libretroName: 'Fairchild - Channel F',
     // FreeChaF reads the Channel F's stick, its push, pull and twists, Console and Swap; the joystick goes through the
     // on-screen gamepad
+    players: 2,
     setups: [
       {
         controls: 'channelf',
@@ -58,6 +59,7 @@ export const otherConsoles = {
     },
     libretroName: 'Coleco - ColecoVision',
     // The keypad opens from beside pause
+    players: 2,
     setups: [
       {
         controller: [
@@ -90,6 +92,7 @@ export const otherConsoles = {
     },
     libretroName: 'Magnavox - Odyssey2',
     // O2EM reads the Odyssey²'s joystick, its action button and its keyboard, which the Videopac shares
+    players: 2,
     setups: [
       {
         controls: 'odyssey2',
@@ -116,6 +119,7 @@ export const otherConsoles = {
     },
     libretroName: 'Philips - Videopac+',
     // O2EM reads the Videopac's joystick, its action button and its keyboard, as the Odyssey²'s
+    players: 2,
     setups: [
       {
         controls: 'odyssey2',

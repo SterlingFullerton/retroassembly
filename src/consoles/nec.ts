@@ -29,6 +29,7 @@ export const necConsoles = {
     },
     libretroName: 'NEC - PC Engine - TurboGrafx 16',
     // Beetle PCE Fast reads II and I, Select and Run, as the controller has them
+    players: 1,
     setups: [
       {
         controls: 'pcengine',

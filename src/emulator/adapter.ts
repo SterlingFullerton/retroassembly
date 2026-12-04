@@ -495,20 +495,22 @@ const lastPlace = 3
 
 /**
  * Lets the emulator read `gamepad` as another player's controller: the second, third or fourth, in the first of those
- * places no controller has. The first is left to whoever plays at this device, keyboard or controller. Returns a
- * function that takes it away again, or nothing when every place is taken
+ * places no controller has, up to `last` (the console's own controllers, less one). The first is left to whoever plays
+ * at this device, keyboard or controller. Returns a function that takes it away again, or nothing when every place is
+ * taken
  */
-export function attachPlayerGamepad(emulator: Nostalgist, gamepad: EmulatorGamepad) {
+export function attachPlayerGamepad(emulator: Nostalgist, gamepad: EmulatorGamepad, last = lastPlace) {
   const attached = getAttachedGamepads(emulator)
   if (!attached) {
     return
   }
   const real = globalThis.navigator?.getGamepads?.() ?? []
   let place = 1
-  while (place <= lastPlace && (attached.has(place) || real[place])) {
+  const final = Math.min(last, lastPlace)
+  while (place <= final && (attached.has(place) || real[place])) {
     place += 1
   }
-  if (place > lastPlace) {
+  if (place > final) {
     return
   }
   gamepad.index = place

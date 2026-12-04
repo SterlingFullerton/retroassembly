@@ -15,6 +15,7 @@ export const sonyConsoles = {
     libretroName: 'Sony - PlayStation Portable',
     // PPSSPP reads □, △, ✕ and ○ from the RetroPad's Y, X, B and A, as the PlayStation does, and the nub from the left
     // stick
+    players: 1,
     setups: [
       {
         controls: 'psp',
@@ -53,6 +54,7 @@ export const sonyConsoles = {
     libretroName: 'Sony - PlayStation',
     multiDisc: true,
     // PCSX ReARMed is told it has a DualShock, whose sticks the on-screen gamepad tilts
+    players: 2,
     setups: [
       {
         controls: 'psx',

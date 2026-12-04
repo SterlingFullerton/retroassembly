@@ -9,7 +9,7 @@ import { useRom } from '#@/pages/library/hooks/use-rom.ts'
 import { getRomGoodcodes } from '#@/utils/client/library.ts'
 
 // Playing together, from the host's side: in the pause menu's Play together page, a button that shares the running game,
-// which lists it in Join a game for a guest to join
+// which lists it in Join a game for guests to join, one for each of the console's other controllers
 
 const button =
   'flex h-12 shrink-0 items-center gap-3 rounded-full border border-solid border-white bg-black/30 px-4 text-white transition-colors hover:bg-white/15'
@@ -35,12 +35,16 @@ export function GameOverlayPlayTogether() {
     return null
   }
 
+  const { controls, players } = resolveConsole(rom.platform, core)
+  const places = players - 1
+
   async function share() {
     if (emulator && rom) {
       await startSharing({
-        controls: resolveConsole(rom.platform, core).controls,
+        controls,
         core,
         emulator,
+        places,
         platform: rom.platform,
         title: getRomGoodcodes(rom).rom,
       })
@@ -48,19 +52,28 @@ export function GameOverlayPlayTogether() {
   }
 
   const idle = sharing.stage === 'idle' || sharing.stage === 'failed'
+  const guests = sharing.stage === 'sharing' ? sharing.guests : []
+  const listed = sharing.stage === 'sharing' && sharing.listed
+  let buttonLabel = t('playTogether.stop')
+  if (idle) {
+    buttonLabel = places > 1 ? t('playTogether.invitePlayers') : t('playTogether.invite')
+  }
   return (
     <section className='game-overlay-peek-dim flex flex-col gap-2' data-testid='play-together'>
-      {sharing.stage === 'inviting' ? (
+      {guests.map(({ guest, player }) => (
+        <div className='text-sm' key={player}>
+          {guest ? t('playTogether.connectedNamed', { guest, player }) : t('playTogether.connected', { player })}
+        </div>
+      ))}
+      {listed ? (
         <div className='text-sm text-white/70' data-testid='play-together-waiting'>
-          {t('playTogether.waitingListed', { joinGame: t('nav.joinGame') })}
+          {guests.length > 0
+            ? t('playTogether.waitingAnother', { joinGame: t('nav.joinGame') })
+            : t('playTogether.waitingListed', { joinGame: t('nav.joinGame') })}
         </div>
       ) : null}
-      {sharing.stage === 'connected' ? (
-        <div className='text-sm'>
-          {sharing.guest
-            ? t('playTogether.connectedNamed', { guest: sharing.guest, player: sharing.player })
-            : t('playTogether.connected', { player: sharing.player })}
-        </div>
+      {sharing.stage === 'sharing' && !listed && places > 1 && guests.length > 0 ? (
+        <div className='text-sm text-white/70'>{t('playTogether.full')}</div>
       ) : null}
       {sharing.stage === 'starting' ? <div className='text-sm text-white/70'>{t('playTogether.starting')}</div> : null}
       {sharing.stage === 'failed' ? <div className='text-sm text-[#ffc46b]'>{t('playTogether.failed')}</div> : null}
@@ -73,7 +86,7 @@ export function GameOverlayPlayTogether() {
           type='button'
         >
           <span className={idle ? 'icon-[mdi--account-multiple-plus] size-5' : 'icon-[mdi--close] size-5'} />
-          <span className='text-[15px]'>{idle ? t('playTogether.invite') : t('playTogether.stop')}</span>
+          <span className='text-[15px]'>{buttonLabel}</span>
         </button>
       </div>
     </section>

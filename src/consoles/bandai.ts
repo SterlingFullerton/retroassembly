@@ -14,6 +14,7 @@ export const bandaiConsoles = {
     },
     libretroName: 'Bandai - WonderSwan',
     // Beetle WonderSwan reads both pads, A, B, Start and Rotate as the console has them
+    players: 1,
     setups: [
       {
         controls: 'wonderswan',
@@ -33,6 +34,7 @@ export const bandaiConsoles = {
     },
     libretroName: 'Bandai - WonderSwan Color',
     // Beetle WonderSwan reads both pads, A, B, Start and Rotate as the console has them
+    players: 1,
     setups: [
       {
         controls: 'wonderswan',

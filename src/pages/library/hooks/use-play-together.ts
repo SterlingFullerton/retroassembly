@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { getSharing, getSharingConnection, type Sharing, subscribeSharing } from '#@/emulator/play-together-session.ts'
+import { getSharing, getSharingConnections, type Sharing, subscribeSharing } from '#@/emulator/play-together-session.ts'
 
 const notSharing: Sharing = { stage: 'idle' }
 
@@ -12,8 +12,11 @@ export function useSharing() {
   return useSyncExternalStore(subscribeSharing, getSharing, getSharingOnServer)
 }
 
-/** The connection to the guest of a game this device is sharing, once they've joined */
+/**
+ * The connection to the first guest of a game this device is sharing, once one has joined: each guest is sent the same
+ * picture, so one tells how it's travelling
+ */
 export function useSharingConnection() {
   const sharing = useSharing()
-  return sharing.stage === 'connected' ? getSharingConnection() : undefined
+  return sharing.stage === 'sharing' ? getSharingConnections()[0] : undefined
 }

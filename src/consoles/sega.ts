@@ -20,6 +20,7 @@ export const segaConsoles = {
     },
     libretroName: 'Sega - Game Gear',
     // Both Game Gear emulators read buttons 1 and 2 the same way
+    players: 1,
     setups: [
       {
         controls: 'gamegear',
@@ -48,6 +49,7 @@ export const segaConsoles = {
     libretroName: 'Sega - Mega Drive - Genesis',
     // Drawn like its controller with the emulator whose buttons are known; Genesis games on PicoDrive keep the generic
     // layout
+    players: 2,
     setups: [
       {
         controller: [
@@ -89,6 +91,7 @@ export const segaConsoles = {
     libretroName: 'Sega - Mega Drive - Genesis',
     // Drawn like its controller with the emulator whose buttons are known; Mega Drive games on PicoDrive keep the generic
     // layout
+    players: 2,
     setups: [
       {
         controller: [
@@ -120,6 +123,7 @@ export const segaConsoles = {
     },
     libretroName: 'Sega - 32X',
     // The 32X plays with the Genesis's controller, and PicoDrive, its only emulator, reads it from the same buttons
+    players: 2,
     setups: [
       {
         controls: 'genesis',
@@ -139,6 +143,7 @@ export const segaConsoles = {
     },
     libretroName: 'Sega - SG-1000',
     // The SG-1000's controller is the Master System's, and shares its controls
+    players: 2,
     setups: [
       {
         controls: 'mastersystem',
@@ -171,6 +176,7 @@ export const segaConsoles = {
     },
     libretroName: 'Sega - Master System - Mark III',
     // All three Master System emulators read buttons 1 and 2, and Pause, the same way
+    players: 2,
     setups: [
       {
         controls: 'mastersystem',

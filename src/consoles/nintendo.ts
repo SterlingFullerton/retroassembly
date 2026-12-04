@@ -22,6 +22,7 @@ export const nintendoConsoles = {
     },
     libretroName: 'Nintendo - Nintendo Entertainment System',
     // Every NES emulator reads the controller's buttons as they are
+    players: 2,
     setups: [
       {
         controls: 'nes',
@@ -55,6 +56,7 @@ export const nintendoConsoles = {
     },
     libretroName: 'Nintendo - Family Computer Disk System',
     // Played with the NES's controls, plus a button that flips the disk
+    players: 2,
     setups: [
       {
         controls: 'fds',
@@ -74,6 +76,7 @@ export const nintendoConsoles = {
     },
     libretroName: 'Handheld Electronic Game',
     // gw reads the Game & Watch's d-pad, A and B, and its menu from Select and Start
+    players: 1,
     setups: [
       {
         controls: 'gw',
@@ -99,6 +102,7 @@ export const nintendoConsoles = {
     },
     libretroName: 'Nintendo - Game Boy',
     // Every Game Boy emulator reads the Game Boy's buttons as they are; Game Boy Color games look the same
+    players: 1,
     setups: [
       {
         controls: 'gb',
@@ -123,6 +127,7 @@ export const nintendoConsoles = {
     },
     libretroName: 'Nintendo - Game Boy Advance',
     // mGBA and VBA Next both read the GBA's buttons as they are
+    players: 1,
     setups: [
       {
         controls: 'gba',
@@ -147,6 +152,7 @@ export const nintendoConsoles = {
     },
     libretroName: 'Nintendo - Game Boy Color',
     // Every Game Boy emulator reads the Game Boy's buttons as they are; Game Boy Color games look the same
+    players: 1,
     setups: [
       {
         controls: 'gb',
@@ -164,6 +170,7 @@ export const nintendoConsoles = {
       releaseDate: '1996-06-23T00:00:00-07:00',
     },
     libretroName: 'Nintendo - Nintendo 64',
+    players: 4,
     setups: [
       {
         controller: [
@@ -192,6 +199,7 @@ export const nintendoConsoles = {
     },
     libretroName: 'Nintendo - Nintendo DS',
     // The bottom screen is a touchscreen; the microphone is held on L3
+    players: 1,
     setups: [
       {
         controls: 'ds',
@@ -211,6 +219,7 @@ export const nintendoConsoles = {
     },
     libretroName: 'Nintendo - Nintendo Entertainment System',
     // Every NES emulator reads the controller's buttons as they are
+    players: 2,
     setups: [
       {
         controls: 'nes',
@@ -229,6 +238,7 @@ export const nintendoConsoles = {
     },
     libretroName: 'Nintendo - Super Nintendo Entertainment System',
     // Every Snes9x reads the controller's buttons as they are
+    players: 2,
     setups: [
       {
         controls: 'snes',
@@ -248,6 +258,7 @@ export const nintendoConsoles = {
     },
     libretroName: 'Nintendo - Super Nintendo Entertainment System',
     // Every Snes9x reads the controller's buttons as they are
+    players: 2,
     setups: [
       {
         controls: 'snes',
@@ -266,6 +277,7 @@ export const nintendoConsoles = {
       releaseDate: '1995-07-21T00:00:00-07:00',
     },
     libretroName: 'Nintendo - Virtual Boy',
+    players: 1,
     setups: [
       {
         controls: 'vb',

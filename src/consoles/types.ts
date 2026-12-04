@@ -81,6 +81,11 @@ export interface ConsoleDefinition {
     releaseDate: string
   }
   libretroName: string
+  /**
+   * How many controllers the console itself takes, with no adapter: as many play a game together, the host and up to
+   * this many less one guests (see emulator/play-together-session.ts)
+   */
+  players: number
   setups?: Setup[]
 }
 

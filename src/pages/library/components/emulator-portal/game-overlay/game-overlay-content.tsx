@@ -2,6 +2,7 @@ import { noop } from 'es-toolkit'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
+import { resolveConsole } from '#@/consoles/registry.ts'
 import { useSession } from '#@/pages/library/components/emulator-portal/emulator-session-provider.tsx'
 import {
   FitToWidth,
@@ -23,23 +24,6 @@ import { GameOverlaySettings } from './game-overlay-settings.tsx'
 import { GameStates } from './game-states.tsx'
 import { KeyboardPad } from './keyboard-pad.tsx'
 import { LoadExternalState } from './load-external-state.tsx'
-
-// Handhelds: their games read one player's buttons, so a guest invited to play would have none
-const oneController = new Set([
-  'atarilynx',
-  'gameandwatch',
-  'gamegear',
-  'gb',
-  'gba',
-  'gbc',
-  'nds',
-  'ngp',
-  'ngpc',
-  'psp',
-  'vb',
-  'wonderswan',
-  'wonderswancolor',
-])
 
 function handleAnimationComplete(animation) {
   if (animation.opacity === 1) {
@@ -72,7 +56,7 @@ export function GameOverlayContent() {
   const { back, hide, isPending, open, page, setIsPending, visible } = useGameOverlay()
   const goodcodes = getRomGoodcodes(rom)
   const { data: cover } = useRomCover(rom)
-  const { emulator, exit } = useSession()
+  const { core, emulator, exit } = useSession()
   const { saveManualState, states } = useGameStates()
   const sharing = useSharing()
   const onPage = page !== 'main'
@@ -185,9 +169,11 @@ export function GameOverlayContent() {
                 </>
               ),
               settings: <GameOverlaySettings />,
-              together: emulator && !oneController.has(rom.platform) ? <GameOverlayPlayTogether /> : undefined,
+              // A console with one controller has no place for a guest
+              together:
+                emulator && resolveConsole(rom.platform, core).players > 1 ? <GameOverlayPlayTogether /> : undefined,
             }}
-            players={sharing.stage === 'connected' ? 2 : undefined}
+            players={sharing.stage === 'sharing' && sharing.guests.length > 0 ? sharing.guests.length + 1 : undefined}
             saveCount={states.length}
             title={goodcodes.rom}
             where='device'

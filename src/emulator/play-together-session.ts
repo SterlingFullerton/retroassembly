@@ -4,14 +4,20 @@ import { type Answer, getWaysIn, type Invitation, invite, type WaysIn } from './
 import { hostGame, type HostOptions } from './play-together.ts'
 
 // The game this device is sharing, if it is: one at a time, from the moment the host shares it until they stop
-// or leave the game. It outlives the pause menu that started it, so it's kept here and not in the menu
+// or leave the game. It outlives the pause menu that started it, so it's kept here and not in the menu.
+// Several guests can join, one for each of the console's other controllers: the game stays listed in Join a game until
+// every place is taken, and is listed again when a guest leaves. Each guest has a connection of their own
+
+/** A guest playing: as which player (counting from 1), and by their username when the server says */
+export interface Guest {
+  guest?: string
+  player: number
+}
 
 export type Sharing =
   | { stage: 'failed' | 'idle' | 'starting' }
-  /** Waiting for a guest: the game is listed in Join a game for anyone signed in */
-  | { stage: 'inviting' }
-  /** A guest has joined, as `player` (counting from 1), and by their username when the server says */
-  | { guest?: string; player: number; stage: 'connected' }
+  /** Shared: those who've joined, by player, and whether it's listed in Join a game for another */
+  | { guests: Guest[]; listed: boolean; stage: 'sharing' }
 
 export interface ShareOptions {
   /** The console's on-screen controls, by name */
@@ -20,13 +26,17 @@ export interface ShareOptions {
   core: string
   emulator: Nostalgist
   platform: string
+  /** How many guests can join: the console's controllers, less the host's */
+  places: number
   title: string
 }
+
+type Host = Pick<ReturnType<typeof hostGame>, 'accept' | 'close' | 'connection' | 'offer'>
 
 /** What sharing is made of, given apart so it can be tried without a network or an emulator */
 export interface SharingParts {
   getWaysIn: () => Promise<WaysIn>
-  hostGame: (options: HostOptions) => Pick<ReturnType<typeof hostGame>, 'accept' | 'close' | 'connection' | 'offer'>
+  hostGame: (options: HostOptions) => Host
   invite: (invitation: Invitation) => Promise<{ answer: Promise<Answer>; withdraw: () => Promise<void> }>
 }
 
@@ -34,7 +44,7 @@ export interface SharingParts {
 export function createSharing(parts: SharingParts) {
   let sharing: Sharing = { stage: 'idle' }
   let stop: (() => void) | undefined
-  let connection: RTCPeerConnection | undefined
+  let connections: RTCPeerConnection[] = []
   const listeners = new Set<() => void>()
 
   function set(next: Sharing) {
@@ -48,9 +58,9 @@ export function createSharing(parts: SharingParts) {
     return sharing
   }
 
-  /** The connection to the guest, while one has joined: for reading how the picture is travelling */
-  function getSharingConnection() {
-    return sharing.stage === 'connected' ? connection : undefined
+  /** The connections to the guests who've joined, in the order they did: for reading how the picture is travelling */
+  function getSharingConnections() {
+    return sharing.stage === 'sharing' ? connections : []
   }
 
   /** Calls `listener` whenever what's being shared changes, until the function it returns is called */
@@ -62,33 +72,42 @@ export function createSharing(parts: SharingParts) {
   }
 
   /**
-   * Stops sharing: the guest loses the game, and their controller is taken away. Nothing happens when nothing's shared
+   * Stops sharing: every guest loses the game, and their controllers are taken away. Nothing happens when nothing's
+   * shared
    */
   function stopSharing() {
     stop?.()
     stop = undefined
-    connection = undefined
+    connections = []
     if (sharing.stage !== 'idle') {
       set({ stage: 'idle' })
     }
   }
 
-  /** Shares the game `emulator` runs with one guest, who joins it from Join a game */
-  async function startSharing({ controls, core, emulator, platform, title }: ShareOptions) {
+  /** Shares the game `emulator` runs with as many guests as it has `places` for, who join it from Join a game */
+  async function startSharing({ controls, core, emulator, places, platform, title }: ShareOptions) {
     stopSharing()
     set({ stage: 'starting' })
     // This sharing's own: once it's stopped, by the host or by another sharing starting, nothing it was waiting for
     // changes what's shown
     let stopped = false
-    let host: ReturnType<SharingParts['hostGame']> | undefined
-    let invitation: Awaited<ReturnType<SharingParts['invite']>> | undefined
-    let guest: string | undefined
+    // Every guest's side of the game: those who've joined, and the one invited who hasn't yet
+    const hosts = new Set<Host>()
+    const joined: (Guest & { host: Host })[] = []
+    // How many can join: fewer than `places` once a guest finds no controller left for them
+    let room = places
+    // The invitation listed now, and whether one is being made or listed, so there's never more than one
+    let listing: Awaited<ReturnType<SharingParts['invite']>> | undefined
+    let inviting = false
+
     stop = () => {
       stopped = true
-      host?.close()
+      for (const host of hosts) {
+        host.close()
+      }
       // Taken back in the background: nothing waits on it, and withdraw() answers for its own failures
       // oxlint-disable-next-line typescript/no-floating-promises -- stopping can't wait, and it can't fail
-      invitation?.withdraw()
+      listing?.withdraw()
     }
     function fail() {
       if (!stopped) {
@@ -96,60 +115,130 @@ export function createSharing(parts: SharingParts) {
         set({ stage: 'failed' })
       }
     }
-    try {
-      const { address: reachableAt, iceServers } = await parts.getWaysIn()
+    function show() {
       if (stopped) {
         return
       }
-      host = parts.hostGame({
+      connections = joined.map(({ host }) => host.connection)
+      const guests = joined
+        .map(({ guest, player }) => ({ guest, player }))
+        .toSorted((one, other) => one.player - other.player)
+      set({ guests, listed: inviting, stage: 'sharing' })
+    }
+    function letGo(host: Host) {
+      host.close()
+      hosts.delete(host)
+    }
+    // The invitation is spent: answered and joined, or answered by a device that never reached this one, or lost
+    function unlist() {
+      inviting = false
+      listing = undefined
+    }
+
+    let waysIn: WaysIn
+    try {
+      waysIn = await parts.getWaysIn()
+    } catch {
+      fail()
+      return
+    }
+    if (stopped) {
+      return
+    }
+
+    /** Lists the game for one more guest, unless it's listed already or every place is taken */
+    async function inviteAnother() {
+      if (stopped || inviting || joined.length >= room) {
+        return
+      }
+      inviting = true
+      let guest: string | undefined
+      const host = parts.hostGame({
         canvas: emulator.getCanvas(),
         emulator,
-        iceServers,
+        iceServers: waysIn.iceServers,
         onGuest(connected, player) {
           if (stopped) {
             return
           }
           if (connected && player) {
-            set({ guest, player, stage: 'connected' })
-          } else if (connected || sharing.stage !== 'connected') {
-            // Every controller's place is taken, or the guest answered but their device couldn't reach this one: the
-            // invitation is spent, and the host can invite again
-            fail()
-          } else {
-            // A guest who leaves ends the sharing: the invitation they joined by is spent
-            stopSharing()
+            joined.push({ guest, host, player })
+            unlist()
+            show()
+            // oxlint-disable-next-line typescript/no-floating-promises -- it answers for its own failures
+            inviteAnother()
+            return
           }
+          letGo(host)
+          const index = joined.findIndex((each) => each.host === host)
+          if (index === -1) {
+            // The guest answered but their device couldn't reach this one, or there's no controller left for them
+            unlist()
+            if (joined.length === 0) {
+              fail()
+              return
+            }
+            if (connected) {
+              room = joined.length
+            }
+          } else {
+            // A guest who leaves gives up their place, and the game is listed again. The last to leave ends the sharing
+            joined.splice(index, 1)
+            if (joined.length === 0) {
+              stopSharing()
+              return
+            }
+          }
+          show()
+          // oxlint-disable-next-line typescript/no-floating-promises -- it answers for its own failures
+          inviteAnother()
         },
-        reachableAt,
+        places: room,
+        reachableAt: waysIn.address,
       })
-      ;({ connection } = host)
-      const offer = await host.offer()
-      if (stopped) {
-        return
+      hosts.add(host)
+      try {
+        const offer = await host.offer()
+        if (stopped) {
+          return
+        }
+        const made = await parts.invite({ controls, core, offer, platform, title })
+        listing = made
+        if (stopped) {
+          await made.withdraw()
+          // Its answer, which can no longer come, is let go
+          await attemptAsync(async () => await made.answer)
+          return
+        }
+        show()
+        const answered = await made.answer
+        if (stopped) {
+          return
+        }
+        guest = answered.guest || undefined
+        await host.accept(answered.answer)
+      } catch {
+        if (stopped) {
+          return
+        }
+        // The invitation couldn't be made, or was lost before anyone answered it
+        letGo(host)
+        unlist()
+        if (joined.length === 0) {
+          fail()
+        } else {
+          show()
+        }
       }
-      invitation = await parts.invite({ controls, core, offer, platform, title })
-      if (stopped) {
-        await invitation.withdraw()
-        // Its answer, which can no longer come, is let go
-        await attemptAsync(async () => await invitation?.answer)
-        return
-      }
-      set({ stage: 'inviting' })
-      const answered = await invitation.answer
-      if (stopped) {
-        return
-      }
-      guest = answered.guest || undefined
-      await host.accept(answered.answer)
-    } catch {
-      fail()
     }
+
+    await inviteAnother()
   }
 
-  return { getSharing, getSharingConnection, startSharing, stopSharing, subscribeSharing }
+  return { getSharing, getSharingConnections, startSharing, stopSharing, subscribeSharing }
 }
 
-export const { getSharing, getSharingConnection, startSharing, stopSharing, subscribeSharing } = createSharing({
+export const { getSharing, getSharingConnections, startSharing, stopSharing, subscribeSharing } = createSharing({
   getWaysIn,
   hostGame,
   invite,
