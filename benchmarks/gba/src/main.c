@@ -1,6 +1,6 @@
 // RetroAssembly's GBA stress test: a steady, heavy load for measuring how well a device runs GBA games. Under the
 // title, three tiled backgrounds, a night sky, a checked floor and clouds, scroll, 128 sprites turn and grow through
-// 32 rotation matrices, and every line changes settings mid-frame: an HBlank DMA ripples the clouds, and the HBlank
+// 32 rotation matrices, and every line changes settings mid-frame: an HBlank DMA scrolls the clouds, and the HBlank
 // interrupt slides the floor row by row and steps the sky's colour along a gradient. The CPU mixes four voices into
 // the two DMA sound channels each frame, as games' sound engines do, while the four older tone and noise channels play
 // beside them, then keeps busy until the next frame rather than waiting idle. It runs the same every frame, forever
@@ -25,9 +25,8 @@
 
 static s16 sine[256];
 
-// Each line's scroll of the clouds for the HBlank DMA, two frames' worth, and their gentle ripple, a pixel either way
+// Each line's scroll of the clouds for the HBlank DMA, two frames' worth
 static u32 dmaLines[2][256];
-static s16 bend[256];
 static volatile int frame;
 
 static u16 oam[SPRITES * 4];
@@ -75,10 +74,10 @@ static void setUpBackgrounds(void) {
 
     for (int line = 0; line < 228; line++) {
         sky[line] = artSkyColour(line, HORIZON);
-        // Rows of squares 16 lines tall below the horizon, each nearer one sliding faster
+        // Rows of squares 16 lines tall below the horizon, each nearer one sliding faster, at most a pixel a frame so
+        // light and dark squares pass any point less than twice a second
         depth[line] = line >= HORIZON + 8 ? ((line - HORIZON - 8) >> 4) + 1 : 0;
     }
-    for (int i = 0; i < 256; i++) bend[i] = sine[i] >> 14;
 }
 
 static void setUpSprites(void) {
@@ -121,7 +120,8 @@ static void moveSprites(int time) {
 static void bendLines(int time, u32 *lines) {
     int y = cosOf(time) >> 12;
     for (int line = 0; line < 256; line++) {
-        int x = (time >> 1) + bend[(line * 2 + time * 3) & 255];
+        // The same on every line: a ripple that changed each frame would shimmer
+        int x = time >> 1;
         lines[line] = (x & 0x1FF) | (u32)(y & 0x1FF) << 16;
     }
 }
@@ -146,7 +146,7 @@ static void mix(s8 *left, s8 *right) {
 static void onHBlank(void) {
     int line = REG_VCOUNT + 1;
     if (line >= 228) line = 0;
-    REG_BG2HOFS = (frame * depth[line]) >> 1;
+    REG_BG2HOFS = (frame * depth[line]) >> 2;
     BG_PALETTE[skyColour] = sky[line];
 }
 

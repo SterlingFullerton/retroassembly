@@ -318,8 +318,8 @@ static void prepareFrame(u16 f) {
     // Only the places change: size, link and tile are set once, in makeSprites
     VDPSprite *sprite = vdpSpriteCache;
     for (u16 band = 0; band < 4; band++) {
-        u16 phaseX = (f * 2 + band * 160) & 255, phaseY = (f * 3 + band * 64) & 255;
-        s16 x = 0x80, top = (s16)(0x80 + 32 + band * 46);
+        u16 phaseX = (f * 2 + band * 160) & 255, phaseY = (f * 3) & 255; // the same in every band, so bands never overlap
+        s16 x = 0x80, top = (s16)(0x80 + 32 + band * 48);
         for (u16 column = 20; column; column--, sprite++) {
             sprite->x = x + waveA[phaseX];
             sprite->y = top + waveA[phaseY] * 2;
@@ -330,8 +330,8 @@ static void prepareFrame(u16 f) {
     }
     VDP_updateSprites(SPRITES, DMA_QUEUE);
 
-    VDP_loadTileData(animFrames[f & 3], T_ANIM, ANIM_TILES, DMA_QUEUE);
-    VDP_loadTileData(streamTiles[f & 1], T_STREAM, STREAM_TILES, DMA_QUEUE);
+    VDP_loadTileData(animFrames[(f >> 4) & 3], T_ANIM, ANIM_TILES, DMA_QUEUE);
+    VDP_loadTileData(streamTiles[(f >> 6) & 1], T_STREAM, STREAM_TILES, DMA_QUEUE);
 }
 
 static void makeSprites(void) {

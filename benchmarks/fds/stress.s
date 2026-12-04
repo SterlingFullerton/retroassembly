@@ -1,6 +1,6 @@
 ; RetroAssembly Famicom Disk System stress test. See ../README.md and mkdisk.py.
 ;
-; The NES test's load (nes-shared.inc: 64 sprites with flicker, sprite-0 split, five APU
+; The NES test's load (nes-shared.s: 64 sprites, 8 to a line, sprite-0 split, five APU
 ; channels with looping DMC, a CPU that never idles), with the FDS's own hardware for the
 ; rest: its timer IRQ splits the screen every 8 lines (24 horizontal scroll changes) and
 ; its wavetable channel plays too.
@@ -141,14 +141,16 @@ nmi:
     sta OAMADDR
     lda #>oam
     sta OAMDMA
-    lda #$3F                    ; one palette entry cycles every frame
+    lda #$3F                    ; one palette entry, written every frame
     sta PPUADDR
     lda #$05
     sta PPUADDR
-    lda frame
+    lda frame                   ; (a new hue about twice a second)
     lsr a
     lsr a
-    and #$0F
+    lsr a
+    lsr a
+    lsr a
     ora #$10
     sta PPUDATA
     lda #CTRL_BASE

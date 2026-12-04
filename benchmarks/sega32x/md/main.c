@@ -365,8 +365,8 @@ static void prepareFrame(u16 f) {
     // Four bands of 20 sprites, 16 pixels wide, so each band fills a line's 20 sprites and 320 pixels
     u16 *s = sprites;
     for (u16 band = 0; band < 4; band++) {
-        u16 phaseX = (f * 2 + band * 160) & 255, phaseY = (f * 3 + band * 64) & 255;
-        s16 x = 128, top = (s16)(128 + 32 + band * 46);
+        u16 phaseX = (f * 2 + band * 160) & 255, phaseY = (f * 3) & 255; // the same in every band, so bands never overlap
+        s16 x = 128, top = (s16)(128 + 32 + band * 48);
         for (u16 column = 20; column; column--, s += 4) {
             s[0] = (u16)(top + waveA[phaseY] * 2);
             s[3] = (u16)(x + waveA[phaseX]);
@@ -380,8 +380,8 @@ static void prepareFrame(u16 f) {
 static void sendFrame(u16 f) {
     dmaVram(hscroll, HSCROLL_TABLE, LINES * 2);
     dmaVram(sprites, SPRITE_TABLE, SPRITES * 4);
-    dmaVram(animFrames[f & 3], T_ANIM * 32, ANIM_TILES * 16);
-    dmaVram(streamTiles[f & 1], T_STREAM * 32, STREAM_TILES * 16);
+    dmaVram(animFrames[(f >> 4) & 3], T_ANIM * 32, ANIM_TILES * 16);
+    dmaVram(streamTiles[(f >> 6) & 1], T_STREAM * 32, STREAM_TILES * 16);
 }
 
 // Work between frames: turning 32 points about one axis and projecting them, a few at a time

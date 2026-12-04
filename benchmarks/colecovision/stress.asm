@@ -1,9 +1,10 @@
 ; RetroAssembly's ColecoVision stress test, assembled with asl for the Z80.
 ;
 ; The TMS9918A has no scroll registers or line interrupts, so it works the way demanding games do:
-; - Graphics II, with the whole pattern area's names rewritten every frame to scroll the background
+; - Graphics II, with the whole pattern area's names rewritten every frame, scrolling the background slowly
 ; - all 32 sprites, 8x8 magnified, in rows of four, the most the VDP shows on a line
-; - the backdrop colour changed eight times down the screen at timed points after the frame interrupt
+; - the backdrop colour register rewritten eight times down the screen at timed points after the frame interrupt
+;   (always black, so nothing flashes)
 ; - all four sound channels of the SN76489 (three tones and noise) playing
 ; - the title on the bottom three rows
 ; Between frames the Z80 keeps working (a random-number loop writing to RAM), so it never sits idle.
@@ -25,8 +26,10 @@ SPRITES		equ	3B00h
 ; RAM (1 KB from 7000h)
 FRAME		equ	7000h
 DONE		equ	7001h
+SCROLL		equ	7002h		; the scroll the rows were last worked out for
 SPRITE_TABLE	equ	7010h		; 128 bytes, copied to the VDP every frame
 WORK		equ	7100h		; the random-number loop's output, 256 bytes
+ROWS		equ	7200h		; the four kinds of background row, 128 bytes
 STACK_TOP	equ	7400h
 
 TILE_BG		equ	64
@@ -138,6 +141,8 @@ Start:
 	xor	a
 	ld	(FRAME), a
 	ld	(DONE), a
+	dec	a
+	ld	(SCROLL), a
 	call	MoveSprites
 	ld	a, 0E1h			; 16 KB, display on, frame interrupt, 8x8 magnified sprites
 	out	(VDP_CONTROL), a
@@ -185,51 +190,78 @@ CopySprites:
 	ld	bc, 128
 	jp	WriteVram
 
-; Rewrites the 21 rows of background names, scrolled one tile further every other frame
+; Rewrites the 21 rows of background names every frame, scrolled a tile further every 32 frames (slow, so nothing
+; flashes). A row's names depend only on (row / 2) mod 4, so the four kinds of row are worked out when the scroll
+; changes, then written out a byte every 32 cycles (Graphics II's limit while the screen is drawn); a frame's work
+; has to fit in the frame, or the backdrop bands would land in different places on alternate frames
 ScrollNames:
-	ld	de, NAMES
-	call	SetWriteAddress
 	ld	a, (FRAME)
-	srl	a
+	rlca
+	rlca
+	rlca
+	and	07h			; frame / 32 mod 8 (the pattern repeats every 8 tiles)
 	ld	e, a			; E: the scroll
-	ld	d, 0			; D: row
-.row:
+	ld	hl, SCROLL
+	cp	(hl)
+	jr	z, .write		; the rows only change with the scroll
+	ld	(hl), a
+	ld	hl, ROWS
+	ld	d, 0			; D: the kind of row
+.kind:
 	ld	c, 0			; C: column
-.column:
+.cell:
 	ld	a, c
 	add	a, e
 	ld	b, a
 	srl	a
-	ld	l, a
-	ld	a, d
-	srl	a
-	xor	l
+	xor	d
 	add	a, b
 	and	3
 	add	a, TILE_BG
-	out	(VDP_DATA), a
+	ld	(hl), a
+	inc	hl
 	inc	c
 	bit	5, c
-	jr	z, .column
+	jr	z, .cell
+	inc	d
+	bit	2, d
+	jr	z, .kind
+.write:
+	ld	de, NAMES
+	call	SetWriteAddress
+	ld	d, 0			; D: row
+.row:
+	ld	a, d
+	srl	a
+	and	3
+	rrca
+	rrca
+	rrca				; kind * 32
+	ld	l, a
+	ld	h, ROWS >> 8
+	ld	bc, 32 * 256 + VDP_DATA
+.out:
+	outi
+	nop
+	jr	nz, .out
 	inc	d
 	ld	a, d
 	cp	TITLE_ROW
 	jr	nz, .row
 	ret
 
-; Places the 32 sprites for the next frame in the RAM copy: eight rows of four, bobbing and swaying
+; Places the 32 sprites for the next frame in the RAM copy: eight rows of four, bobbing and swaying slowly
 MoveSprites:
 	ld	ix, SPRITE_TABLE
 	ld	d, 0			; row
 .row:
 	ld	a, (FRAME)
-	add	a, a
 	ld	e, a
 	ld	a, d
 	rrca
 	rrca
 	rrca
-	add	a, e			; frame * 2 + row * 32
+	add	a, e			; frame + row * 32
 	call	SineA
 	rrca
 	rrca
@@ -254,9 +286,12 @@ MoveSprites:
 	add	a, c
 	add	a, d
 	call	SineA
-	srl	a
-	srl	a
-	ld	b, a			; 0..63
+	rrca
+	rrca
+	rrca
+	rrca
+	and	0Fh
+	ld	b, a			; a slow sway, 0..15
 	ld	a, c
 	rrca
 	rrca				; column * 64
@@ -291,9 +326,13 @@ SineA:
 	pop	hl
 	ret
 
-; Changes the backdrop colour eight times, every eight lines or so, starting after this frame's work
+; Changes the backdrop colour eight times, every seven lines or so, starting after this frame's work; the colours
+; move down a band every 32 frames
 Bands:
 	ld	a, (FRAME)
+	rlca
+	rlca
+	rlca
 	ld	d, a
 	ld	b, 8
 .band:
@@ -313,8 +352,8 @@ Bands:
 	out	(VDP_CONTROL), a
 	ld	a, 87h
 	out	(VDP_CONTROL), a
-	; About eight lines (8 x 228 cycles)
-	ld	c, 140
+	; About seven lines (7 x 228 cycles)
+	ld	c, 100
 .wait:
 	dec	c
 	jr	nz, .wait
@@ -476,8 +515,11 @@ PatternColours:
 	db	0F0h, 0F0h, 0F0h, 0F0h, 0F0h, 0F0h, 0F0h, 0F0h
 	db	00h, 00h, 00h, 00h, 00h, 00h, 00h, 00h
 
+; The backdrop colours the bands write: all black. The TMS9918A gives no way to find a line, so the bands' places
+; depend on timing and can shift between frames; with one colour the writes still cost their time and nothing on
+; screen flashes
 BandColours:
-	db	01h, 04h, 05h, 07h, 0Dh, 06h, 08h, 0Ch
+	db	01h, 01h, 01h, 01h, 01h, 01h, 01h, 01h
 
 ; Tone periods (3579545 / 32 / Hz): C5 D5 E5 F5 G5 A5 B5 C6, then the bass's C3 and A2
 Periods:

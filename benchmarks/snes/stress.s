@@ -6,8 +6,8 @@
 ;   registers on every line (indirect HDMA), from tables the CPU works out every frame
 ;   with the hardware multiplier, plus a colour-math fog gradient (COLDATA every line);
 ; - HDMA also switches the BG mode and the main screen layers at line 32: 8 channels;
-; - 128 16x16 sprites, rows of 16 that cross, over the 32-a-line limit at times, with
-;   OAM priority rotation (flicker);
+; - 128 16x16 sprites in 8 lanes of 16 (32 of the 34 sprite tiles a line allows), steady:
+;   no flicker;
 ; - the SPC700 runs our own program: 8 voices (one noise) with echo, pitches changed
 ;   125 times a second, and multiply/divide work in between;
 ; - the CPU never idles.
@@ -82,8 +82,8 @@ frame:   .res 2
 last:    .res 1
 ready:   .res 1                 ; main has finished the back buffers
 back:    .res 1                 ; 0 or 1: which buffer set main writes
-rot:     .res 1
 spr_i:   .res 1
+lane:    .res 2
 tmp16:   .res 2
 mask:    .res 2                 ; 0 or $FFFF: sign of the factor
 pP:      .res 2                 ; back buffer pointers
@@ -105,7 +105,8 @@ bg2wave: .res 1 + 64 + 1        ; HDMA table: BG2HOFS on each of lines 0-31
 
 .segment "RODATA"
 sine_x:   SINE_TABLE 112, 120
-sine_y:   SINE_TABLE 80, 120
+sine_lane: SINE_TABLE 3, 3
+lane_y:    .byte 36, 58, 80, 102, 124, 146, 168, 190
 abs_sine: ABS_SINE_TABLE 255
 wave:     SINE_TABLE 24, 0
 
@@ -684,12 +685,25 @@ update_sprites:
     tay
     lda sine_x,y
     sta oam_buf,x
-    lda spr_i
+    lda spr_i                   ; y: 8 lanes of 16 that never overlap, each bobbing gently
     and #$F0
     lsr a
+    lsr a
+    lsr a
+    lsr a
+    sta lane
+    stz lane+1                  ; (Y is 16-bit)
+    asl a
+    asl a
+    asl a
+    asl a
+    asl a                       ; lane * 32: its phase
     adc frame
     tay
-    lda sine_y,y
+    lda sine_lane,y
+    ldy lane
+    clc
+    adc lane_y,y
     sta oam_buf+1,x
     stz oam_buf+2,x
     lda spr_i
@@ -872,12 +886,8 @@ nmi:
     lda #$01
     sta MDMAEN
     HDMA_CH 0, $00, BGMODE, hdma_bgmode     ; channel 0 back to HDMA for the next frame
-    inc rot                     ; priority rotation
-    lda rot
-    asl a
-    sta OAMADDL
-    lda #$80
-    sta OAMADDH
+    stz OAMADDL                 ; fixed priority: the same sprites every frame
+    stz OAMADDH
 
     lda ready                   ; swap in the matrix tables main finished
     beq @noswap

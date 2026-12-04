@@ -557,9 +557,10 @@ irq:
     lda INTSET
     bit #$01
     beq @not_line
-    lda line
+    lda frame                   ; a gradient drifting slowly down the screen
+    lsr a
     clc
-    adc frame
+    adc line
     tax
     lda grad,x
     sta GREEN0

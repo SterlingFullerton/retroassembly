@@ -3,7 +3,7 @@
 ;
 ; Every frame, never halting:
 ; - all 64 sprites, in eight rows of eight, moving
-; - scroll plane 2 scrolls in a wave: timer 0 counts horizontal blanks and interrupts on every line to set the next
+; - scroll plane 2 scrolls slowly in a gentle wave: timer 0 counts horizontal blanks and interrupts on every line to set the next
 ;   line's scroll, a colour (a shade in black and white) and a sample on the DAC
 ; - the Z80 runs a sound driver for the T6W28's three tone channels and noise, and works between notes
 ; - scroll plane 1 shows the title
@@ -18,6 +18,7 @@
 Work		equ	4000h		; 4000h-4FFFh: the random-number loop's output
 Frame		equ	5000h
 VBlankDone	equ	5001h
+Half		equ	5002h		; the frame / 2
 ; The BIOS's table of interrupt handlers
 VectorVBlank	equ	6FCCh
 VectorTimer0	equ	6FD4h
@@ -174,6 +175,7 @@ Start:
 	ld	(VectorTimer0), xwa
 	ld	(Frame), 0
 	ld	(VBlankDone), 0
+	ld	(Half), 0
 	ld	(20h), 0		; timers stopped
 	ld	(24h), 0		; timer 0 clocked by the horizontal blank
 	ld	(22h), 1		; every line
@@ -215,9 +217,8 @@ MoveSprites:
 	ld	xhl, 8802h		; the first sprite's X
 	ld	c, 0			; row
 .row:
-	; Y: the row's base, 13 apart, plus a bob, above the title
+	; Y: the row's base, 13 apart, plus a slow bob, above the title
 	ld	a, (Frame)
-	add	a, a
 	ld	e, c
 	sll	5, e
 	add	a, e
@@ -279,7 +280,17 @@ VBlank:
 	inc	1, a
 	ld	(Frame), a
 	ld	(0BCh), a		; tells the Z80 a frame has passed
-	ld	(8035h), a		; plane 2 scrolls down
+	and	a, 1			; the wave moves a step every other frame
+	jr	nz, .done
+	ld	a, (Half)
+	inc	1, a
+	ld	(Half), a
+	and	a, 1			; plane 2 scrolls down a pixel every four frames
+	jr	nz, .done
+	ld	a, (8035h)
+	inc	1, a
+	ld	(8035h), a
+.done:
 	ld	(VBlankDone), 1
 	ld	(6Fh), 4Eh		; the watchdog
 	pop	xwa
@@ -291,7 +302,7 @@ HBlank:
 	push	xhl
 	ld	a, (8009h)		; the line
 	ld	w, a
-	add	a, (Frame)
+	add	a, (Half)
 	ld	xhl, 0
 	ld	l, a
 	add	xhl, Sine
@@ -299,12 +310,12 @@ HBlank:
 	srl	2, a
 	ld	(0A2h), a		; DAC, left and right
 	ld	(0A3h), a
-	srl	1, a
-	ld	(8034h), a		; plane 2 X
+	srl	2, a
+	ld	(8034h), a		; plane 2 X: a gentle wave, 0-15 pixels
 	if	COLOR
 	ld	xhl, 0
 	ld	l, w
-	add	l, (Frame)
+	add	l, (Half)
 	add	xhl, xhl
 	add	xhl, Rainbow
 	ld	wa, (xhl)

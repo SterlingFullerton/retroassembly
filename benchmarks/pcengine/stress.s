@@ -1,8 +1,8 @@
 ; RetroAssembly PC Engine / TurboGrafx-16 stress test. See ../README.md.
 ;
 ; Every frame, with the CPU at 7.16 MHz and never idle:
-; - 64 16x16 sprites in rows of 16 that cross (over the 16-a-line limit at times), their
-;   order in the SAT rotated every frame (flicker), 512 bytes copied to VRAM;
+; - 64 16x16 sprites in 4 lanes of 16 (the most on a line), steady, 512 bytes copied to
+;   VRAM every frame;
 ; - the title on a background that scrolls; a raster interrupt every 8 lines from line 32
 ;   changes the horizontal scroll and a palette colour (24 splits);
 ; - all six PSG channels: five wavetable voices (one noise) and channel 0 playing samples
@@ -48,7 +48,6 @@ FONT_VRAM = $1000               ; tile k: FONT_VRAM / 16 + k
 frame:   .res 1
 last:    .res 1
 band:    .res 1
-rot:     .res 1
 spr_i:   .res 1
 tmp:     .res 2
 ptr:     .res 2
@@ -67,7 +66,8 @@ band_col: .res NBANDS
 
 .segment "RODATA"
 sine_x:  SINE_TABLE 112, 112
-sine_y:  SINE_TABLE 84, 120
+sine_lane: SINE_TABLE 6, 6
+lane_y:  .byte 48, 92, 136, 180
 wave:    SINE_TABLE 30, 32
 text1:   CENTERED 32, "RETROASSEMBLY PC ENGINE"
 text2:   CENTERED 32, "STRESS TEST"
@@ -305,19 +305,11 @@ fill_map:
     bne @row
     rts
 
-; 64 sprites: four rows of 16 that cross each other. The order in the SAT rotates every
-; frame, so a different few drop out on crowded lines.
+; 64 sprites: four lanes of 16 (the most the VDC shows on a line) that never overlap, so
+; all show every frame: no flicker.
 update_sprites:
-    lda rot
-    clc
-    adc #5
-    and #63
-    sta rot
     stz spr_i
-@l: lda spr_i                   ; ptr = sat_buf + ((i + rot) & 63) * 8
-    clc
-    adc rot
-    and #63
+@l: lda spr_i                   ; ptr = sat_buf + i * 8
     stz ptr+1
     asl a
     rol ptr+1
@@ -331,13 +323,23 @@ update_sprites:
     lda ptr+1
     adc #>sat_buf
     sta ptr+1
-    lda spr_i                   ; y: the row's phase + frame, + 64
+    lda spr_i                   ; y: the lane's place and a gentle bob, + 64
     and #$30
     asl a
     clc
     adc frame
     tax
-    lda sine_y,x
+    lda sine_lane,x
+    sta tmp
+    lda spr_i
+    lsr a
+    lsr a
+    lsr a
+    lsr a
+    tax
+    lda lane_y,x
+    clc
+    adc tmp
     clc
     adc #64
     cly
@@ -400,9 +402,16 @@ compute_bands:
     adc #0
     and #1
     sta band_hi,x
+    lda frame                   ; (a step about twice a second)
+    lsr a
+    lsr a
+    lsr a
+    lsr a
+    lsr a
+    sta tmp+1
     txa
     clc
-    adc frame
+    adc tmp+1
     and #$07
     ora #$D8                    ; grey-green mortar, the blue part shading by band
     sta band_col,x

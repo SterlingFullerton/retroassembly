@@ -2,12 +2,14 @@
  * RetroAssembly's Virtual Boy stress test, assembled with GNU as for the V810 (binutils with the v810-gcc patches).
  *
  * Every frame, never halting, the VIP draws four worlds, back to front:
- * - an affine background over the whole screen, a checkerboard rotating: the CPU works out every line's parameters each frame
+ * - an affine background over the whole screen, a checkerboard turning slowly: the CPU works out every line's
+ *   parameters each frame
  * - an H-bias background over the top half, every line shifted by its own amount, worked out each frame
  * - 1,023 objects, the most the VIP shows: a grid of balls four deep, moving
  * - the title, on one line at the bottom
- * The hardware timer interrupts about once per 8-line block the VIP draws and changes the H-bias layer's palette, so
- * it changes part-way through the frame. All six sound channels play: five waves (the fifth sweeping) and noise.
+ * The hardware timer interrupts about once per 8-line block the VIP draws and rewrites the H-bias layer's palette
+ * register part-way through the frame (with the same value: nothing on screen flashes). Everything moves smoothly and
+ * slowly; nothing alternates between frames. All six sound channels play: five waves (the fifth sweeping) and noise.
  * Between frames the CPU keeps working (a random-number loop writing to RAM), so it never sits idle; it waits for the
  * frame through a flag the VIP's drawing-finished interrupt sets, never by polling the VIP.
  */
@@ -69,6 +71,27 @@
 	.macro	li value, reg
 	movhi	hi(\value), r0, \reg
 	movea	lo(\value), \reg, \reg
+	.endm
+
+/* Interpolated sine: \out = (the sine table between steps r23 + \offset and the next, r24 eighths along) - 128,
+   times 4, in 7.9 fixed (uses r10, r15, r16) */
+	.macro	isine offset, out
+	addi	\offset, r23, r10
+	andi	0xFF, r10, r10
+	add	r19, r10
+	ld.b	0[r10], r15
+	andi	0xFF, r15, r15
+	addi	\offset + 1, r23, r10
+	andi	0xFF, r10, r10
+	add	r19, r10
+	ld.b	0[r10], r16
+	andi	0xFF, r16, r16
+	sub	r15, r16
+	mul	r24, r16
+	sar	3, r16
+	add	r16, r15
+	addi	-128, r15, \out
+	shl	2, \out
 	.endm
 
 /* Fills \count halfwords from \address with \value (uses r10-r12) */
@@ -345,20 +368,13 @@ NextFrame:
 	ld.w	FRAME[r21], r9		/* r9: the frame */
 	li	Sine, r19		/* r19: the sine table */
 
-	/* Affine: rotate by the frame around the screen's centre, which shows the map's (256, 256) */
-	andi	0xFF, r9, r10
-	add	r19, r10
-	ld.b	0[r10], r11
-	andi	0xFF, r11, r11
-	addi	-128, r11, r11
-	shl	2, r11			/* r11: sine, 7.9 fixed */
-	addi	64, r9, r10
-	andi	0xFF, r10, r10
-	add	r19, r10
-	ld.b	0[r10], r12
-	andi	0xFF, r12, r12
-	addi	-128, r12, r12
-	shl	2, r12			/* r12: cosine */
+	/* Affine: rotate slowly around the screen's centre, which shows the map's (256, 256): an eighth of a sine-table
+	   step a frame (a turn every 41 seconds), the sine interpolated between steps so the turn is smooth */
+	mov	r9, r23
+	shr	3, r23			/* r23: the angle's step */
+	andi	7, r9, r24		/* r24: eighths of the next step */
+	isine	0, r11			/* r11: sine, 7.9 fixed */
+	isine	64, r12			/* r12: cosine */
 	li	AFFINE_PARAMS, r13
 	li	-112, r14		/* line - 112 */
 1:	/* MX = 2048 + (-192 cos - dy sin) / 64, MY = 2048 + (-192 sin + dy cos) / 64, in 13.3 */
@@ -386,20 +402,18 @@ NextFrame:
 	cmp	r15, r14
 	bne	1b
 
-	/* H-bias: each line of the top half shifted along a wave */
+	/* H-bias: each line of the top half shifted along a gentle wave, moving a step a frame */
 	li	HBIAS_PARAMS, r13
 	mov	r0, r14			/* line */
 1:	mov	r14, r10
 	shl	2, r10
 	add	r9, r10
-	add	r9, r10
-	add	r9, r10
 	andi	0xFF, r10, r10
 	add	r19, r10
 	ld.b	0[r10], r15
 	andi	0xFF, r15, r15
-	shr	3, r15
-	add	-16, r15
+	shr	4, r15
+	add	-8, r15
 	st.h	r15, 0[r13]
 	st.h	r15, 2[r13]
 	add	4, r13
@@ -407,9 +421,11 @@ NextFrame:
 	li	112, r15
 	cmp	r15, r14
 	bne	1b
-	/* The H-bias layer scrolls down */
+	/* The H-bias layer scrolls down, a pixel every other frame */
 	li	WORLDS + 30 * 32, r10
-	st.h	r9, 12[r10]		/* MY */
+	mov	r9, r11
+	shr	1, r11
+	st.h	r11, 12[r10]		/* MY */
 
 	/* Objects: a 32 x 8 grid of balls four deep (the first object left out), rows swaying, columns bobbing */
 	li	OAM + 8, r13
@@ -578,8 +594,17 @@ VipInterrupt:
 	st.w	r11, FRAME[r10]
 	li	1, r11
 	st.w	r11, DONE[r10]
-	/* The next frame starts with the H-bias layer's palette back at the start */
+	/* The next frame starts with the H-bias layer's palette back at the start, and the timer restarted, so its
+	   changes fall at the same place every frame and the bands stay still */
 	st.w	r0, TICK[r10]
+	li	TCR, r10
+	st.b	r0, 0[r10]
+	li	TLR, r10
+	li	2, r11
+	st.b	r11, 0[r10]
+	li	TCR, r10
+	li	0x1D, r11
+	st.b	r11, 0[r10]
 	ld.w	0[sp], r10
 	ld.w	4[sp], r11
 	ld.w	8[sp], r12
@@ -617,8 +642,10 @@ Ignore:
 
 Title:
 	.asciz	"RETROASSEMBLY VIRTUAL BOY STRESS TEST"
+/* The palettes the timer writes: all the same, so the writes cost the VIP and CPU their time without anything on
+   screen changing (a band changing palette mid-frame reads as strobing on the Virtual Boy's display) */
 Bands:
-	.byte	0x9C, 0xE4, 0x6C, 0xD8
+	.byte	0x9C, 0x9C, 0x9C, 0x9C
 	.balign	2
 /* Channel frequencies (2048 - 156250 / Hz): C5 D5 E5 F5 G5 A5 B5 C6 */
 Notes:

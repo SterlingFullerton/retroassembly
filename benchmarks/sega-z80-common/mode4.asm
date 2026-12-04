@@ -19,13 +19,15 @@
 .ENDIF
 
 .RAMSECTION "Scroll table" SLOT 1 ALIGN 256
-  HScroll DSB 256         ; one horizontal scroll a line, read by the line interrupt
+  HScroll DSB 512         ; one horizontal scroll a line, read by the line interrupt: two pages, one shown while
+                          ; the next frame's is written
 .ENDS
 
 .RAMSECTION "Variables" SLOT 1
   frame DW
   vblank DB
   workSeed DB
+  scrollPage DB           ; the page of HScroll the next frame shows
   colorPhase DB           ; where in Gradient the next frame's line colours start
   animSource DW
   rowAddress DW
@@ -93,6 +95,8 @@ Interrupt:
   ret
 
 FrameInterrupt:
+  ld a,(scrollPage)
+  ld h,a
   ld a,(colorPhase)
   ld b,a
   ld a,1
@@ -275,7 +279,12 @@ Prepare:
   add a,c
   ld e,a                  ; 3 x frame
   ld d,>Wave8             ; a gentle sway, 8 pixels either way, a full turn every 256 lines
-  ld hl,HScroll
+  ld a,c                  ; into the page not being shown
+  and 1
+  add a,>HScroll
+  ld (scrollPage),a
+  ld h,a
+  ld l,0
   ld b,HSCROLL_ENTRIES/8
 - .REPT 8
   ld a,(de)
@@ -286,7 +295,9 @@ Prepare:
   .ENDR
   djnz -
 .IFDEF TEXT_LINE_FIRST
-  ld hl,HScroll+TEXT_LINE_FIRST
+  ld a,(scrollPage)
+  ld h,a
+  ld l,TEXT_LINE_FIRST
   ld b,TEXT_LINE_COUNT
   xor a
 - ld (hl),a
@@ -351,8 +362,10 @@ Prepare:
   pop bc
   djnz --
 
-  ; The animated tiles' next frame: AnimFrames + (frame & 7) x 128
+  ; The animated tiles' next frame: AnimFrames + (frame / 4 & 7) x 128, a slow pulse; sent every frame all the same
   ld a,(frame)
+  rrca
+  rrca
   and 7
   ld h,a
   ld l,0
@@ -362,13 +375,14 @@ Prepare:
   add hl,de
   ld (animSource),hl
 
-  ; The next row of the tile map to replace, and with which of the four stream rows
+  ; The next row of the tile map to replace (sent every frame), and with which of the four stream rows
   ld a,(streamRow)
   inc a
   cp STREAM_ROWS
   jr c,+
   xor a
 + ld (streamRow),a
+  add a,a                 ; every other row, so the lattice's checkerboard stays in step
   add a,STREAM_FIRST
   ld l,a
   ld h,0
@@ -381,7 +395,9 @@ Prepare:
   ld de,$4000+$3800
   add hl,de
   ld (rowAddress),hl
-  ld a,(frame)
+  ld a,(frame)            ; a new stream row every 64 frames: each row changes about once a second
+  rlca
+  rlca
   and 3
   ld h,a
   ld l,0

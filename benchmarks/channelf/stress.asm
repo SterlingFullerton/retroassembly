@@ -2,21 +2,22 @@
 ;
 ; The Channel F has no sprites, no interrupts from its video and no frame to wait for: a program draws by writing
 ; pixels one at a time through the ports, as fast as the CPU goes. This one never stops:
-; - redraws the middle of the screen, column by column, with diagonal stripes that move on every pass
-; - changes the middle rows' palettes (the per-row colour columns) on every pass, in bands that move
-; - plays the one sound channel's three tones as a tune, changing with the drawing
+; - moves diagonal stripes across the middle of the screen a pixel a step, drawing every pixel whose colour changes
+;   (about a frame's work a step, so they glide)
+; - rewrites the middle rows' palettes (the per-row colour columns) every step, in bands that move slowly
+; - plays the one sound channel's three tones as a tune, changing with the steps
 ; - shows the title, drawn once, in a 3x5 font, in the rows above and below
 ; The program uses none of the BIOS's routines.
 ;
 ; Scratchpad: r0 colour (port 1's bits 6-7), r1 X, r2 Y, r3 sound (port 5's bits 6-7), r4-r8 working;
-; 16 (ISAR 20o) the pass, 17 the note counter
+; 16 (ISAR 20o) the step
 
 	cpu	f3850
 
 TOP		equ	18		; the striped rows
 BOTTOM		equ	48
 LEFT		equ	4		; the visible columns
-RIGHT		equ	105
+RIGHT		equ	106		; (the last visible column is 105)
 BACKGROUND	equ	0C0h		; colours, as port 1 takes them
 BLUE		equ	80h
 RED		equ	40h
@@ -31,9 +32,7 @@ Start:
 	lr	3, a
 	lisu	2
 	lisl	0
-	lr	s, a			; the pass
-	lisl	1
-	lr	s, a			; the note counter
+	lr	s, a			; the step
 
 	; Clear the screen, every row in the black and white palette
 	li	BACKGROUND
@@ -78,61 +77,75 @@ Start:
 	lr	6, a
 	pi	DrawText
 
-; Each pass: the stripes column by column, then the rows' palettes
-Pass:
+; The stripes, drawn whole once
 	li	LEFT
 	lr	1, a
 .column:
 	li	TOP
 	lr	2, a
 .pixel:
-	; Colour (X + Y + pass) / 8 mod 4, as port 1's bits 6-7
-	lisu	2
-	lisl	0
-	lr	a, s
+	clr
 	as	1
 	as	2
-	sr	1
-	sr	1
-	sr	1
-	ni	3
-	sl	4
-	sl	1
-	sl	1
-	lr	0, a
+	lr	4, a			; (PI uses A)
+	pi	StripeColour
 	pi	Plot
 	lr	a, 2
 	inc
 	lr	2, a
 	ci	BOTTOM
 	bnz	.pixel
-	; The tune: a new tone every 16 columns
-	lisu	2
-	lisl	1
-	lr	a, s
-	inc
-	lr	s, a
-	sr	4
-	ni	7
-	lr	4, a
-	dci	Tune
-	lr	a, 4
-	adc
-	lm
-	lr	3, a
 	lr	a, 1
 	inc
 	lr	1, a
 	ci	RIGHT
 	bnz	.column
 
-	; The middle rows' palettes: bands of four rows, moving with the pass
+; Each step moves the stripes one pixel: only the pixels whose colour changes are drawn, one in every 16 across each
+; row, so a step takes about a frame and the stripes glide
+Step:
+	li	TOP
+	lr	2, a
+.row:
+	; The row's first changing pixel: X = LEFT + (-(LEFT + Y + pass + 1) mod 16)
+	lisu	2
+	lisl	0
+	lr	a, s
+	as	2
+	ai	LEFT + 1
+	com
+	inc
+	ni	0Fh
+	ai	LEFT
+	lr	1, a
+.edge:
+	lr	a, s
+	inc
+	as	1
+	as	2
+	lr	4, a			; (PI uses A)
+	pi	StripeColour
+	pi	Plot
+	lr	a, 1
+	ai	16
+	lr	1, a
+	ci	RIGHT - 1		; on while X <= RIGHT - 1
+	bc	.edge
+	lr	a, 2
+	inc
+	lr	2, a
+	ci	BOTTOM
+	bnz	.row
+
+	; The middle rows' palettes: bands of four rows that move down a row every 16 steps, so a row's background
+	; changes about once a second
 	li	TOP
 	lr	2, a
 .palette:
 	lisu	2
 	lisl	0
 	lr	a, s
+	sr	4
 	as	2
 	sr	1
 	sr	1
@@ -163,13 +176,36 @@ Pass:
 	ci	BOTTOM
 	bnz	.palette
 
+	; The tune: a new tone every eight steps
 	lisu	2
 	lisl	0
 	lr	a, s
-	inc
+	sr	1
+	sr	1
+	sr	1
+	ni	7
+	lr	4, a
+	dci	Tune
+	lr	a, 4
+	adc
+	lm
+	lr	3, a
+
+	lr	a, s
 	inc
 	lr	s, a
-	jmp	Pass
+	jmp	Step
+
+; r0 = the stripes' colour at r4 = X + Y + step, (r4 / 16) mod 4, as port 1's bits 6-7
+StripeColour:
+	lr	a, 4
+	sr	4
+	ni	3
+	sl	4
+	sl	1
+	sl	1
+	lr	0, a
+	pop
 
 ; Writes pixel (r1, r2) in colour r0, with the sound bits in r3; A is lost
 Plot:

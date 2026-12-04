@@ -84,6 +84,12 @@ void rdp_mode_shaded_depth(void) {
     command(0x3C, (uint32_t)(combine >> 32), (uint32_t)combine);
 }
 
+// floorf, quickly: the C library's is slow on the console's processor
+static int32_t floor_int(float value) {
+    int32_t whole = (int32_t)value;
+    return value < (float)whole ? whole - 1 : whole;
+}
+
 static int32_t fixed16(float value) {
     if (value >= 32768.f) {
         return 0x7FFFFFFF;
@@ -91,7 +97,7 @@ static int32_t fixed16(float value) {
     if (value < -32768.f) {
         return (int32_t)0x80000000;
     }
-    return (int32_t)floorf(value * 65536.f);
+    return floor_int(value * 65536.f);
 }
 
 static int32_t clamp(int32_t value, int32_t low, int32_t high) {
@@ -109,10 +115,13 @@ static int32_t clamp(int32_t value, int32_t low, int32_t high) {
 static void grown(const rdp_vertex_t *vertex, float cx, float cy, rdp_vertex_t *out_vertex) {
     *out_vertex = *vertex;
     const float dx = vertex->x - cx, dy = vertex->y - cy;
-    const float length = sqrtf(dx * dx + dy * dy);
+    // The distance from the middle, near enough (within 8%) without a square root, which is slow on the console
+    const float ax = fabsf(dx), ay = fabsf(dy);
+    const float length = ax > ay ? ax + 0.4f * ay : ay + 0.4f * ax;
     if (length > 0.001f) {
-        out_vertex->x += dx / length * GROW;
-        out_vertex->y += dy / length * GROW;
+        const float scale = GROW / length;
+        out_vertex->x += dx * scale;
+        out_vertex->y += dy * scale;
     }
 }
 
@@ -129,10 +138,11 @@ void rdp_triangle(const rdp_vertex_t *a, const rdp_vertex_t *b, const rdp_vertex
     if (v1->y > v2->y) { swap = v1; v1 = v2; v2 = swap; }
 
     // Edges
-    const float y1 = floorf(v1->y * 4) / 4, y2 = floorf(v2->y * 4) / 4, y3 = floorf(v3->y * 4) / 4;
-    const int32_t y1f = clamp((int32_t)floorf(v1->y * 4), -4096 * 4, 4095 * 4);
-    const int32_t y2f = clamp((int32_t)floorf(v2->y * 4), -4096 * 4, 4095 * 4);
-    const int32_t y3f = clamp((int32_t)floorf(v3->y * 4), -4096 * 4, 4095 * 4);
+    const int32_t y1q = floor_int(v1->y * 4), y2q = floor_int(v2->y * 4), y3q = floor_int(v3->y * 4);
+    const float y1 = y1q * 0.25f, y2 = y2q * 0.25f, y3 = y3q * 0.25f;
+    const int32_t y1f = clamp(y1q, -4096 * 4, 4095 * 4);
+    const int32_t y2f = clamp(y2q, -4096 * 4, 4095 * 4);
+    const int32_t y3f = clamp(y3q, -4096 * 4, 4095 * 4);
     const float hx = v3->x - v1->x, hy = y3 - y1, mx = v2->x - v1->x, my = y2 - y1;
     const float lx = v3->x - v2->x, ly = y3 - y2;
     const float nz = hx * my - hy * mx;
@@ -141,7 +151,7 @@ void rdp_triangle(const rdp_vertex_t *a, const rdp_vertex_t *b, const rdp_vertex
     const float ish = fabsf(hy) > FLT_MIN ? hx / hy : 0;
     const float ism = fabsf(my) > FLT_MIN ? mx / my : 0;
     const float isl = fabsf(ly) > FLT_MIN ? lx / ly : 0;
-    const float fy = floorf(y1) - y1;
+    const float fy = (float)floor_int(y1) - y1;
 
     // Shaded and depth-buffered: 0x08 | 0x04 | 0x01
     word((0x0Du << 24) | (left << 23) | ((uint32_t)y3f & 0x3FFF));
@@ -153,12 +163,12 @@ void rdp_triangle(const rdp_vertex_t *a, const rdp_vertex_t *b, const rdp_vertex
     word((uint32_t)fixed16(v1->x + fy * ism));
     word((uint32_t)fixed16(ism));
 
-    // Shade
-    const float c1[4] = {v1->r, v1->g, v1->b, v1->a};
-    const float c2[4] = {v2->r, v2->g, v2->b, v2->a};
-    const float c3[4] = {v3->r, v3->g, v3->b, v3->a};
-    int32_t start[4], ddx[4], dde[4], ddy[4];
-    for (int i = 0; i < 4; i++) {
+    // Shade: red, green and blue across the triangle, alpha always whole
+    const float c1[3] = {v1->r, v1->g, v1->b};
+    const float c2[3] = {v2->r, v2->g, v2->b};
+    const float c3[3] = {v3->r, v3->g, v3->b};
+    int32_t start[4] = {0, 0, 0, 255 << 16}, ddx[4] = {0}, dde[4] = {0}, ddy[4] = {0};
+    for (int i = 0; i < 3; i++) {
         const float m = (c2[i] - c1[i]) * 255.f, h = (c3[i] - c1[i]) * 255.f;
         const float dx = (hy * m - my * h) * factor, dy = (mx * h - hx * m) * factor;
         const float de = dy + dx * ish;

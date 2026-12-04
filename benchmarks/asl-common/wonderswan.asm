@@ -3,7 +3,7 @@
 ;
 ; Every frame, never halting:
 ; - all 128 sprites, in four rows of 32, the most the hardware draws on a line
-; - screen 1 scrolls in a wave: the horizontal blank timer interrupts on every line to set the next line's scroll
+; - screen 1 scrolls slowly in a gentle wave: the horizontal blank timer interrupts on every line to set the next line's scroll
 ;   and a colour (a shade in black and white)
 ; - all four sound channels play, the third sweeping, the fourth as noise
 ; - screen 2 shows the title
@@ -24,6 +24,7 @@ SPRITE_TABLE		equ	1800h		; 128 sprites
 WORK		equ	1A00h		; the random-number loop's output, 512 bytes
 FRAME		equ	1C00h
 VBLANK_DONE	equ	1C02h
+HALF		equ	1C03h		; the frame / 2
 STACK_TOP	equ	2000h
 	if	COLOR
 TILE_RAM		equ	4000h		; 4-bit tiles, 32 bytes each
@@ -254,7 +255,6 @@ MoveSprites:
 	xor	dh, dh			; row
 .row:
 	mov	bl, [FRAME]
-	shl	bl, 1
 	mov	al, dh
 	shl	al, 6
 	add	bl, al
@@ -296,9 +296,16 @@ VBlank:
 	push	bx
 	push	cx
 	push	dx
+	; Acknowledged first and interrupts back on, so the line interrupts keep coming while this runs
+	mov	al, 40h
+	out	0B6h, al
+	sti
 	inc	word ptr [FRAME]
-	mov	al, [FRAME]
-	out	11h, al			; screen 1 scrolls down
+	mov	ax, [FRAME]
+	shr	ax, 1
+	mov	[HALF], al		; the wave moves a step every other frame
+	shr	ax, 1
+	out	11h, al			; screen 1 scrolls down a pixel every four frames
 	call	Sound
 	if	COLOR
 	; 2 KB from ROM to unused RAM by general DMA
@@ -314,27 +321,30 @@ VBlank:
 	out	48h, al
 	endif
 	mov	byte ptr [VBLANK_DONE], 1
-	mov	al, 40h
-	out	0B6h, al
 	pop	dx
 	pop	cx
 	pop	bx
 	pop	ax
 	iret
 
-; Each line: screen 1's scroll for the next line from a wave, and a colour or shade
+; Each line: screen 1's scroll for the next line from a wave, and a colour or shade. The line interrupt comes after
+; a line is drawn, so the values are worked out for the next line (after the last, 158, comes line 0)
 HBlank:
 	push	ax
 	push	bx
-	in	al, 02h			; the line
-	mov	ah, al
-	add	al, [FRAME]
+	in	al, 02h			; the line just drawn
+	inc	al
+	cmp	al, 159
+	jb	.next
+	xor	al, al
+.next:
+	mov	ah, al			; the next line
+	add	al, [HALF]
 	mov	bl, al
 	xor	bh, bh
 	mov	al, cs:[bx + Sine]
-	shr	al, 1
-	shr	al, 1
-	out	10h, al			; screen 1 X
+	shr	al, 4
+	out	10h, al			; screen 1 X: a gentle wave, 0-15 pixels
 	if	COLOR
 	shl	bx, 1
 	mov	ax, cs:[bx + Rainbow]

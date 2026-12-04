@@ -72,7 +72,7 @@ static void spareWork(Cpu *cpu, int feed) {
     if (feed) pwmFeed();
 }
 
-// One frame of the plasma, lines first to first + HALF - 1
+// One frame of the plasma, lines first to first + HALF - 1; t moves it on slowly, so nothing on screen flashes
 static void draw(Cpu *cpu, u32 first, u32 t, int feed) {
     for (u32 x = 0; x < WIDTH; x++) cpu->columns[x] = (u8)(cpu->wave[(x + t * 2) & 255] + cpu->wave[((x >> 1) - t) & 255]);
     for (u32 y = first; y < first + HALF; y++) {
@@ -113,8 +113,8 @@ void master_main(void) {
     for (u32 i = 0; i < 256; i++) {
         // deep colours under the Genesis' layers; the band drawn over them bright
         int over = ((i >> 4) & 7) == 7;
-        s32 r = over ? 16 + sine(i) / 9 : 11 + sine(i) / 13, g = over ? 16 + sine(i + 85) / 9 : 6 + sine(i + 85) / 22,
-            b = over ? 16 + sine(i + 170) / 9 : 15 + sine(i + 170) / 13;
+        s32 r = over ? 13 + sine(i) / 14 : 11 + sine(i) / 13, g = over ? 12 + sine(i + 85) / 14 : 6 + sine(i + 85) / 22,
+            b = over ? 16 + sine(i + 170) / 14 : 15 + sine(i + 170) / 13;
         basePalette[i] = (u16)((over ? 0x8000 : 0) | (b << 10) | (g << 5) | r);
     }
     COMM[7] = 0;
@@ -131,10 +131,10 @@ void master_main(void) {
 
     COMM[7] = 1; // the slave may draw frame 0
     for (u32 t = 0;; t++) {
-        draw(&master, TOP, t, 1);
+        draw(&master, TOP, t >> 1, 1);
         while (COMM[5] != (u16)(t + 1)) spareWork(&master, 1);
         swapBuffers(&master, 1);
-        for (u32 i = 1; i < 256; i++) PALETTE[i] = basePalette[(i + t) & 255];
+        for (u32 i = 1; i < 256; i++) PALETTE[i] = basePalette[(i + (t >> 2)) & 255];
         COMM[7] = (u16)(t + 2);
     }
 }
@@ -144,7 +144,7 @@ void slave_main(void) {
     waitForGo();
     for (u32 t = 0;; t++) {
         while (COMM[7] != (u16)(t + 1)) spareWork(&slave, 0);
-        draw(&slave, TOP + HALF, t, 0);
+        draw(&slave, TOP + HALF, t >> 1, 0);
         COMM[5] = (u16)(t + 1);
     }
 }

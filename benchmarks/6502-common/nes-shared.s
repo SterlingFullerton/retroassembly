@@ -19,9 +19,7 @@ frame:     .res 1               ; counts NMIs
 last:      .res 1
 row:       .res 1
 col:       .res 1
-rot:       .res 1               ; sprite order rotation (flicker multiplexing)
 spr_i:     .res 1
-spr_s:     .res 1
 tmp:       .res 1
 irq_band:  .res 1
 scroll_lo: .res 1
@@ -37,7 +35,7 @@ work:      .res 32
 
 .segment "RODATA"
 .align 256
-sine_y:    SINE_TABLE 90, 132
+sine_lane: SINE_TABLE 6, 6
 sine_x:    SINE_TABLE 110, 124
 sine_wave: SINE_TABLE 28, 32
 palette:
@@ -127,34 +125,29 @@ tile_at:
 :   lda #T_BRICK                ; a brick wall in stripes of colour, waved by the splits
     rts
 
-; Sprites 1-63: eight to a row, in rows that cross each other, so lines often carry more
-; than eight. Their order in OAM rotates every frame, so the PPU drops a different few
-; each frame (flicker), as games multiplex.
+; Sprites 1-63: eight to a row (the most the PPU shows on a line), in 8 lanes that never
+; overlap, so every sprite shows every frame: no flicker.
 update_sprites:
-    lda rot
-    clc
-    adc #7
-    cmp #63
-    bcc :+
-    sbc #63
-:   sta rot
-    sta spr_s
     lda #0
     sta spr_i
 @loop:
-    lda spr_s
-    asl a
-    asl a
-    adc #4                      ; carry clear: spr_s < 64
-    tax
     lda spr_i
+    asl a
+    asl a
+    adc #4                      ; OAM slot = i + 1 (carry clear: i < 64)
+    tax
+    lda spr_i                   ; y = 42 + lane * 24 + a gentle bob
     and #$F8
     sta tmp
     asl a
-    adc tmp                     ; group * 24
+    adc tmp                     ; lane * 24
+    sta tmp
     adc frame
     tay
-    lda sine_y,y
+    lda sine_lane,y
+    clc
+    adc tmp
+    adc #42
     sta oam+0,x
     lda spr_i
     asl a
@@ -163,7 +156,7 @@ update_sprites:
     asl a
     asl a
     adc frame
-    adc frame
+    adc tmp                     ; each lane a little ahead of the one above
     tay
     lda sine_x,y
     sta oam+3,x
@@ -172,13 +165,7 @@ update_sprites:
     lda spr_i
     and #3
     sta oam+2,x
-    inc spr_s
-    lda spr_s
-    cmp #63
-    bne :+
-    lda #0
-    sta spr_s
-:   inc spr_i
+    inc spr_i
     lda spr_i
     cmp #63
     bne @loop

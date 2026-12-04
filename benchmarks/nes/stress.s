@@ -1,6 +1,6 @@
 ; RetroAssembly NES / Famicom stress test (MMC3). See ../README.md.
 ;
-; Every frame: OAM DMA of 64 sprites (more than 8 on many lines, rotated for flicker), a
+; Every frame: OAM DMA of 64 sprites (8 on a line, the PPU's most, never flickering), a
 ; sprite-0 split under the title, then an MMC3 scanline IRQ every 8 lines changing the
 ; horizontal scroll (24 raster splits), all five APU channels including looping DMC, and
 ; the CPU never idles.
@@ -114,14 +114,16 @@ nmi:
     sta OAMADDR
     lda #>oam
     sta OAMDMA
-    lda #$3F                    ; one palette entry cycles every frame
+    lda #$3F                    ; one palette entry, written every frame
     sta PPUADDR
     lda #$05
     sta PPUADDR
-    lda frame
+    lda frame                   ; (a new hue about twice a second)
     lsr a
     lsr a
-    and #$0F
+    lsr a
+    lsr a
+    lsr a
     ora #$10
     sta PPUDATA
     lda #CTRL_BASE

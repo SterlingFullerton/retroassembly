@@ -21,8 +21,6 @@ static u32 normals[GRID + 1][GRID + 1];
 static v16 places[GRID + 1];
 static u16 textures[2][64 * 64];
 
-// A gentle sideways ripple for the clouds, a pixel either way
-static s16 bend[256];
 static volatile int frame;
 
 static u32 churned[1024];
@@ -116,10 +114,10 @@ static void drawScene(int time, int textureIds[2]) {
         }
     }
 
-    // The cubes, see-through, so the 3D engine sorts and blends them
+    // The cubes, see-through, so the 3D engine sorts and blends them. Each face has its own polygon ID: the DS doesn't
+    // blend a see-through polygon over another with the same ID, so with one ID faces would pop in and out as the
+    // cubes turn and the sorted order changes
     glBindTexture(0, textureIds[1]);
-    glPolyFmt(POLY_ALPHA(20) | POLY_ID(1) | POLY_CULL_NONE | POLY_FORMAT_LIGHT0 | POLY_FORMAT_LIGHT1 | POLY_FORMAT_LIGHT2 |
-              POLY_FORMAT_LIGHT3);
     for (int cube = 0; cube < CUBES_SIDE * CUBES_SIDE; cube++) {
         int across = cube % CUBES_SIDE, along = cube / CUBES_SIDE;
         glPushMatrix();
@@ -127,8 +125,10 @@ static void drawScene(int time, int textureIds[2]) {
                        floattof32(-1.6) + along * floattof32(0.45));
         glRotateXi(time * 150 + cube * 900);
         glRotateYi(time * 230 + cube * 500);
-        glBegin(GL_QUADS);
         for (int face = 0; face < 6; face++) {
+            glPolyFmt(POLY_ALPHA(20) | POLY_ID(1 + (cube * 6 + face) % 62) | POLY_CULL_NONE | POLY_FORMAT_LIGHT0 |
+                      POLY_FORMAT_LIGHT1 | POLY_FORMAT_LIGHT2 | POLY_FORMAT_LIGHT3);
+            glBegin(GL_QUADS);
             glNormal(cubeNormals[face]);
             for (int i = 0; i < 4; i++) {
                 const v16 *at = cubeCorners[cubeFaces[face][i]];
@@ -189,7 +189,8 @@ static void setUpSubScreen(void) {
 
     for (int line = 0; line < 264; line++) {
         sky[line] = artSkyColour(line, HORIZON);
-        // Rows of squares 16 lines tall below the horizon, each nearer one sliding faster
+        // Rows of squares 16 lines tall below the horizon, each nearer one sliding faster, at most a pixel a frame so
+        // light and dark squares pass any point less than twice a second
         depth[line] = line >= HORIZON + 8 ? ((line - HORIZON - 8) >> 4) + 1 : 0;
     }
 }
@@ -209,13 +210,13 @@ static void moveSprites(int time) {
     }
 }
 
-// Each line of the sub screen, for the next line: the clouds ripple gently, the floor below the horizon moves faster
+// Each line of the sub screen, for the next line: the clouds' scroll is set again, the floor below the horizon moves faster
 // row by row the nearer it is, as if in perspective, and the sky's colour steps along its gradient
 static void onHBlank(void) {
     int line = REG_VCOUNT + 1;
     if (line >= 263) line = 0;
-    REG_BG1HOFS_SUB = (frame >> 1) + bend[(line * 2 + frame * 3) & 255];
-    REG_BG2HOFS_SUB = (frame * depth[line]) >> 1;
+    REG_BG1HOFS_SUB = frame >> 1;
+    REG_BG2HOFS_SUB = (frame * depth[line]) >> 2;
     BG_PALETTE_SUB[skyColour] = sky[line];
 }
 
@@ -282,7 +283,6 @@ int main(void) {
     gluPerspective(55, 256.0 / 192.0, 0.1, 20);
     for (int i = 0; i <= GRID; i++) places[i] = floattov16(-2.0) + i * (floattov16(4.0) / GRID);
 
-    for (int i = 0; i < 256; i++) bend[i] = sinLerp(i * 128) >> 12;
     setUpSubScreen();
 
     startSound();

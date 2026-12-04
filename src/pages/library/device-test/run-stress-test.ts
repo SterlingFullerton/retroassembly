@@ -56,6 +56,9 @@ export async function runStressTest({
       // Paced by the clock, at 60 a second, whatever the screen's rate, as games are (see use-emulator)
       video_swap_interval: 1,
       ...(launch.audioLatency ? { audio_latency: launch.audioLatency } : {}),
+      // Silent, yet with all the work of sound: the lowest volume, not mute, which could skip it. Every sample is still
+      // made, resampled and played, too quietly to hear
+      audio_volume: -80,
     },
     retroarchCoreConfig: coreOptions,
     rom: { fileContent: rom, fileName: url.slice(url.lastIndexOf('/') + 1) },

@@ -1,21 +1,28 @@
 // RetroAssembly's N64 stress test: a steady, heavy load for measuring how well a device runs N64 games. Each frame
-// draws a lit, rolling landscape of about 3,200 z-buffered, shaded triangles under a sky, works out every vertex
+// draws a lit, rolling landscape of 512 z-buffered, shaded triangles under a sky, works out every vertex
 // (height, normal, light, colour and distance haze) on the CPU, and reads part of the last frame and its depth buffer
-// back, as many games do for their effects. It does the same work every frame, forever, so any ten seconds of it say
-// the same thing about the device
+// back, as many games do for their effects. That fits in a 30 fps frame, as most N64 games run, with the rest of the
+// frame kept busy. It does the same work every frame, forever, so any ten seconds of it say the same thing about the
+// device
 #include <libdragon.h>
 #include <math.h>
+#include <stdio.h>
 #include "rdp.h"
 
 #define WIDTH 320
 #define HEIGHT 240
 // Squares on a side of the landscape: two triangles each
-#define GRID 40
+#define GRID GRID_SIZE
+#ifndef GRID_SIZE
+#define GRID_SIZE 16
+#endif
 // Where the landscape is, ahead of the camera, and how far it reaches
 #define NEAR 0.25f
 #define FAR 5.0f
 
 static rdp_vertex_t ground[GRID + 1][GRID + 1];
+// Each corner's place on the land and its height, worked out once a frame; its slope comes from its neighbours'
+static float land_x[GRID + 1][GRID + 1], land_z[GRID + 1], land_h[GRID + 1][GRID + 1];
 
 // The sky's colour at the horizon, which distant land fades into
 static const float haze[3] = {0.72f, 0.80f, 0.92f};
@@ -24,9 +31,25 @@ static float clampf(float value, float low, float high) {
     return value < low ? low : (value > high ? high : value);
 }
 
+// A quick sine: the C library's is far too slow for thousands of calls a frame on the console's processor
+static float fast_sin(float x) {
+    // Into -pi..pi, then a parabola corrected towards the curve, close to a thousandth everywhere
+    const float tau = 6.2831853f, inv_tau = 0.15915494f;
+    float turns = x * inv_tau;
+    int whole = (int)turns;
+    if (turns < whole) {
+        whole--;
+    }
+    x = (turns - whole - 0.5f) * -tau;
+    const float y = 1.2732395f * x - 0.40528473f * x * fabsf(x);
+    return 0.225f * (y * fabsf(y) - y) + y;
+}
+
+static float fast_cos(float x) { return fast_sin(x + 1.5707963f); }
+
 static float height_at(float x, float z, float time) {
-    return 0.22f * sinf(x * 2.1f + time * 0.6f) * cosf(z * 1.3f - time * 0.4f) +
-           0.10f * sinf(x * 5.3f - z * 2.2f + time) + 0.05f * cosf(z * 6.1f + x * 1.7f);
+    return 0.22f * fast_sin(x * 2.1f + time * 0.6f) * fast_cos(z * 1.3f - time * 0.4f) +
+           0.10f * fast_sin(x * 5.3f - z * 2.2f + time) + 0.05f * fast_cos(z * 6.1f + x * 1.7f);
 }
 
 // The land's colour by height: water, sand, grass, rock, then snow
@@ -60,22 +83,33 @@ static void place(float time) {
     for (int row = 0; row <= GRID; row++) {
         // Rows from far (0) to near: the land scrolls towards the camera as time goes by
         const float depth = FAR - (FAR - NEAR) * row * step;
-        const float z = depth + time * 0.5f;
+        land_z[row] = depth + time * 0.5f;
         for (int column = 0; column <= GRID; column++) {
             // A little off the middle, so no column of corners falls straight down the screen: the graphics chip's emulator
             // drops some triangles with an edge exactly upright or level (see rdp.c)
-            const float x = (column * step - 0.5f + 0.0137f) * 2.6f * (depth * 0.55f + 0.4f);
+            land_x[row][column] = (column * step - 0.5f + 0.0137f) * 2.6f * (depth * 0.55f + 0.4f);
+            land_h[row][column] = height_at(land_x[row][column], land_z[row], time);
+        }
+    }
+    for (int row = 0; row <= GRID; row++) {
+        const float depth = FAR - (FAR - NEAR) * row * step;
+        const float z = land_z[row];
+        const int ahead = row > 0 ? row - 1 : row, behind = row < GRID ? row + 1 : row;
+        for (int column = 0; column <= GRID; column++) {
+            const float x = land_x[row][column];
+            const int left = column > 0 ? column - 1 : column, right = column < GRID ? column + 1 : column;
             // Low and level close to the camera, so the land always runs off the bottom of the screen
             const float rise = clampf((depth - NEAR) / 0.9f, 0, 1);
-            float height = height_at(x, z, time) * rise - 0.12f * (1 - rise);
+            const float natural = land_h[row][column];
+            float height = natural * rise - 0.12f * (1 - rise);
             const float water = -0.08f;
             // Water ripples a little, as water does
-            const float surface = height < water ? water + 0.008f * sinf(x * 9.0f + time * 2.0f) * cosf(z * 7.0f) : height;
-            // The normal, from the slope either side, then lit by the sun with some light from the sky
-            const float e = 0.05f;
-            const float dx = height_at(x + e, z, time) - height_at(x - e, z, time);
-            const float dz = height_at(x, z + e, time) - height_at(x, z - e, time);
-            float nx = -dx, ny = 2 * e, nz = -dz;
+            const float surface =
+                height < water ? water + 0.008f * fast_sin(x * 9.0f + time * 2.0f) * fast_cos(z * 7.0f) : height;
+            // The normal, from the slope between the neighbouring corners, then lit by the sun with some light from the sky
+            const float dx = (land_h[row][right] - land_h[row][left]) / (land_x[row][right] - land_x[row][left]);
+            const float dz = (land_h[ahead][column] - land_h[behind][column]) / (land_z[ahead] - land_z[behind]);
+            float nx = -dx, ny = 1, nz = -dz;
             const float length = sqrtf(nx * nx + ny * ny + nz * nz);
             nx /= length; ny /= length; nz /= length;
             const float sun = clampf(nx * light[0] + ny * light[1] + nz * light[2], 0, 1);
@@ -91,7 +125,7 @@ static void place(float time) {
             vertex->y = HEIGHT * 0.36f - (surface - 0.55f) / depth * HEIGHT * 0.62f;
             // Depths kept clear of both ends of the depth buffer's range: a triangle the graphics chip's emulator works out
             // as reaching past either is cut away whole, leaving a hole
-            vertex->z = 0.1f + 0.8f * clampf((depth - NEAR) / (FAR - NEAR), 0, 1);
+            vertex->z = 0.1f + 0.8f * fog;
             vertex->r = clampf(colour[0] * lit * (1 - mist) + haze[0] * mist, 0, 1);
             vertex->g = clampf(colour[1] * lit * (1 - mist) + haze[1] * mist, 0, 1);
             vertex->b = clampf(colour[2] * lit * (1 - mist) + haze[2] * mist, 0, 1);
@@ -122,38 +156,81 @@ int main(void) {
     display_init(RESOLUTION_320x240, DEPTH_16_BPP, 3, GAMMA_NONE, FILTERS_RESAMPLE);
     static uint16_t depth[WIDTH * HEIGHT] __attribute__((aligned(64)));
 
-    float time = 0.0f;
     uint32_t seen = 0;
+    volatile float spare = 1.0f;
+    surface_t *frame = display_get();
     while (true) {
-        surface_t *frame = display_get();
+        // Moves by the clock, not by frames drawn, so it goes at the same speed however fast the console draws
+        const float time = (float)(get_ticks_us() / 1000) / 1000.0f;
         rdp_begin();
         rdp_target(frame->buffer, depth, WIDTH, HEIGHT);
         // The colour read back from the last frame decides this one's clear colour, so the reading is used, not left out
         rdp_clear((uint16_t)(((4 + (seen & 1)) << 11) | (8 << 6) | (16 << 1) | 1));
         sky();
         rdp_mode_shaded_depth();
+#ifdef SHOW_FPS
+        static uint32_t t_place, t_tri, t_run, t_read;
+        uint64_t t0 = get_ticks_us();
+#endif
         place(time);
+#ifdef SHOW_FPS
+        uint64_t t1 = get_ticks_us();
+#endif
         for (int row = 0; row < GRID; row++) {
             for (int column = 0; column < GRID; column++) {
                 rdp_triangle(&ground[row][column], &ground[row][column + 1], &ground[row + 1][column]);
                 rdp_triangle(&ground[row + 1][column], &ground[row][column + 1], &ground[row + 1][column + 1]);
             }
         }
+#ifdef SHOW_FPS
+        uint64_t t2 = get_ticks_us();
+#endif
         rdp_run();
+#ifdef SHOW_FPS
+        uint64_t t3 = get_ticks_us();
+#endif
 
         // Reading the picture and the depth buffer back, which has an emulator copy them out of the graphics chip
         uint16_t *pixels = frame->buffer;
         data_cache_hit_invalidate(pixels, WIDTH * HEIGHT * 2);
         data_cache_hit_invalidate(depth, WIDTH * HEIGHT * 2);
         seen = 0;
-        for (int y = 0; y < HEIGHT; y += 8) {
-            for (int x = 0; x < WIDTH; x += 8) {
+        for (int y = 0; y < HEIGHT; y += 16) {
+            for (int x = 0; x < WIDTH; x += 16) {
                 seen += pixels[y * WIDTH + x] ^ depth[y * WIDTH + x];
             }
         }
 
+#ifdef SHOW_FPS
+        uint64_t t4 = get_ticks_us();
+        t_place = t1 - t0; t_tri = t2 - t1; t_run = t3 - t2; t_read = t4 - t3;
+#endif
         graphics_draw_text(frame, 16, 12, "RETROASSEMBLY N64 STRESS TEST");
+#ifdef SHOW_FPS
+        // Frames the console finished each second, for tuning how much it draws
+        static uint64_t counted_since = 0;
+        static int counted = 0, shown = 0;
+        counted++;
+        if (get_ticks_ms() - counted_since >= 1000) {
+            shown = counted;
+            counted = 0;
+            counted_since = get_ticks_ms();
+        }
+        char fps[32];
+        char fps2[64];
+        snprintf(fps2, sizeof fps2, "P%lu T%lu R%lu B%lu", (unsigned long)t_place / 100, (unsigned long)t_tri / 100,
+                 (unsigned long)t_run / 100, (unsigned long)t_read / 100);
+        graphics_draw_text(frame, 16, 206, fps2);
+        snprintf(fps, sizeof fps, "%d FPS", shown);
+        graphics_draw_text(frame, 16, 222, fps);
+#endif
         display_show(frame);
-        time += 1.0f / 60.0f;
+        // Busy until the next frame can be drawn, as a game's logic fills its time, never waiting idle: an emulator
+        // skips idle time quickly, so the console's processor is kept working all the while
+        while (!(frame = display_try_get())) {
+            for (int i = 0; i < 64; i++) {
+                spare = spare * 1.0001f + sinf(spare);
+            }
+        }
     }
 }

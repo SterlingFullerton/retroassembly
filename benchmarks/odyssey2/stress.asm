@@ -2,9 +2,9 @@
 ;
 ; The 8244 video chip has a handful of objects and no line interrupt, so the CPU does what demanding games do,
 ; all frame long:
-; - follows the beam line by line, setting the background and grid colours on every line (in bands of 8 lines)
+; - follows the beam line by line, setting the background and grid colours on every line (in bands of 8 lines that glide)
 ; - reuses the twelve single characters part-way down the screen, to show more than the chip holds at once
-; - moves all four sprites and the grid every frame
+; - moves all four sprites and rewrites the grid every frame
 ; - plays the sound channel, notes and noise beats
 ; - shows the title with the chip's own characters: the four quads, then the singles twice
 ; It never waits idle: between lines and frames it polls the video chip and keeps a counter going. Interrupts stay
@@ -93,6 +93,7 @@ Start:
 	mov	a, r7
 	jmp	.attributes
 .ready:
+	mov	r3, #0
 	mov	r4, #0
 	mov	r5, #0
 	mov	r6, #0
@@ -124,11 +125,10 @@ Blank:
 	mov	a, #CONTROL_ON
 	movx	@r0, a
 	mov	r6, #0
-	mov	a, r4			; R3: the colours' offset, a step every four frames
-	rr	a
-	rr	a
-	anl	a, #3Fh
-	mov	r3, a
+	mov	a, r4			; R3: the colours' offset, a line every four frames, so the bands glide
+	anl	a, #03h
+	jnz	.end
+	inc	r3
 	; Wait for the blank to end
 .end:
 	mov	r1, #WORK
@@ -167,10 +167,10 @@ Display:
 	movx	@r0, a
 .colour:
 	mov	a, r5
-	rr	a
-	rr	a
-	rr	a
 	add	a, r3
+	rr	a
+	rr	a
+	rr	a
 	anl	a, #0Fh
 	add	a, #Colours & 0FFh
 	call	Lookup
@@ -179,46 +179,46 @@ Display:
 	jmp	Display
 
 	org	500h			; (conditional jumps stay within a 256-byte page)
-; The sprites: each crossing the screen at its own height and speed
+; The sprites: each crossing the screen at its own height and speed, (sprite + 1) / 4 pixels a frame
 MoveSprites:
 	mov	r0, #00h
-	mov	r3, #0			; sprite
+	mov	r2, #0			; sprite
 .sprite:
-	mov	a, r3
+	mov	a, r2
 	swap	a
-	add	a, r3
-	add	a, r3
-	add	a, r3
-	add	a, r3
+	add	a, r2
+	add	a, r2
+	add	a, r2
+	add	a, r2
 	add	a, #70			; Y = 70 + sprite * 20
 	movx	@r0, a			; Y
 	inc	r0
-	mov	a, r3
+	mov	a, r2
 	inc	a
 	mov	r7, a
 	clr	a
 .speed:
-	add	a, r4
-	djnz	r7, .speed		; frame * (sprite + 1)
+	add	a, r3
+	djnz	r7, .speed		; (frame / 4) * (sprite + 1)
 	anl	a, #7Fh
 	add	a, #16
 	movx	@r0, a			; X
 	inc	r0
 	inc	r0
 	inc	r0
-	inc	r3
-	mov	a, r3
+	inc	r2
+	mov	a, r2
 	xrl	a, #4
 	jnz	.sprite
 	ret
 
-; The grid: its segments shift every eight frames
+; The grid: rewritten every frame, its segments changing every 64 frames
 MoveGrid:
 	mov	a, r4
+	swap	a
 	rr	a
 	rr	a
-	rr	a
-	anl	a, #07h
+	anl	a, #03h
 	add	a, #GridPatterns & 0FFh
 	call	Lookup
 	mov	r7, a

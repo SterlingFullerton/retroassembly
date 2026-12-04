@@ -170,10 +170,10 @@ def mode4(console):
     if gamegear:
         # The Game Gear shows columns 6-25 and rows 3-20 of the Master System's screen
         cells = text_rows(['RETROASSEMBLY', 'GAME GEAR', 'STRESS TEST'], 20, 6, 4)
-        stream_first, stream_rows = 8, 12
+        stream_first, stream_rows = 8, 6  # even rows 8-18
     else:
         cells = text_rows(['RETROASSEMBLY', 'MASTER SYSTEM STRESS TEST'], 31, 1, 0)
-        stream_first, stream_rows = 3, 21
+        stream_first, stream_rows = 4, 10  # even rows 4-22
     names = []
     for y in range(24):
         for x in range(32):
@@ -181,7 +181,7 @@ def mode4(console):
     stream = []
     for variant in range(1, 5):
         for x in range(32):
-            stream += mode4_background(x, variant * 5, variant)
+            stream += mode4_background(x, 0, variant)  # for even rows
 
     rgb = palette_rgb()
     if gamegear:

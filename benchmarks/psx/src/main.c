@@ -417,7 +417,14 @@ static void draw_sparks(uint32_t *ot, int time) {
 		setPolyFT4(p);
 		setSemiTrans(p, 1);
 		setXY4(p, x - half, y - half, x + half, y - half, x - half, y + half, x + half, y + half);
-		setRGB0(p, 128, 128, 128);
+		// Each spark fades in as it rises from the lake and out before it wraps back down, over about a second
+		// each way, so none pops in or out
+		int rise = -spark_world[k].vy, glow = 128;
+		if (rise < 150)
+			glow = rise * 128 / 150;
+		else if (rise > 400)
+			glow = (600 - rise) * 128 / 200;
+		setRGB0(p, glow, glow, glow);
 		setUVWH(p, 32, 0, 15, 15);
 		p->tpage = tpage_add;
 		p->clut = cluts[CLUT_GLOW];

@@ -1,6 +1,6 @@
 ; RetroAssembly's SG-1000 stress test: a steady, heavy load for measuring how well a device runs SG-1000 games. The
 ; TMS9918 VDP has no scroll registers and no line interrupt, so, as SG-1000 games do, it scrolls by rewriting the
-; tile map: every frame it sends 18 rows of it, each row sliding at its own speed and direction, moves all 32
+; tile map: every frame it sends 18 rows of it, the rows sliding in turn left and right, moves all 32
 ; sprites, 4 to a line in bands, rewrites four tiles' patterns in all three parts of the screen, and plays all four
 ; sound channels. Between frames the Z80 keeps working. Same every frame, forever
 .MEMORYMAP
@@ -75,7 +75,7 @@ VdpRegistersEnd:
 
 ; Each sliding row's speed and direction
 RowSpeeds:
-  .DB 1, -1, 2, -2, 1, -3, 3, -1, 2, -2, 1, -1, 3, -3, 2, -1, 1, -2
+  .DB 2, -2, 2, -2, 2, -2, 2, -2, 2, -2, 2, -2, 2, -2, 2, -2, 2, -2
 SpriteColors:
   .DB 9, 15, 3, 5, 9, 15, 3, 5
 
@@ -276,17 +276,25 @@ UploadPatterns:
 
 ; Works out the next frame: where each row's tiles start, every sprite's place, the next tile patterns
 Prepare:
-  ; Row r's 32 tiles start at RowTiles + 64r + (frame / 4 x speed & 31): a tile every 4 frames per unit of speed
-  ld a,(frame)
-  srl a
-  srl a
+  ; Row r's 32 tiles start at RowTiles + 64r + (frame / 16 x speed & 31): two tiles every 16 frames, which keeps
+  ; the lattice's checkerboard in step, so rows slide without any cell flashing
+  ld hl,(frame)
+  ld a,l
+  srl h
+  rra
+  srl h
+  rra
+  srl h
+  rra
+  srl h
+  rra
   ld c,a
   ld hl,RowSpeeds
   ld de,RowSources
   ld iy,RowTiles
   ld b,SCROLL_ROWS
 --
-  ld a,(hl)                       ; speed, -3 to 3
+  ld a,(hl)                       ; speed, -2 or 2
   inc hl
   push hl
   push bc
@@ -381,8 +389,10 @@ Prepare:
   pop bc
   djnz --
 
-  ; The animated tiles' next patterns: AnimPatterns + (frame & 7) x 32
+  ; The animated tiles' next patterns: AnimPatterns + (frame / 4 & 7) x 32, a slow pulse; sent every frame all the same
   ld a,(frame)
+  rrca
+  rrca
   and 7
   add a,a
   add a,a

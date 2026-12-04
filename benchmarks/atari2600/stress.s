@@ -4,7 +4,7 @@
 ; - 80 lines of title in an asymmetric playfield: all six playfield writes and a colour
 ;   on every line, timed to the beam;
 ; - 112 lines in 4 bands: both players repositioned in each band (HMOVE), each with three
-;   copies, so 24 sprites a frame, alternating between two sets every frame (flicker);
+;   copies, so 24 sprites a frame, the same set every frame: no flicker, which flashes;
 ;   every line changes both players' graphics, the side walls and the background colour.
 ; Both sound channels play; the vertical blank and overscan do the frame's arithmetic.
 
@@ -216,8 +216,8 @@ draw_line:
     sta WSYNC
     jmp frame_loop
 
-; Positions, shapes and colours of the bands for the coming frame. Even and odd frames
-; show two different sets of sprites in each band.
+; Positions and shapes of the bands' sprites for the coming frame, moving smoothly; the
+; same sprites every frame, in colours that stay the same.
 frame_logic:
     inc frame
     lda frame
@@ -231,11 +231,8 @@ frame_logic:
     asl a
     asl a                       ; band * 64
     sta tmp
-    lda frame
-    and #1
-    beq :+
-    lda #128                    ; the other set: half a turn on
-:   clc
+    lda #0
+    clc
     adc tmp
     adc frame
     tay
@@ -260,16 +257,9 @@ frame_logic:
     clc
     adc #<gfx_ship
     sta bph1,x
-    txa
-    asl a
-    asl a
-    asl a
-    asl a
-    adc frame
-    and #$F0
-    ora #$0A
+    lda band_col0,x             ; each band's colours stay put: changing them every few frames flashes
     sta bcol0,x
-    eor #$80
+    lda band_col1,x
     sta bcol1,x
     dex
     bpl @b
@@ -309,6 +299,10 @@ sound:
     lda #3
     sta AUDV1
     rts
+
+; Each band's two sprite colours: warm and cool pairs, bright enough to read on dark blue
+band_col0: .byte $2C, $DC, $4C, $BC
+band_col1: .byte $9C, $3C, $CC, $1C
 
 .segment "VECTORS"
     .word reset, reset, reset

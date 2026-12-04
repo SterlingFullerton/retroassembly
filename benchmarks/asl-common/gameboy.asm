@@ -3,7 +3,8 @@
 ;
 ; Every frame, without ever halting:
 ; - 40 sprites, 8x16, in four rows of ten, the most the hardware draws on a line
-; - the background scrolls in a wave: an interrupt in every line's horizontal blank sets its scroll and its palette
+; - the background scrolls slowly in a gentle wave: an interrupt in every line's horizontal blank sets its scroll and
+;   its palette (fixed bands, so nothing flashes)
 ; - all four sound channels play
 ; - the window shows the title over the bottom of the screen
 ; On the Game Boy Color it also runs at double speed, changes a background colour on every line, colours each
@@ -223,6 +224,7 @@ ENDC
 
 	xor a
 	ldh [hFrame], a
+	ldh [hHalf], a
 	ldh [hVBlankDone], a
 	ld a, $E4
 	ldh [rBGP], a
@@ -286,9 +288,8 @@ MoveSprites:
 	ld c, 0                 ; sprite
 	ld d, 0                 ; row
 .row
-	; Y: the row's base, plus a bob from the sine table
+	; Y: the row's base, plus a slow bob from the sine table
 	ldh a, [hFrame]
-	add a
 	ld e, a
 	ld a, d
 	swap a
@@ -372,7 +373,40 @@ VBlank:
 	ldh a, [hFrame]
 	inc a
 	ldh [hFrame], a
+	ld b, a
+	and 1                   ; the wave moves a step every other frame
+	jr nz, .scroll
+	ldh a, [hHalf]
+	inc a
+	ldh [hHalf], a
+.scroll
+	ld a, b
+	and 3                   ; the background scrolls down a pixel every four frames
+	jr nz, .scrolled
+	ldh a, [rSCY]
+	inc a
 	ldh [rSCY], a
+.scrolled
+	; Line 0's scroll and colour, as the line interrupts work them out for the lines after it (each line's from
+	; the line before), so the top line matches the rest
+	ldh a, [hHalf]
+	dec a
+	ld l, a
+	ld h, HIGH(Sine)
+	ld a, [hl]
+	swap a
+	and $0F
+	ldh [rSCX], a
+IF CGB
+	ld h, HIGH(RainbowLow)
+	ld a, $80
+	ldh [rBCPS], a
+	ld a, [hl]
+	ldh [rBCPD], a
+	inc h
+	ld a, [hl]
+	ldh [rBCPD], a
+ENDC
 IF CGB
 	; 2 KB from ROM to VRAM bank 1, 16 bytes in each horizontal blank
 	ld a, HIGH(Sine)
@@ -402,14 +436,13 @@ Stat:
 	push hl
 	ldh a, [rLY]
 	ld l, a
-	ldh a, [hFrame]
+	ldh a, [hHalf]
 	add l
 	ld h, HIGH(Sine)
 	ld l, a
 	ld a, [hl]
-	srl a
-	srl a
-	srl a
+	swap a
+	and $0F                 ; a gentle wave, 0-15 pixels
 	ldh [rSCX], a
 IF CGB
 	ld h, HIGH(RainbowLow)
@@ -656,4 +689,6 @@ hDMA:
 hFrame:
 	ds 1
 hVBlankDone:
+	ds 1
+hHalf:
 	ds 1

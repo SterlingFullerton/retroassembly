@@ -1,7 +1,8 @@
 ; RetroAssembly Atari 5200 stress test. See ../README.md.
 ;
 ; A "diagnostic" cartridge ($BFFD = $FF): the BIOS jumps straight to it, without its
-; title screen, and leaves all set-up to it.
+; title screen, and leaves all set-up to it. Only display list interrupts are used; the
+; one after the last line does the frame's work.
 ;
 ; Every frame:
 ; - the title in ANTIC mode 2 (40 columns), then 20 lines of mode 4 (multicolour
@@ -42,10 +43,7 @@ AUDCTL = $E808
 SKCTL  = $E80F
 IRQEN  = $E80E
 
-VIMIRQ = $0200                  ; BIOS RAM vectors
-VVBLKI = $0202
-VVBLKD = $0204
-VDSLST = $0206
+VDSLST = $0206                  ; BIOS RAM vector: display list interrupt
 
 LINES  = 20                     ; mode 4 lines (8 scanlines each)
 PM     = $2000                  ; player/missile memory, single-line resolution
@@ -58,7 +56,6 @@ last:   .res 1
 dli_n:  .res 1
 ptr:    .res 2
 tmp:    .res 1
-xitvbl: .res 2                  ; the BIOS's VBI exit
 work:   .res 2
 
 .segment "BSS"
@@ -126,28 +123,8 @@ start:
     cpx #$40
     bne :-
 
-    ; The BIOS's own vector table, so its VBI exit is known; then ours for VBI and DLI
-    lda #<$FE95                 ; original BIOS
-    ldx $FEE5
-    cpx #$07
-    bne :+
-    lda #<$FEAB                 ; revision A
-:   sta ptr
-    lda #$FE
-    sta ptr+1
-    ldy #11
-:   lda (ptr),y
-    sta VIMIRQ,y
-    dey
-    bpl :-
-    lda VVBLKD
-    sta xitvbl
-    lda VVBLKD+1
-    sta xitvbl+1
-    lda #<vbi
-    sta VVBLKI
-    lda #>vbi
-    sta VVBLKI+1
+    ; Our display list interrupt. The frame's own work runs in the DLI after the last
+    ; line, not in a vertical blank interrupt, so nothing depends on the BIOS's VBI path.
     lda #<dli
     sta VDSLST
     lda #>dli
@@ -172,7 +149,7 @@ start:
     sta DLISTL+1
     lda #$3E                    ; normal playfield, players, missiles, single line, DL
     sta DMACTL
-    lda #$C0                    ; DLI and VBI
+    lda #$80                    ; DLI only
     sta NMIEN
 
 main:
@@ -296,17 +273,25 @@ compute:
     and #15
     eor #15
     sta hs_tab,x
+    cpx #LINES                  ; (entry LINES is for the last DLI: no line, no address)
+    bcs :+
     lda tmp                     ; coarse: 4 bytes for each 16 colour clocks
     lsr a
     lsr a
     and #$FC
     sta DL_LMS,y
-    txa                         ; brick colour: a hue a line, moving
+:
+    lda frame                   ; brick colour: a hue a line, each moving on about once a second
+    lsr a
+    lsr a
+    sta ptr+1
+    txa
     asl a
     asl a
     asl a
     asl a
-    adc frame
+    clc
+    adc ptr+1
     and #$F0
     ora #$06
     sta col_tab,x
@@ -345,8 +330,9 @@ compute:
     iny
     inx
     cpx #LINES + 1
-    bne @l
-    rts
+    beq :+
+    jmp @l
+:   rts
 
 ; DLI at the end of each line: set up the next one.
 dli:
@@ -354,7 +340,10 @@ dli:
     txa
     pha
     ldx dli_n
-    lda hs_tab,x
+    cpx #LINES
+    bcc :+
+    jmp frame_end
+:   lda hs_tab,x
     sta HSCROL
     sta WSYNC
     lda col_tab,x
@@ -384,9 +373,8 @@ dli:
     pla
     rti
 
-; VBI (called by the BIOS's NMI handler, which saved the registers): colours for the
-; title, sound, then the BIOS's exit.
-vbi:
+; After the last line: colours for the title, sound, the next frame.
+frame_end:
     lda #0
     sta dli_n
     sta COLPF2                  ; title background
@@ -395,10 +383,8 @@ vbi:
     sta COLPF1
     lda #$04                    ; mortar
     sta COLPF0
-    lda #<dlist
-    sta DLISTL
-    lda #>dlist
-    sta DLISTL+1
+    tya
+    pha
     lda frame
     lsr a
     lsr a
@@ -420,4 +406,9 @@ vbi:
     lda frame
     sta AUDF1+6
     inc frame
-    jmp (xitvbl)
+    pla
+    tay
+    pla
+    tax
+    pla
+    rti

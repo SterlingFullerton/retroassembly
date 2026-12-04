@@ -2,6 +2,8 @@
 ROMNAME := stress
 BUILD_DIR = build
 include $(N64_INST)/include/n64.mk
+# Extra flags for tuning, e.g. make EXTRA_CFLAGS="-DSHOW_FPS -DGRID_SIZE=24"
+N64_CFLAGS += $(EXTRA_CFLAGS)
 
 all: $(ROMNAME).z64
 .PHONY: all
