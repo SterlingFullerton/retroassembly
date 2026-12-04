@@ -40,7 +40,7 @@ function blackRun(pixels: Uint8Array, count: number, from: 'end' | 'start') {
   return run
 }
 
-function read(context: DrawingContext, area: PictureArea): PictureEdges {
+function read(context: DrawingContext, area: PictureArea): PictureEdges | undefined {
   const canvasWidth = context.drawingBufferWidth
   const canvasHeight = context.drawingBufferHeight
   // The picture's rectangle in the drawing system's pixels, which count up from the canvas's bottom
@@ -66,6 +66,10 @@ function read(context: DrawingContext, area: PictureArea): PictureEdges {
     bottom = Math.min(bottom, blackRun(column, height, 'start'))
     top = Math.min(top, blackRun(column, height, 'end'))
   }
+  // A line black all the way across: the console's picture isn't up yet
+  if (left === width || bottom === height) {
+    return
+  }
   return {
     bottom: edgeShare(bottom, height),
     left: edgeShare(left, width),
@@ -76,10 +80,11 @@ function read(context: DrawingContext, area: PictureArea): PictureEdges {
 
 /**
  * The black at the edges of the picture in `area` of `canvas`, from the next frame drawn: read once the frame is
- * finished and before it's shown. None if no frame comes within a second
+ * finished and before it's shown. Nothing while the frame is black across, the console's picture not up yet, or if no
+ * frame comes within a second
  */
 export function measurePictureEdges(canvas: HTMLCanvasElement, area: PictureArea) {
-  return new Promise<PictureEdges>((resolve) => {
+  return new Promise<PictureEdges | undefined>((resolve) => {
     let scheduled = false
     const stop = watchDraws(canvas, (context) => {
       if (scheduled || context.getParameter(context.FRAMEBUFFER_BINDING) !== null) {
@@ -93,13 +98,13 @@ export function measurePictureEdges(canvas: HTMLCanvasElement, area: PictureArea
         try {
           resolve(read(context, area))
         } catch {
-          resolve(noEdges)
+          resolve(undefined)
         }
       })
     })
     const giveUp = setTimeout(() => {
       stop()
-      resolve(noEdges)
+      resolve(undefined)
     }, 1000)
   })
 }

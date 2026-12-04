@@ -68,7 +68,7 @@ export function setTestedLevel(core: string, level: number, result?: TestResult)
   save({ ...store, cores: { ...store.cores, [core]: { at: Date.now(), level, result } }, games: gamesOutside(core) })
 }
 
-/** Puts `core` back to full settings on this device: its test's finding and what its games learned are let go */
+/** Puts `core` back to its default settings on this device: its test's finding and what its games learned are let go */
 export function forgetCore(core: string) {
   if (playing?.key.startsWith(`${core}:`)) {
     playing = undefined

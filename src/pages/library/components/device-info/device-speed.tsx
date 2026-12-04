@@ -9,6 +9,7 @@ import { coreDisplayNameMap } from '#@/constants/core.ts'
 import { platformMap } from '#@/constants/platform.ts'
 import { getTunedSettings, getTuneSteps, judgePlay, type TestResult, type TuneStep } from '#@/emulator/auto-tune.ts'
 import { type FrameBar, frameBars, frameBudget, type FrameSummary } from '#@/emulator/perf.ts'
+import type { PictureEdges } from '#@/emulator/picture-edges.ts'
 import { getDeviceCoreOptions, useDeviceSettings } from '#@/pages/library/hooks/device-settings.ts'
 import { forgetCore, setTestedLevel, useTuneStore } from '#@/pages/library/hooks/use-auto-tune.ts'
 import { useDate } from '#@/pages/library/hooks/use-date.ts'
@@ -38,6 +39,23 @@ function loadShapes(): Record<string, number> {
 function keepShape(platform: string, aspect: number) {
   try {
     globalThis.localStorage?.setItem(shapesKey, JSON.stringify({ ...loadShapes(), [platform]: aspect }))
+  } catch {}
+}
+
+/** And the black its emulator leaves at the picture's edges, trimmed from the start of the next test */
+const edgesKey = 'retroassembly-test-edges'
+
+function loadEdges(): Record<string, PictureEdges> {
+  try {
+    return JSON.parse(globalThis.localStorage?.getItem(edgesKey) ?? '{}') as Record<string, PictureEdges>
+  } catch {
+    return {}
+  }
+}
+
+function keepEdges(platform: string, edges: PictureEdges) {
+  try {
+    globalThis.localStorage?.setItem(edgesKey, JSON.stringify({ ...loadEdges(), [platform]: edges }))
   } catch {}
 }
 
@@ -198,6 +216,8 @@ export function DeviceSpeed({ platform }: Readonly<{ platform: string }>) {
           bios,
           core,
           coreOptions: { ...getDeviceCoreOptions(core, device), ...tuned.coreOptions },
+          edges: loadEdges()[platform],
+          onEdges: (edges) => keepEdges(platform, edges),
           onSample: (sample, recent) => {
             setLive(toResult(sample))
             setBars(frameBars(recent, barCount, frameBudget(sample.target)))
@@ -251,8 +271,9 @@ export function DeviceSpeed({ platform }: Readonly<{ platform: string }>) {
   // A line under the badge, where there's more to say than it does
   function note() {
     if (testing) {
+      // A lowered setting being tried is said; the first try, at the default settings, needs nothing
       return testing === 'full'
-        ? t('deviceSpeed.testingFull')
+        ? undefined
         : t('deviceSpeed.testingStep', { step: t(`deviceSpeed.change.${testing.label}`) })
     }
     if (lacksBios) {

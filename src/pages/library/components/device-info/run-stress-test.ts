@@ -20,8 +20,11 @@ const settleFor = 5000
 const measureFor = 6000
 /** How long the test is hidden as it starts, and how long it then takes to fade in */
 const hiddenFor = 600
-/** When the black at the picture's edges is looked for: once the console's own picture is on the screen */
-const measureEdgesAfter = 2500
+/** When the black at the picture's edges is first looked for, and how often again until the console's picture is up */
+const measureEdgesAfter = 800
+const measureEdgesEvery = 300
+/** The longest a test is kept hidden for want of its picture's edges */
+const hiddenAtMost = 4000
 /** How often the frames so far are summed up while the test runs, and over how long */
 const sampleEvery = 500
 const sampleOver = 1000
@@ -33,9 +36,9 @@ const fadeIn = 400
  * Keeps the canvas made larger and moved so the console's picture alone fills the stage, `place`d where the emulator
  * draws it and `trim`med of black at its edges, and tells `onShape` the shape it then has
  */
-function fitPicture(canvas: HTMLCanvasElement, onShape?: (aspect: number) => void) {
+function fitPicture(canvas: HTMLCanvasElement, known: PictureEdges | undefined, onShape?: (aspect: number) => void) {
   let placed: PictureArea | undefined
-  let edges: PictureEdges = noEdges
+  let edges: PictureEdges = known ?? noEdges
   function show() {
     if (!placed) {
       return
@@ -60,6 +63,53 @@ function fitPicture(canvas: HTMLCanvasElement, onShape?: (aspect: number) => voi
   }
 }
 
+/**
+ * Shows the canvas, faded in, once the test has started: trimmed of the black at its picture's edges as last time, or,
+ * the first time, once that's found. Looks for the black until the console's picture is up, and tells `onEdges` what
+ * it found. Returns what stops it
+ */
+function revealTrimmed({
+  canvas,
+  knownEdges,
+  onEdges,
+  picture,
+}: {
+  canvas: HTMLCanvasElement
+  knownEdges?: PictureEdges
+  onEdges?: (edges: PictureEdges) => void
+  picture: ReturnType<typeof fitPicture>
+}) {
+  let stopped = false
+  let measure: ReturnType<typeof setTimeout> | undefined
+  function show() {
+    canvas.style.opacity = '1'
+  }
+  const reveal = setTimeout(show, knownEdges ? hiddenFor : hiddenAtMost)
+  async function lookForEdges() {
+    const area = picture.area()
+    const found = area ? await measurePictureEdges(canvas, area) : undefined
+    if (stopped) {
+      return
+    }
+    if (!found) {
+      measure = setTimeout(lookForEdges, measureEdgesEvery)
+      return
+    }
+    picture.trim(found)
+    onEdges?.(found)
+    if (!knownEdges) {
+      clearTimeout(reveal)
+      show()
+    }
+  }
+  measure = setTimeout(lookForEdges, measureEdgesAfter)
+  return () => {
+    stopped = true
+    clearTimeout(measure)
+    clearTimeout(reveal)
+  }
+}
+
 export interface StressTestRun {
   bios?: { fileContent: string; fileName: string }[]
   /** Where the test is shown: the emulator's canvas is put in it */
@@ -71,6 +121,12 @@ export interface StressTestRun {
   signal?: AbortSignal
   /** Told the shape of the console's picture, its width over its height, once it's drawn */
   onShape?: (aspect: number) => void
+  /**
+   * The black the emulator left at the edges of the console's picture last time, trimmed from the start; without it the
+   * test stays hidden until it's found. Told what's found this time
+   */
+  edges?: PictureEdges
+  onEdges?: (edges: PictureEdges) => void
   /** Told how the frames of the last second ran, and the frames of the last few seconds, every half a second while the test runs */
   onSample?: (summary: FrameSummary, recent: readonly FrameSample[]) => void
 }
@@ -80,6 +136,8 @@ export async function runStressTest({
   bios,
   core,
   coreOptions,
+  edges: knownEdges,
+  onEdges,
   onSample,
   onShape,
   platform,
@@ -138,21 +196,12 @@ export async function runStressTest({
     // so the picture alone fills the stage: on some browsers the canvas keeps the size it started at, and the emulator
     // draws the picture smaller within it, with black beside or below it (see getPictureLayout)
     // Black the emulator leaves at the edges of its own picture is trimmed too, once a frame shows how much there is
-    const picture = fitPicture(canvas, onShape)
+    const picture = fitPicture(canvas, knownEdges, onShape)
     const stopShaping = watchGamePicture(canvas, (area) => picture.place(area))
     signal?.addEventListener('abort', stopShaping, { once: true })
-    const reveal = setTimeout(() => {
-      canvas.style.opacity = '1'
-    }, hiddenFor)
-    // Once the console's picture has settled, after its first screens
-    const measure = setTimeout(async () => {
-      const area = picture.area()
-      if (area) {
-        picture.trim(await measurePictureEdges(canvas, area))
-      }
-    }, measureEdgesAfter)
-    signal?.addEventListener('abort', () => clearTimeout(measure), { once: true })
-    signal?.addEventListener('abort', () => clearTimeout(reveal), { once: true })
+    // Shown once started, trimmed as last time; or, the first time, once the trim is known, so it never jumps
+    const stopRevealing = revealTrimmed({ canvas, knownEdges, onEdges, picture })
+    signal?.addEventListener('abort', stopRevealing, { once: true })
     if (launch.nudgeAfterStart) {
       // After its first frames, as a game's is: nudged at once, the N64's emulator doesn't start
       await delay(300)
@@ -172,7 +221,7 @@ export async function runStressTest({
       return summarizeFrames(watch.log.latest(measureFor))
     } finally {
       clearInterval(sampling)
-      clearTimeout(measure)
+      stopRevealing()
       release()
       stopShaping()
     }
