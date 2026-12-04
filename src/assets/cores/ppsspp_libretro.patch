@@ -1,3 +1,149 @@
+diff --git a/Common/MemArenaPosix.cpp b/Common/MemArenaPosix.cpp
+index ed26b8a..cfa0131 100644
+--- a/Common/MemArenaPosix.cpp
++++ b/Common/MemArenaPosix.cpp
+@@ -160,7 +160,11 @@ u8* MemArena::Find4GBBase() {
+ 		return hardcoded_ptr;
+ 	}
+ #elif defined(NO_MMAP)
+-    void* base = std::malloc(0x0A000000);
++	// With no mmap (in browsers), every view of PSP memory is this one block, PSP addresses masked into it
++	// (MEMVIEW32_MASK). It reaches up to 0x0C000000, the end of the larger memory a game asks for with MEMSIZE=1
++	// (PSP-2000 RAM: extra views at 0x09F00000 and 0x0BE00000), rather than 0x0A000000, the end of the usual 32 MB:
++	// a game using the larger memory would otherwise write past the block's end into the rest of the heap.
++    void* base = std::malloc(0x0C000000);
+     return static_cast<u8*>(base);
+ #else
+ 	size_t size = 0x10000000;
+diff --git a/Core/FileLoaders/LocalFileLoader.cpp b/Core/FileLoaders/LocalFileLoader.cpp
+index 6de92da..da0a23b 100644
+--- a/Core/FileLoaders/LocalFileLoader.cpp
++++ b/Core/FileLoaders/LocalFileLoader.cpp
+@@ -41,6 +41,83 @@
+ #include <streams/file_stream.h>
+ #endif
+ 
++#if defined(HAVE_LIBRETRO_VFS) && defined(__EMSCRIPTEN__)
++#include <algorithm>
++#include <cstring>
++#include <vector>
++
++// In browsers, a thread other than the page's main one can't reach files itself: each seek and each read is handed to
++// the main thread, and the emulator thread waits for it to get round to it. Games read a 2 KB sector at a time, so a
++// cutscene streaming its sound makes about 70 of these hand-overs a second. Reads go instead through a cache of the last
++// few 256 KB pieces of the file, each read in one go, which brings that down to one every few seconds.
++static const s64 cachePieceSize = 256 * 1024;
++static const size_t cachePieces = 32;
++
++struct LocalFileLoader::ReadCache {
++	struct Piece {
++		s64 index = -1;
++		u64 lastUsed = 0;
++		size_t size = 0;
++		std::vector<u8> data;
++	};
++	Piece pieces[cachePieces];
++	u64 uses = 0;
++};
++
++size_t LocalFileLoader::ReadFile(s64 absolutePos, size_t bytes, void *data) {
++	File::Fseek(file_, absolutePos, SEEK_SET);
++	return fread(data, 1, bytes, file_);
++}
++
++size_t LocalFileLoader::ReadCached(s64 absolutePos, size_t bytes, u8 *data) {
++	// Large reads, as while loading, are already few: read straight in, and leave the cache to the small ones
++	if ((s64)bytes >= cachePieceSize) {
++		return ReadFile(absolutePos, bytes, data);
++	}
++	if (!cache_) {
++		cache_ = new ReadCache();
++	}
++	size_t done = 0;
++	while (done < bytes) {
++		s64 pos = absolutePos + (s64)done;
++		if (pos >= (s64)filesize_) {
++			break;
++		}
++		s64 index = pos / cachePieceSize;
++		ReadCache::Piece *piece = nullptr;
++		ReadCache::Piece *oldest = &cache_->pieces[0];
++		for (auto &candidate : cache_->pieces) {
++			if (candidate.index == index) {
++				piece = &candidate;
++				break;
++			}
++			if (candidate.lastUsed < oldest->lastUsed) {
++				oldest = &candidate;
++			}
++		}
++		if (!piece) {
++			piece = oldest;
++			piece->index = -1;
++			piece->data.resize(cachePieceSize);
++			piece->size = ReadFile(index * cachePieceSize, cachePieceSize, piece->data.data());
++			if (piece->size == 0) {
++				break;
++			}
++			piece->index = index;
++		}
++		piece->lastUsed = ++cache_->uses;
++		size_t offset = (size_t)(pos - index * cachePieceSize);
++		if (offset >= piece->size) {
++			break;
++		}
++		size_t count = std::min(bytes - done, piece->size - offset);
++		memcpy(data + done, piece->data.data() + offset, count);
++		done += count;
++	}
++	return done;
++}
++#endif
++
+ #if !defined(_WIN32) && !defined(HAVE_LIBRETRO_VFS)
+ 
+ void LocalFileLoader::DetectSizeFd() {
+@@ -135,6 +212,9 @@ LocalFileLoader::~LocalFileLoader() {
+ 	if (file_ != nullptr) {
+ 		fclose(file_);
+ 	}
++#ifdef __EMSCRIPTEN__
++	delete cache_;
++#endif
+ #elif PPSSPP_PLATFORM(IOS)
+ 	close(fd_);
+ 	DarwinFileSystemServices::stopAccessingPath(filename_);
+@@ -190,7 +270,10 @@ size_t LocalFileLoader::ReadAt(s64 absolutePos, size_t bytes, size_t count, void
+ 		return 0;
+ 	}
+ 
+-#if defined(HAVE_LIBRETRO_VFS)
++#if defined(HAVE_LIBRETRO_VFS) && defined(__EMSCRIPTEN__)
++	std::lock_guard<std::mutex> guard(readLock_);
++	return ReadCached(absolutePos, bytes * count, (u8 *)data) / bytes;
++#elif defined(HAVE_LIBRETRO_VFS)
+ 	std::lock_guard<std::mutex> guard(readLock_);
+ 	File::Fseek(file_, absolutePos, SEEK_SET);
+ 	return fread(data, bytes, count, file_);
+diff --git a/Core/FileLoaders/LocalFileLoader.h b/Core/FileLoaders/LocalFileLoader.h
+index 62de768..eb3cd6a 100644
+--- a/Core/FileLoaders/LocalFileLoader.h
++++ b/Core/FileLoaders/LocalFileLoader.h
+@@ -44,6 +44,14 @@ class LocalFileLoader : public FileLoader {
+ private:
+ #ifdef HAVE_LIBRETRO_VFS
+ 	FILE *file_ = nullptr;
++#ifdef __EMSCRIPTEN__
++	// In browsers each read of the file is handed to the page's main thread, so reads go through a cache of large
++	// pieces instead of one per sector. See LocalFileLoader.cpp
++	struct ReadCache;
++	ReadCache *cache_ = nullptr;
++	size_t ReadFile(s64 absolutePos, size_t bytes, void *data);
++	size_t ReadCached(s64 absolutePos, size_t bytes, u8 *data);
++#endif
+ #elif !defined(_WIN32)
+ 	void DetectSizeFd();
+ 	int fd_ = -1;
 diff --git a/Core/FileSystems/BlockDevices.cpp b/Core/FileSystems/BlockDevices.cpp
 index 00940ce..e573c6a 100644
 --- a/Core/FileSystems/BlockDevices.cpp
@@ -13,6 +159,89 @@ index 00940ce..e573c6a 100644
  	}
  
  	if (!device) {
+diff --git a/Core/HW/MediaEngine.cpp b/Core/HW/MediaEngine.cpp
+index f5bf6a0..b65935c 100644
+--- a/Core/HW/MediaEngine.cpp
++++ b/Core/HW/MediaEngine.cpp
+@@ -553,8 +553,15 @@ bool MediaEngine::setVideoStream(int streamNum, bool force) {
+ 		m_pCodecCtx->flags |= AV_CODEC_FLAG_OUTPUT_CORRUPT | AV_CODEC_FLAG_LOW_DELAY;
+ 
+ 		AVDictionary *opt = nullptr;
++#ifdef __EMSCRIPTEN__
++		// In the browser a thread starts from a worker kept ready (PTHREAD_POOL_SIZE when linking), since a new one only
++		// loads once the page's main thread is free, and that waits here for the emulation thread. Two threads take the
++		// decoding off the emulation thread, which on a phone can't do both at full speed
++		av_dict_set(&opt, "threads", "2", 0);
++#else
+ 		// Allow ffmpeg to use any number of threads it wants.  Without this, it doesn't use threads.
+ 		av_dict_set(&opt, "threads", "0", 0);
++#endif
+ 		int openResult = avcodec_open2(m_pCodecCtx, pCodec, &opt);
+ 		av_dict_free(&opt);
+ 		if (openResult < 0) {
+diff --git a/libretro/libretro.cpp b/libretro/libretro.cpp
+index f5528ea..255aa25 100644
+--- a/libretro/libretro.cpp
++++ b/libretro/libretro.cpp
+@@ -75,6 +75,13 @@ static struct {
+    int32_t capacity;
+ } output_audio_buffer = {NULL, 0, 0};
+ 
++// With the emulator on its own thread, it adds sound to the buffer above while retro_run, on the frontend's thread,
++// sends it on and empties it. Both hold this lock, or sound added during a send is emptied away unsent (heard as
++// crackling, and as sound falling short where sending is slow), and a buffer grown during a send is read after it moved
++static std::mutex output_audio_mutex;
++// What retro_run sends, taken from the buffer above under the lock and sent without it
++static std::vector<int16_t> sending_audio;
++
+ // Calculated swap interval is 'stable' if the same
+ // value is recorded for a number of retro_run()
+ // calls equal to VSYNC_SWAP_INTERVAL_FRAMES
+@@ -153,8 +160,12 @@ namespace Libretro
+ 
+    static void upload_output_audio_buffer()
+    {
+-      audio_batch_cb(output_audio_buffer.data, output_audio_buffer.size / 2);
+-      output_audio_buffer.size = 0;
++      {
++         std::lock_guard<std::mutex> guard(output_audio_mutex);
++         sending_audio.assign(output_audio_buffer.data, output_audio_buffer.data + output_audio_buffer.size);
++         output_audio_buffer.size = 0;
++      }
++      audio_batch_cb(sending_audio.data(), sending_audio.size() / 2);
+    }
+ 
+ 
+@@ -2077,23 +2088,15 @@ inline int16_t Clamp16(int32_t sample) {
+ void System_AudioPushSamples(const int32_t *audio, int numSamples, float volume) {
+    // We ignore volume here, because it's handled by libretro presumably.
+ 
+-   // Convert to 16-bit audio for further processing.
+-   int16_t buffer[1024 * 2];
++   // Converted to 16-bit straight into the buffer, every sample: this used to convert only the first 1024 into a
++   // buffer on the stack and copy that whole, overrunning it for longer pushes
++   std::lock_guard<std::mutex> guard(output_audio_mutex);
+    int origSamples = numSamples * 2;
+-
+-   while (numSamples > 0) {
+-      int blockSize = std::min(1024, numSamples);
+-      for (int i = 0; i < blockSize; i++) {
+-         buffer[i * 2] = Clamp16(audio[i * 2]);
+-         buffer[i * 2 + 1] = Clamp16(audio[i * 2 + 1]);
+-      }
+-
+-      numSamples -= blockSize;
+-   }
+-
+    if (output_audio_buffer.capacity - output_audio_buffer.size < origSamples)
+       ensure_output_audio_buffer_capacity((output_audio_buffer.capacity + origSamples) * 1.5);
+-   memcpy(output_audio_buffer.data + output_audio_buffer.size, buffer, origSamples * sizeof(*output_audio_buffer.data));
++   int16_t *out = output_audio_buffer.data + output_audio_buffer.size;
++   for (int i = 0; i < origSamples; i++)
++      out[i] = Clamp16(audio[i]);
+    output_audio_buffer.size += origSamples;
+ }
+ 
 diff --git a/libretro/libretro-common/file/file_path_io.c b/libretro/libretro-common/file/file_path_io.c
 index d8f8187..037fbe7 100644
 --- a/libretro/libretro-common/file/file_path_io.c

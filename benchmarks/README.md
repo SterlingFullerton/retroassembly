@@ -34,7 +34,7 @@ program, for the emulators the app uses (Mupen64Plus with GLideN64, set as for g
 | --- | --- | --- |
 | Nintendo 64 | libdragon (see above) | Own boot code; drawn on the RDP from the CPU |
 | PlayStation | PSn00bSDK 0.24, amd64 image | A CD image (.chd) the emulator's own HLE BIOS boots; the GTE's lighting is kept among ordinary loads and stores, as pcsx_rearmed stalls on a tight loop of it |
-| PSP | pspdev | An ISO with an unencrypted PRX; its PARAM.SFO asks for no extra memory, as the app's PPSSPP can't start a disc that does |
+| PSP | pspdev | An ISO with an unencrypted PRX |
 | DS, GBA | devkitARM 20240918, with libnds 1.8 | The older libnds, for the 2015 DeSmuME core |
 | Genesis/Mega Drive, 32X | SGDK 2.09; GCC 14 for the 32X's SH-2s | The 32X boots through PicoDrive's own stand-in for Sega's BIOS |
 | Master System, Game Gear, SG-1000 | WLA-DX 10.7 (`sega-z80-common`) | |

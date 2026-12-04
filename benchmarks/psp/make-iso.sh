@@ -1,7 +1,7 @@
 #!/bin/sh
 # Lays out a UMD disc image around the built program, as PPSSPP boots a game from the app's library: the program as
-# PSP_GAME/SYSDIR/EBOOT.BIN, an unencrypted PRX, which PPSSPP runs as it is. PARAM.SFO leaves out MEMSIZE: the app's
-# PPSSPP crashes or hangs starting a disc that asks for the larger memory
+# PSP_GAME/SYSDIR/EBOOT.BIN, an unencrypted PRX, which PPSSPP runs as it is. PARAM.SFO leaves out MEMSIZE: the test
+# needs no more than a standard PSP's memory
 set -e
 rm -rf build/iso stress.iso
 mkdir -p build/iso/PSP_GAME/SYSDIR
