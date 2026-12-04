@@ -3,6 +3,8 @@ import { attemptAsync, delay } from 'es-toolkit'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { resolveConsole } from '#@/consoles/registry.ts'
+import { type PictureArea, watchGamePicture } from '#@/emulator/game-picture.ts'
+import { guestLookStyle } from '#@/emulator/guest-look.ts'
 import {
   closeSeat,
   moveHost,
@@ -14,6 +16,7 @@ import {
 import { useEmulatorLaunched } from '#@/pages/library/atoms.ts'
 import { useSession } from '#@/pages/library/components/emulator-portal/emulator-session-provider.tsx'
 import { getGameShader } from '#@/pages/library/components/emulator-portal/game-overlay/game-overlay-shader.tsx'
+import { useGuestLook } from '#@/pages/library/components/emulator-portal/game-overlay/guest-look-picker.tsx'
 import { showLook } from '#@/pages/library/components/emulator-portal/live-shader.ts'
 import { useSharing } from '#@/pages/library/hooks/use-play-together.ts'
 import { usePreference } from '#@/pages/library/hooks/use-preference.ts'
@@ -92,6 +95,52 @@ export function ClearPictureForGuests() {
       attemptAsync(() => showLook(emulator, getGameShader(emulator, latest.current, platform)))
     }
   }, [clear, emulator, platform])
+
+  // In place of the shader, the host's own look, as each guest has theirs, laid over the picture on the canvas
+  const look = useGuestLook()
+  useEffect(() => {
+    const style = guestLookStyle(look, platform)
+    if (!clear || !emulator || !style) {
+      return
+    }
+    const canvas = emulator.getCanvas()
+    const layer = document.createElement('div')
+    layer.dataset.testid = 'host-look'
+    Object.assign(layer.style, style, {
+      display: 'none',
+      pointerEvents: 'none',
+      position: 'fixed',
+      zIndex: getComputedStyle(canvas).zIndex,
+    })
+    // Just after the canvas, so it's over the game and under the menu
+    canvas.after(layer)
+    let area: PictureArea | undefined
+    function place() {
+      // A turned picture (see rotate-game.ts) has no look over it
+      if (!area || canvas.dataset.turned) {
+        layer.style.display = 'none'
+        return
+      }
+      const box = canvas.getBoundingClientRect()
+      Object.assign(layer.style, {
+        display: '',
+        height: `${area.height * box.height}px`,
+        left: `${box.left + area.left * box.width}px`,
+        top: `${box.top + area.top * box.height}px`,
+        width: `${area.width * box.width}px`,
+      })
+    }
+    const stopWatching = watchGamePicture(canvas, (found) => {
+      area = found
+      place()
+    })
+    globalThis.addEventListener('resize', place)
+    return () => {
+      stopWatching()
+      globalThis.removeEventListener('resize', place)
+      layer.remove()
+    }
+  }, [clear, emulator, look, platform])
   return null
 }
 
