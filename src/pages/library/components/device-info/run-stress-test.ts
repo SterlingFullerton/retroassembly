@@ -2,9 +2,10 @@ import { delay } from 'es-toolkit'
 import { Nostalgist } from 'nostalgist'
 import { resolveConsole } from '#@/consoles/registry.ts'
 import { ignorePageFullscreen, nudge, pauseOutright, startWithoutCamera } from '#@/emulator/adapter.ts'
-import { getPictureLayout, watchGamePicture } from '#@/emulator/game-picture.ts'
+import { getPictureLayout, type PictureArea, watchGamePicture } from '#@/emulator/game-picture.ts'
 import { acquireFrameWatch } from '#@/emulator/perf-monitor.ts'
 import { type FrameSample, type FrameSummary, summarizeFrames } from '#@/emulator/perf.ts'
+import { measurePictureEdges, noEdges, type PictureEdges, trimPicture } from '#@/emulator/picture-edges.ts'
 import { defaultRetroarchConfig } from '#@/emulator/retroarch-defaults.ts'
 import { getStressTestUrl } from '#@/emulator/stress-tests.ts'
 // Has Nostalgist fetch the emulators as the app's games do
@@ -19,12 +20,45 @@ const settleFor = 5000
 const measureFor = 6000
 /** How long the test is hidden as it starts, and how long it then takes to fade in */
 const hiddenFor = 600
+/** When the black at the picture's edges is looked for: once the console's own picture is on the screen */
+const measureEdgesAfter = 2500
 /** How often the frames so far are summed up while the test runs, and over how long */
 const sampleEvery = 500
 const sampleOver = 1000
 /** How far back the recent frames go, for a graph of them */
 const recentOver = 4000
 const fadeIn = 400
+
+/**
+ * Keeps the canvas made larger and moved so the console's picture alone fills the stage, `place`d where the emulator
+ * draws it and `trim`med of black at its edges, and tells `onShape` the shape it then has
+ */
+function fitPicture(canvas: HTMLCanvasElement, onShape?: (aspect: number) => void) {
+  let placed: PictureArea | undefined
+  let edges: PictureEdges = noEdges
+  function show() {
+    if (!placed) {
+      return
+    }
+    const trimmed = trimPicture(placed, edges)
+    const layout = getPictureLayout(trimmed)
+    if (layout) {
+      Object.assign(canvas.style, layout.video)
+    }
+    onShape?.(trimmed.aspect)
+  }
+  return {
+    area: () => placed,
+    place(area: PictureArea) {
+      placed = area
+      show()
+    },
+    trim(found: PictureEdges) {
+      edges = found
+      show()
+    },
+  }
+}
 
 export interface StressTestRun {
   bios?: { fileContent: string; fileName: string }[]
@@ -103,17 +137,21 @@ export async function runStressTest({
     // The picture's shape, so whoever shows it can give it a stage of that shape. And the canvas made larger and moved
     // so the picture alone fills the stage: on some browsers the canvas keeps the size it started at, and the emulator
     // draws the picture smaller within it, with black beside or below it (see getPictureLayout)
-    const stopShaping = watchGamePicture(canvas, (area) => {
-      const layout = getPictureLayout(area)
-      if (layout) {
-        Object.assign(canvas.style, layout.video)
-      }
-      onShape?.(area.aspect)
-    })
+    // Black the emulator leaves at the edges of its own picture is trimmed too, once a frame shows how much there is
+    const picture = fitPicture(canvas, onShape)
+    const stopShaping = watchGamePicture(canvas, (area) => picture.place(area))
     signal?.addEventListener('abort', stopShaping, { once: true })
     const reveal = setTimeout(() => {
       canvas.style.opacity = '1'
     }, hiddenFor)
+    // Once the console's picture has settled, after its first screens
+    const measure = setTimeout(async () => {
+      const area = picture.area()
+      if (area) {
+        picture.trim(await measurePictureEdges(canvas, area))
+      }
+    }, measureEdgesAfter)
+    signal?.addEventListener('abort', () => clearTimeout(measure), { once: true })
     signal?.addEventListener('abort', () => clearTimeout(reveal), { once: true })
     if (launch.nudgeAfterStart) {
       // After its first frames, as a game's is: nudged at once, the N64's emulator doesn't start
@@ -134,6 +172,7 @@ export async function runStressTest({
       return summarizeFrames(watch.log.latest(measureFor))
     } finally {
       clearInterval(sampling)
+      clearTimeout(measure)
       release()
       stopShaping()
     }

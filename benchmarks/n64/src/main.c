@@ -154,6 +154,9 @@ static void sky(void) {
 
 int main(void) {
     display_init(RESOLUTION_320x240, DEPTH_16_BPP, 3, GAMMA_NONE, FILTERS_RESAMPLE);
+    // All 240 lines shown, not the usual 237: at an emulator's 320x240 the picture then fills the screen exactly, where
+    // 237 lines are fitted to it with a strip of black right and below. Half-lines 35 to 515 of the 525
+    *(volatile uint32_t *)0xA4400028 = (35 << 16) | 515;
     static uint16_t depth[WIDTH * HEIGHT] __attribute__((aligned(64)));
 
     uint32_t seen = 0;
