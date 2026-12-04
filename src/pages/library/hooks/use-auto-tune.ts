@@ -52,9 +52,29 @@ export function forgetTuning() {
   save({ ...store, cores: {}, games: {} })
 }
 
-/** Keeps what the device test found `core` needs on this device: the level its games start at */
+/** Every game's tuning in `core` but those of other emulators */
+function gamesOutside(core: string) {
+  return Object.fromEntries(Object.entries(store.games).filter(([key]) => !key.startsWith(`${core}:`)))
+}
+
+/**
+ * Keeps what a console's test found `core` needs on this device: the level all its games start at, so what each game
+ * learned before is let go
+ */
 export function setTestedLevel(core: string, level: number) {
-  save({ ...store, cores: { ...store.cores, [core]: { at: Date.now(), level } } })
+  if (playing?.key.startsWith(`${core}:`)) {
+    playing = undefined
+  }
+  save({ ...store, cores: { ...store.cores, [core]: { at: Date.now(), level } }, games: gamesOutside(core) })
+}
+
+/** Puts `core` back to full settings on this device: its test's finding and what its games learned are let go */
+export function forgetCore(core: string) {
+  if (playing?.key.startsWith(`${core}:`)) {
+    playing = undefined
+  }
+  const { [core]: _forgotten, ...cores } = store.cores ?? {}
+  save({ ...store, cores, games: gamesOutside(core) })
 }
 
 /**

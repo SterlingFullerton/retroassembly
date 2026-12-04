@@ -99,7 +99,7 @@ export interface GameTuning {
 }
 
 export interface TuneStore {
-  /** What the device test found each emulator needs on this device (see device-test): where its games start */
+  /** What each console's test found its emulator needs on this device (see device-speed): where its games start */
   cores?: Record<string, { at: number; level: number }>
   enabled: boolean
   games: Record<string, GameTuning>

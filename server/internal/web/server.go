@@ -56,7 +56,7 @@ type Server struct {
 	nas nasState
 	// Invitations to games being played together, waiting for a guest
 	together *together.Invitations
-	// The consoles whose game pages are sent with cross-origin isolation headers
+	// The consoles whose pages, settings and game pages are sent with cross-origin isolation headers
 	threadedConsoles map[string]bool
 	// How many controllers each console takes, for lists of what that many can play together
 	platformPlayers map[string]int
@@ -161,8 +161,8 @@ func (s *Server) globals(next http.Handler) http.Handler {
 }
 
 var (
-	gamePage     = regexp.MustCompile(`^/library/platform/([^/]+)/rom/[^/]`)
-	workerScript = regexp.MustCompile(`\.worker-[\w-]+\.js$`)
+	consoleOrGamePage = regexp.MustCompile(`^/library/(?:platform/([^/]+)(?:/?$|/rom/[^/])|settings/consoles/([^/]+)/?$)`)
+	workerScript      = regexp.MustCompile(`\.worker-[\w-]+\.js$`)
 )
 
 // fromAnotherSite tells whether a browser sent a request from a page somewhere else: another site, or another subdomain
@@ -206,14 +206,14 @@ func sameSiteWrites(next http.Handler) http.Handler {
 	})
 }
 
-// isolation sends the game pages of consoles whose emulator runs on several threads (the PSP's) with cross-origin
+// isolation sends the pages, settings and game pages of consoles whose emulator runs on several threads (the PSP's) with cross-origin
 // isolation headers. A stored file opened in a frame on such a page, and a worker such a page starts, allow it too
 func (s *Server) isolation(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		header := w.Header()
-		match := gamePage.FindStringSubmatch(r.URL.Path)
-		// The device test runs every console's emulator, the PSP's among them
-		if (match != nil && s.threadedConsoles[match[1]]) || r.URL.Path == "/library/device-test" {
+		// A console's page and its settings run its test, so they're isolated as its games' pages are
+		match := consoleOrGamePage.FindStringSubmatch(r.URL.Path)
+		if match != nil && (s.threadedConsoles[match[1]] || s.threadedConsoles[match[2]]) {
 			header.Set("Cross-Origin-Embedder-Policy", "require-corp")
 			header.Set("Cross-Origin-Opener-Policy", "same-origin")
 		} else if strings.HasPrefix(r.URL.Path, "/api/v1/files/") || workerScript.MatchString(r.URL.Path) {

@@ -3,7 +3,7 @@ import { consoles } from '#@/consoles/registry.ts'
 import type { EmulatorDefinition } from '#@/consoles/types.ts'
 
 // Emulators that run on several threads (the PSP's) can only start on a page sent with cross-origin isolation headers.
-// Only those consoles' game pages are sent with them, so the rest of the site, YouTube videos included, is unchanged.
+// Only those consoles' pages, settings and game pages are sent with them, so the rest of the site, YouTube videos included, is unchanged.
 // A page is isolated or not from when it loads, so moving between an isolated page and any other loads the new page in
 // full
 
@@ -15,17 +15,14 @@ const threadedConsoles = new Set(
     .map(([name]) => name),
 )
 
-const gamePage = /^\/library\/platform\/(?<platform>[^/]+)\/rom\/[^/]/u
+// A console's page and its settings, where its test runs, and its games' pages
+const consoleOrGamePage =
+  /^\/library\/(?:platform\/(?<platform>[^/]+)(?:\/?$|\/rom\/[^/])|settings\/consoles\/(?<settings>[^/]+)\/?$)/u
 
-/** The page that tests this device, which runs every console's emulator, the PSP's among them */
-export const deviceTestPage = '/library/device-test'
-
-/** Whether the page at `pathname` is sent with cross-origin isolation headers: a threaded console's game page, or the device test */
+/** Whether the page at `pathname` is sent with cross-origin isolation headers: a threaded console's page, settings or game page */
 export function needsCrossOriginIsolation(pathname: string) {
-  if (pathname === deviceTestPage) {
-    return true
-  }
-  const platform = gamePage.exec(pathname)?.groups?.platform
+  const groups = consoleOrGamePage.exec(pathname)?.groups
+  const platform = groups?.platform ?? groups?.settings
   return platform ? threadedConsoles.has(decodeURIComponent(platform)) : false
 }
 

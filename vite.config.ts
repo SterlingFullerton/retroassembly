@@ -69,7 +69,7 @@ async function getGitDescription() {
 
 /**
  * Sends the pages that need cross-origin isolation with its headers, as the Go server does in production (see its
- * isolation): a PSP game's page, and the device test. Without them the PSP's emulator can't start on the dev server
+ * isolation): the PSP's page, its settings and its games' pages. Without them the PSP's emulator can't start on the dev server
  */
 function isolation() {
   const plugin: Plugin = {

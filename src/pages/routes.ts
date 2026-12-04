@@ -3,7 +3,6 @@ import { index, route, type RouteConfig } from '@react-router/dev/routes'
 export const routes = {
   home: '/',
   libraryConsoles: '/library/consoles',
-  libraryDeviceTest: '/library/device-test',
   libraryFavorites: '/library/favorites',
   libraryHistory: '/library/history',
   libraryHome: '/library',
@@ -31,8 +30,6 @@ export default [
     route('history', 'routes/library-history.tsx'),
     // A guest's side of a game played together
     route('join', 'routes/library-join.tsx'),
-    // Each console's stress test, run to find where auto-tuning starts on this device
-    route('device-test', 'routes/library-device-test.tsx'),
     route('platform/:platform', 'routes/library-platform.tsx'),
     route('platform/:platform/rom/:fileName', 'routes/library-platform-rom.tsx'),
     // The settings: on their own the first section, or on a phone the list of them. A console has a page of its own under

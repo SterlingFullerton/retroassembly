@@ -40,7 +40,7 @@ export default function PlatformPage() {
       <PlatformBackground />
 
       <div className='relative'>
-        <GameListMain actionsInHeader actionsLeading={leading}>
+        <GameListMain actionsInHeader='md' actionsLeading={leading}>
           <DeviceInfo actions={<GameListActions className='px-0' leading={leading} />} platform={platform} />
         </GameListMain>
       </div>

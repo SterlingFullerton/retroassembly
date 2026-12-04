@@ -22,8 +22,11 @@ export interface GameListProps {
    * title and count are left out there, its name being in the red bar
    */
   phoneSummary?: ReactNode
-  /** On a computer the page shows that line in its own header, so the list leaves it out there */
-  actionsInHeader?: boolean
+  /**
+   * On a computer the page shows that line in its own header, so the list leaves it out there. 'md' moves it up from a
+   * tablet's width, where a short header leaves room for it
+   */
+  actionsInHeader?: 'md' | boolean
 }
 
 export function GameList({ actionsInHeader, actionsLeading, actionsTrailing, phoneSummary }: Readonly<GameListProps>) {
@@ -53,7 +56,7 @@ export function GameList({ actionsInHeader, actionsLeading, actionsTrailing, pho
     >
       <GameListSearching />
       <GameListActions
-        className={actionsInHeader ? 'lg:hidden' : undefined}
+        className={clsx({ 'lg:hidden': actionsInHeader === true, 'md:hidden': actionsInHeader === 'md' })}
         leading={actionsLeading}
         summary={phoneSummary}
         trailing={actionsTrailing}

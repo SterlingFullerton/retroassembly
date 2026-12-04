@@ -4,6 +4,8 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { coreDisplayNameMap, type CoreName, coreOptionsMap } from '#@/constants/core.ts'
 import { platformMap, type PlatformName } from '#@/constants/platform.ts'
+import { stressTests } from '#@/emulator/stress-tests.ts'
+import { DeviceSpeed } from '#@/pages/library/components/device-info/device-speed.tsx'
 import { usePreference } from '#@/pages/library/hooks/use-preference.ts'
 import { SettingsTitle } from '../settings-title.tsx'
 import { UpdateButton } from '../update-button.tsx'
@@ -13,7 +15,10 @@ import { CoreOptions } from './core-options.tsx'
 import { PlatformShaderSettings } from './platform-shader-settings.tsx'
 import { RewindSettings } from './rewind-settings.tsx'
 
-/** One console's settings: its keys, its shader, rewinding, the emulator that plays it and that emulator's options, and its BIOS files */
+/**
+ * One console's settings: its keys, its shader, rewinding, the emulator that plays it and that emulator's options, how
+ * it performs on this device, and its BIOS files
+ */
 export function ConsoleSettings({ platform }: Readonly<{ platform: PlatformName }>) {
   const { t } = useTranslation()
   const { isLoading, preference, update } = usePreference()
@@ -90,6 +95,15 @@ export function ConsoleSettings({ platform }: Readonly<{ platform: PlatformName 
               </div>
             </>
           ) : null}
+        </div>
+      ) : null}
+
+      {stressTests[platform] ? (
+        <div className='flex flex-col gap-2'>
+          <SettingsTitle as='h4' className='mb-0 text-base font-normal'>
+            {t('deviceSpeed.heading')}
+          </SettingsTitle>
+          <DeviceSpeed platform={platform} />
         </div>
       ) : null}
 
