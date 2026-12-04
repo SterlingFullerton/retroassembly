@@ -211,7 +211,9 @@ func sameSiteWrites(next http.Handler) http.Handler {
 func (s *Server) isolation(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		header := w.Header()
-		if match := gamePage.FindStringSubmatch(r.URL.Path); match != nil && s.threadedConsoles[match[1]] {
+		match := gamePage.FindStringSubmatch(r.URL.Path)
+		// The device test runs every console's emulator, the PSP's among them
+		if (match != nil && s.threadedConsoles[match[1]]) || r.URL.Path == "/library/device-test" {
 			header.Set("Cross-Origin-Embedder-Policy", "require-corp")
 			header.Set("Cross-Origin-Opener-Policy", "same-origin")
 		} else if strings.HasPrefix(r.URL.Path, "/api/v1/files/") || workerScript.MatchString(r.URL.Path) {

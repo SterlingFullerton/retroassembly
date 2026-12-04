@@ -64,13 +64,18 @@ export function getTunedSettings(steps: TuneStep[], level: number) {
 export type PlayVerdict = 'fine' | 'roomy' | 'slow'
 
 /**
- * How `summary` says a game ran. Slow is short of full speed while the device worked flat out: a game that draws at
- * half speed by design, with the device idle half the time, is fine. Roomy is full speed with the device busy for less
+ * How `summary` says a game ran. Slow is short of full speed while the device worked flat out, or while most frames
+ * came on time and too many didn't: a game that draws at half speed by design, each frame late alike, is fine. Roomy is full speed with the device busy for less
  * than half of each frame
  */
 export function judgePlay(summary: FrameSummary): PlayVerdict {
   const dropped = summary.frames > 0 ? summary.dropped / summary.frames : 0
-  if ((summary.fps < summary.target * 0.92 || dropped > 0.08) && summary.loadAverage >= 0.85) {
+  const short = summary.fps < summary.target * 0.92 || dropped > 0.08
+  // The usual frame on time while many aren't: frames missed for want of speed, as a game that draws at half speed by
+  // design misses none it means to show. Some emulators do part of their work out of sight of the load measured
+  // (the N64's, the PSP's), so this tells slow play from a game's own pace when the load reads low
+  const usuallyOnTime = summary.interval.p50 > 0 && summary.interval.p50 < (1000 / summary.target) * 1.25
+  if (short && (summary.loadAverage >= 0.85 || usuallyOnTime)) {
     return 'slow'
   }
   if (summary.fps >= summary.target * 0.98 && dropped < 0.01 && summary.loadAverage < 0.5) {
@@ -94,6 +99,8 @@ export interface GameTuning {
 }
 
 export interface TuneStore {
+  /** What the device test found each emulator needs on this device (see device-test): where its games start */
+  cores?: Record<string, { at: number; level: number }>
   enabled: boolean
   games: Record<string, GameTuning>
 }
@@ -108,8 +115,9 @@ export function tuneKey(core: string, romId: string) {
 
 /**
  * The level a game starts at: the one it ended at, or one up from it when it last ran with plenty to spare and no step
- * up failed lately (tried, and marked as being tried). A game never tuned starts at the level most of its emulator's
- * games on this device needed, the lower when as many needed each
+ * up failed lately (tried, and marked as being tried). A game never tuned starts at the level the device test found
+ * its emulator needs, or failing that the level most of its emulator's games on this device needed, the lower when as
+ * many needed each
  */
 export function getStartTuning(
   store: TuneStore,
@@ -122,6 +130,10 @@ export function getStartTuning(
       return { ...own, level: own.level - 1, probing: true, roomy: false }
     }
     return { ...own, probing: false, roomy: false }
+  }
+  const tested = store.cores?.[core]
+  if (tested) {
+    return { level: tested.level }
   }
   const counts = new Map<number, number>()
   for (const [key, tuning] of Object.entries(store.games)) {

@@ -1,0 +1,7 @@
+build/
+src/*.o
+*.elf
+*.prx
+*.iso
+EBOOT.PBP
+PARAM.SFO

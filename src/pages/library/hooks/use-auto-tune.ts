@@ -9,7 +9,7 @@ const storageKey = 'retroassembly-auto-tune'
 function load(): TuneStore {
   try {
     const kept = JSON.parse(globalThis.localStorage?.getItem(storageKey) ?? 'null') as Partial<TuneStore> | null
-    return { enabled: kept?.enabled ?? true, games: kept?.games ?? {} }
+    return { cores: kept?.cores ?? {}, enabled: kept?.enabled ?? true, games: kept?.games ?? {} }
   } catch {
     return { enabled: true, games: {} }
   }
@@ -46,10 +46,15 @@ export function setAutoTuneEnabled(enabled: boolean) {
   save({ ...store, enabled })
 }
 
-/** Forgets what every game needed on this device */
+/** Forgets what every game needed on this device, and what the device test found */
 export function forgetTuning() {
   playing = undefined
-  save({ ...store, games: {} })
+  save({ ...store, cores: {}, games: {} })
+}
+
+/** Keeps what the device test found `core` needs on this device: the level its games start at */
+export function setTestedLevel(core: string, level: number) {
+  save({ ...store, cores: { ...store.cores, [core]: { at: Date.now(), level } } })
 }
 
 /**

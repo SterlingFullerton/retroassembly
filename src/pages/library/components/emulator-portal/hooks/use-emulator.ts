@@ -42,6 +42,7 @@ import {
 import { keepLastFrame } from '#@/emulator/keep-last-frame.ts'
 import { connectOnScreenGamepad, disconnectOnScreenGamepad } from '#@/emulator/on-screen-gamepad.ts'
 import { rebindSharing } from '#@/emulator/play-together-session.ts'
+import { defaultRetroarchConfig } from '#@/emulator/retroarch-defaults.ts'
 import { type SaveFiles, unzipSaveFiles } from '#@/emulator/save-folder.ts'
 import { saveQueue } from '#@/emulator/save-queue.ts'
 import { getSessionPhase } from '#@/emulator/session.ts'
@@ -74,19 +75,6 @@ import { takeDeferredShaders } from '../deferred-shaders.ts'
 import type { useEmulatorGamepadMapping } from '../emulator-session-provider.tsx'
 
 type NostalgistOption = Parameters<typeof Nostalgist.prepare>[0]
-type RetroarchConfig = Partial<NostalgistOption['retroarchConfig']>
-
-const defaultRetroarchConfig: RetroarchConfig = {
-  fastforward_ratio: 10,
-  // RetroArch would otherwise freeze while the page is hidden, before the game can be saved. The page pauses it then
-  pause_nonactive: false,
-  rewind_granularity: 4,
-  rgui_menu_color_theme: 1,
-  run_ahead_frames: 1,
-  video_gpu_screenshot: true,
-  // @ts-expect-error this option is not yet listed in types
-  video_viewport_bias_y: 0.1,
-}
 
 // A game and its emulator are downloaded only when the player shows they're about to play: when the pointer reaches the
 // Start button, a finger touches it, or it's pressed. Browsing past games downloads none of them, and nor does anything

@@ -13,6 +13,10 @@ import devtoolsJson from 'vite-plugin-devtools-json'
 import { defineConfig, type Plugin, type UserConfig } from 'vite-plus'
 import { logServerInfo } from './scripts/utils.ts'
 import { getDirectories, getSetting } from './src/constants/env.ts'
+import {
+  crossOriginIsolationHeaders,
+  needsCrossOriginIsolation,
+} from './src/utils/isomorphic/cross-origin-isolation.ts'
 
 defaults(process.env, {
   RETROASSEMBLY_BUILD_TIME_VITE_BUILD_TIME: DateTime.now().setZone('utc').toISO(),
@@ -63,6 +67,28 @@ async function getGitDescription() {
   } catch {}
 }
 
+/**
+ * Sends the pages that need cross-origin isolation with its headers, as the Go server does in production (see its
+ * isolation): a PSP game's page, and the device test. Without them the PSP's emulator can't start on the dev server
+ */
+function isolation() {
+  const plugin: Plugin = {
+    configureServer(server) {
+      server.middlewares.use((request, response, next) => {
+        const pathname = (request.url ?? '').split('?')[0]
+        if (needsCrossOriginIsolation(decodeURI(pathname))) {
+          for (const [name, value] of Object.entries(crossOriginIsolationHeaders)) {
+            response.setHeader(name, value)
+          }
+        }
+        next()
+      })
+    },
+    name: 'retroassembly-isolation',
+  }
+  return plugin
+}
+
 function serverInfo() {
   const plugin: Plugin = {
     configureServer(server) {
@@ -85,13 +111,21 @@ function serverInfo() {
 export default defineConfig(async (env) => {
   const envPort = getSetting('PORT')
   const port = envPort ? Math.trunc(Number(envPort)) || 8000 : 8000
-  const plugins = [tailwindcss({ optimize: false }), reactRouter(), [devtoolsJson()], serverInfo()]
+  const plugins = [tailwindcss({ optimize: false }), reactRouter(), [devtoolsJson()], serverInfo(), isolation()]
   const config: UserConfig = {
     build: { chunkSizeWarningLimit: 1024 },
     clearScreen: false,
     envPrefix: 'RETROASSEMBLY_BUILD_TIME_VITE_',
     // Written by tools, not by hand: drizzle-kit's snapshots in its own style, and the unit tests' recorded answers
-    fmt: { ignorePatterns: ['src/databases/migrations/meta/**', 'tests/unit/fixtures/**'] },
+    fmt: {
+      ignorePatterns: [
+        'src/databases/migrations/meta/**',
+        'tests/unit/fixtures/**',
+        // The stress tests: their own sources, in assembly and C, and as built, game files, one a Genesis ROM ending .md
+        'benchmarks/**',
+        'public/stress-tests/**',
+      ],
+    },
     plugins: plugins as UserConfig['plugins'],
     server: {
       allowedHosts: true,
@@ -99,6 +133,8 @@ export default defineConfig(async (env) => {
       host: true,
       open: true,
       port,
+      // The stress tests' sources and builds (benchmarks/) aren't the app's: building one shouldn't reload the page
+      watch: { ignored: ['**/benchmarks/**'] },
     },
   }
 

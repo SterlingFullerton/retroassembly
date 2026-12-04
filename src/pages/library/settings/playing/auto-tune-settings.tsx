@@ -1,8 +1,10 @@
 import { Button, Switch } from '@radix-ui/themes'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import { resetDeviceSettings } from '#@/pages/library/hooks/device-settings.ts'
 import { forgetTuning, setAutoTuneEnabled, useTuneStore } from '#@/pages/library/hooks/use-auto-tune.ts'
+import { routes } from '#@/pages/routes.ts'
 import { SettingsTitle } from '../settings-title.tsx'
 
 /**
@@ -23,6 +25,9 @@ export function AutoTuneSettings() {
       </label>
       <div className='text-xs text-(--gray-11)'>{t('autoTune.note')}</div>
       <div className='mt-3 flex flex-wrap items-center gap-2'>
+        <Button asChild size='1'>
+          <Link to={routes.libraryDeviceTest}>{t('deviceTest.title')}</Link>
+        </Button>
         <Button
           disabled={!learned}
           onClick={() => {

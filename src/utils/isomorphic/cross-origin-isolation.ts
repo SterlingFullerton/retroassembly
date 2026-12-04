@@ -17,8 +17,14 @@ const threadedConsoles = new Set(
 
 const gamePage = /^\/library\/platform\/(?<platform>[^/]+)\/rom\/[^/]/u
 
-/** Whether the page at `pathname` is a game page that's sent with cross-origin isolation headers */
+/** The page that tests this device, which runs every console's emulator, the PSP's among them */
+export const deviceTestPage = '/library/device-test'
+
+/** Whether the page at `pathname` is sent with cross-origin isolation headers: a threaded console's game page, or the device test */
 export function needsCrossOriginIsolation(pathname: string) {
+  if (pathname === deviceTestPage) {
+    return true
+  }
   const platform = gamePage.exec(pathname)?.groups?.platform
   return platform ? threadedConsoles.has(decodeURIComponent(platform)) : false
 }

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- mkpsxiso's layout for the stress test's disc, as in PSn00bSDK's template. Paths are relative to the build folder.
+     No license data: pcsx_rearmed boots the disc without it -->
+<iso_project>
+	<track type="data">
+		<identifiers
+			system        ="PLAYSTATION"
+			volume        ="RA_STRESS_TEST"
+			volume_set    ="RA_STRESS_TEST"
+			publisher     ="RETROASSEMBLY"
+			data_preparer ="PSN00BSDK ${PSN00BSDK_VERSION}"
+			application   ="PLAYSTATION"
+			copyright     ="README.TXT;1"
+		/>
+		<directory_tree>
+			<file name="SYSTEM.CNF" type="data" source="${PROJECT_SOURCE_DIR}/system.cnf" />
+			<file name="STRESS.EXE" type="data" source="stress.exe" />
+			<dummy sectors="1024"/>
+		</directory_tree>
+	</track>
+</iso_project>

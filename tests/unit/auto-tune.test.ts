@@ -11,8 +11,9 @@ import {
 } from '#@/emulator/auto-tune.ts'
 import type { FrameSummary } from '#@/emulator/perf.ts'
 
+const spread = { avg: 0, max: 0, min: 0, p50: 0, p95: 0, p99: 0 }
+
 function summary(values: Partial<FrameSummary>): FrameSummary {
-  const spread = { avg: 0, max: 0, min: 0, p50: 0, p95: 0, p99: 0 }
   return {
     draws: 0,
     dropped: 0,
@@ -57,8 +58,16 @@ await describe('auto-tuning', async () => {
 
   await it('calls play slow only when the device was working flat out', () => {
     assert.equal(judgePlay(summary({ dropped: 101, fps: 48, frames: 485, loadAverage: 1.04 })), 'slow')
-    // Half speed by design, with the device half idle
-    assert.equal(judgePlay(summary({ fps: 30, frames: 300, loadAverage: 0.4 })), 'fine')
+    // Half speed by design, with the device half idle: every frame late alike
+    assert.equal(
+      judgePlay(summary({ dropped: 299, fps: 30, frames: 300, interval: { ...spread, p50: 33.3 }, loadAverage: 0.4 })),
+      'fine',
+    )
+    // Most frames on time and many not, with the load reading low, as the DS's emulator can
+    assert.equal(
+      judgePlay(summary({ dropped: 120, fps: 41, frames: 410, interval: { ...spread, p50: 16.7 }, loadAverage: 0.36 })),
+      'slow',
+    )
     assert.equal(judgePlay(summary({ dropped: 3, fps: 59.7, frames: 598, loadAverage: 0.67 })), 'fine')
     assert.equal(judgePlay(summary({ fps: 60, loadAverage: 0.3 })), 'roomy')
   })
@@ -94,5 +103,15 @@ await describe('auto-tuning', async () => {
     }
     assert.equal(getStartTuning(store, { core: 'mupen64plus_next', romId: 'new' }, now).level, 3)
     assert.equal(getStartTuning(store, { core: 'pcsx_rearmed', romId: 'new' }, now).level, 0)
+  })
+
+  await it('starts a new game where the device test found its emulator needs to be', () => {
+    const store: TuneStore = {
+      cores: { mupen64plus_next: { at: now, level: 1 } },
+      enabled: true,
+      games: { 'mupen64plus_next:a': { level: 3 } },
+    }
+    assert.equal(getStartTuning(store, { core: 'mupen64plus_next', romId: 'new' }, now).level, 1)
+    assert.equal(getStartTuning(store, { core: 'mupen64plus_next', romId: 'a' }, now).level, 3)
   })
 })
