@@ -3,6 +3,7 @@ import type { Nostalgist } from 'nostalgist'
 import type { ShaderCacheSetup } from '#@/consoles/types.ts'
 import { type SaveFiles, zipSaveFiles } from './save-folder.ts'
 import type { ShaderCacheFile } from './shader-cache.ts'
+import { isWholePicture, isWholeState } from './state-file.ts'
 
 // The only module that reaches into the emulator's internals: Nostalgist's private emulator, the Emscripten file system
 // and Module, and JSEvents, the emulator's own input handlers. Everything else goes through these functions
@@ -301,6 +302,56 @@ export async function startWithoutCamera(emulator: Nostalgist) {
   }
 }
 
+// A snapshot is two files: the state, and the picture of the screen RetroArch takes with it
+function snapshotFiles(emulator: Nostalgist) {
+  const inner = getInner(emulator)
+  const fs = emulator.getEmscriptenFS()
+  function read(filePath: string) {
+    try {
+      return fs.readFile(filePath) as Uint8Array<ArrayBuffer>
+    } catch {}
+  }
+  let lastSizes = ''
+  return {
+    /** Both files once they're whole; for a state of another format, once neither has grown since last asked */
+    take() {
+      const [state, thumbnail] = [read(inner.stateFilePath), read(inner.stateThumbnailFilePath)]
+      const sizes = `${state?.length},${thumbnail?.length}`
+      const unchanged = sizes === lastSizes
+      lastSizes = sizes
+      if (!state?.length || !thumbnail || !isWholePicture(thumbnail) || !(isWholeState(state) ?? unchanged)) {
+        return
+      }
+      inner.clearStateFile()
+      return {
+        state: new Blob([state], { type: 'application/octet-stream' }),
+        thumbnail: new Blob([thumbnail], { type: 'image/png' }),
+      }
+    },
+  }
+}
+
+/**
+ * Takes a snapshot of the game: the state and a picture of the screen, once RetroArch has written both all the way.
+ * Nostalgist's own `saveState` takes the file as soon as it stops growing for a moment, which, with frames held up,
+ * can be part-way through; such a snapshot is kept without complaint and turned down when it's loaded
+ */
+export async function takeState(emulator: Nostalgist, timeoutMs = 10_000) {
+  const inner = getInner(emulator)
+  inner.clearStateFile()
+  inner.sendCommand('SAVE_STATE')
+  const files = snapshotFiles(emulator)
+  const deadline = performance.now() + timeoutMs
+  while (performance.now() < deadline) {
+    await delay(50)
+    const taken = files.take()
+    if (taken) {
+      return taken
+    }
+  }
+  throw new Error('The snapshot took too long')
+}
+
 /**
  * Saves the game straight away, for a page being hidden. Browsers stop the animation frames that drive the emulator as
  * soon as a page is hidden, so a normal save would only finish once the page is shown again, if it still exists by
@@ -315,37 +366,18 @@ export function saveStateImmediately(emulator: Nostalgist): undefined | { state:
     return
   }
   const inner = getInner(emulator)
-  const fs = emulator.getEmscriptenFS()
-  function sizeOf(filePath: string) {
-    try {
-      return Number(fs.stat(filePath).size)
-    } catch {
-      return 0
-    }
-  }
   inner.clearStateFile()
   inner.sendCommand('SAVE_STATE')
-  const files = [inner.stateFilePath, inner.stateThumbnailFilePath]
-  let lastSizes = ''
+  const files = snapshotFiles(emulator)
   const deadline = performance.now() + 2000
   while (performance.now() < deadline) {
     if (!runMainLoopIterations(1)) {
       return
     }
-    // A file is done once it exists and stops growing between iterations
-    const sizes = files.map((file) => sizeOf(file))
-    const key = sizes.join(',')
-    if (sizes.every(Boolean) && key === lastSizes) {
-      const [state, thumbnail] = files.map(
-        (file) =>
-          new Blob([fs.readFile(file) as Uint8Array<ArrayBuffer>], {
-            type: file.endsWith('.png') ? 'image/png' : 'application/octet-stream',
-          }),
-      )
-      inner.clearStateFile()
-      return { state, thumbnail }
+    const taken = files.take()
+    if (taken) {
+      return taken
     }
-    lastSizes = key
   }
 }
 

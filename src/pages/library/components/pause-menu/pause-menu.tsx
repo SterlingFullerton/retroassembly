@@ -309,7 +309,9 @@ export function PauseMenu({
         className={clsx(
           'pause-panel flex min-h-0 flex-col gap-4 overflow-y-auto bg-neutral-900/80 text-white backdrop-blur-xl',
           dragged === 0 && 'transition-transform duration-200',
-          'landscape:pl-safe-offset-5 landscape:py-safe-offset-6 landscape:h-full landscape:w-[min(30rem,45%)] landscape:min-w-80 landscape:border-r landscape:border-white/10 landscape:pr-5',
+          'landscape:pl-safe-offset-5 landscape:py-safe-offset-6 landscape:h-full landscape:min-w-80 landscape:border-r landscape:border-white/10 landscape:pr-5',
+          // Settings, with the emulator's options, takes more of a wide screen than the menu's other pages need
+          page === 'settings' ? 'landscape:w-[min(46rem,60%)]' : 'landscape:w-[min(30rem,45%)]',
           'portrait:pb-safe-offset-5 portrait:max-h-[85%] portrait:w-full portrait:rounded-t-2xl portrait:px-4 portrait:pt-3',
         )}
         style={dragged > 0 ? { transform: `translateY(${dragged}px)` } : undefined}
@@ -410,14 +412,14 @@ export function PauseMenu({
           <>
             <div className='flex shrink-0 flex-col gap-1'>
               <button
-                className='pause-back flex w-fit items-center gap-1 rounded-md py-1 pr-2 text-sm text-white/65 outline-none hover:text-white focus:bg-(--accent-9) focus:text-white'
+                className='pause-back flex w-fit max-w-full items-center gap-1 rounded-md py-1 pr-2 text-sm text-white/65 outline-none hover:text-white focus:bg-(--accent-9) focus:text-white'
                 data-sn-enabled
                 data-sn-focus-style={focusStyle}
                 onClick={onBack}
                 type='button'
               >
                 <span className='icon-[mdi--chevron-left] size-4' />
-                <span className='max-w-60 truncate'>{title}</span>
+                <span className='min-w-0 truncate'>{title}</span>
               </button>
               <h2 className='text-lg font-semibold'>{pageTitles[page]}</h2>
             </div>

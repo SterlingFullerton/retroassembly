@@ -1,4 +1,4 @@
-import { attemptAsync, noop } from 'es-toolkit'
+import { attemptAsync, delay, noop } from 'es-toolkit'
 import NoSleep from 'nosleep.js'
 import { Nostalgist } from 'nostalgist'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -24,6 +24,7 @@ import {
   skipAutoState,
   startWithoutCamera,
   switchDisc,
+  takeState,
 } from '#@/emulator/adapter.ts'
 import {
   canKeepGames,
@@ -163,8 +164,11 @@ function hasAnalogStickOnScreen() {
 
 /** A snapshot to continue from: its file, and the disc it was taken on, for a game on several discs */
 export interface ChosenState {
+  /** The snapshot itself, for one taken in memory to restart the game where it was (see restartInPlace) */
+  content?: Uint8Array
   disc?: null | number
-  fileId: string
+  /** The snapshot's file, for one kept on the server */
+  fileId?: string
 }
 
 /**
@@ -201,6 +205,8 @@ export function useEmulatorSessionController({
   // This session's on-screen gamepad, while the game runs
   const gamepad = useRef<ReturnType<typeof connectOnScreenGamepad> | undefined>(undefined)
   const [exiting, setExiting] = useState(false)
+  // Restarting in place with new settings (see restartInPlace)
+  const [restarting, setRestarting] = useState(false)
   const [launched, setLaunched] = useEmulatorLaunched()
   const refresh = useLibraryRefresh()
   const [isFullscreen, setIsFullscreen] = useIsFullscreen()
@@ -568,7 +574,11 @@ export function useEmulatorSessionController({
    * page (`from`). A launch that fails leaves nothing behind: the next one gets the game ready afresh, out of
    * fullscreen
    */
-  async function launch({ from, withState }: { from?: ChosenState; withState?: boolean } = {}) {
+  async function launch({
+    fresh = false,
+    from,
+    withState,
+  }: { fresh?: boolean; from?: ChosenState; withState?: boolean } = {}) {
     if (launching.current) {
       return
     }
@@ -587,7 +597,8 @@ export function useEmulatorSessionController({
     try {
       // Nothing is downloaded until now, unless the player reached for the button first
       const emulatorFiles = getEmulatorFiles()
-      emulator = data ?? (await prepareOnce())
+      // A restart in place gets an emulator ready afresh: the one this render holds is the one just shut down
+      emulator = fresh ? await prepareOnce() : (data ?? (await prepareOnce()))
       if (!emulator || !rom) {
         // Couldn't be got ready: said with the game's buttons, with Retry
         await leaveFullscreen(enteringFullscreen)
@@ -613,6 +624,7 @@ export function useEmulatorSessionController({
 
     // Only a note that the game was played: failing to make it doesn't fail a game that has started
     await attemptAsync(() => client.launch_records.$post({ form: { core, rom: rom.id } }))
+    return emulator
   }
 
   /** Puts in place what the game launches with: the snapshot it continues from, its files and its own save */
@@ -626,12 +638,15 @@ export function useEmulatorSessionController({
   ) {
     // The newest snapshot is put in place before the game boots, and so is any other picked on the game's page. A game
     // on several discs boots without one, and has it loaded once its disc is in
-    const chosen = from && from.fileId !== state?.fileId ? from : undefined
-    if (!withState || (chosen && multiDisc)) {
+    const chosen = from && (from.content || from.fileId !== state?.fileId) ? from : undefined
+    // A snapshot taken in memory to restart where the game was is loaded once it has started, as a game on several
+    // discs has its snapshot loaded: the emulator doesn't load one put in place to boot from with its settings changed
+    const loadedOnceStarted = chosen && (multiDisc || chosen.content)
+    if (!withState || loadedOnceStarted) {
       skipAutoState(emulator)
     }
-    chosenStateRef.current = multiDisc ? chosen : undefined
-    if (chosen && !multiDisc) {
+    chosenStateRef.current = loadedOnceStarted ? chosen : undefined
+    if (chosen?.fileId && !loadedOnceStarted) {
       replaceAutoState(emulator, await download('state', 'files', getFileUrl(chosen.fileId))())
     }
     const files = await emulatorFiles
@@ -738,8 +753,8 @@ export function useEmulatorSessionController({
    * Starts the launched game. One that can't start (a BIOS it won't take, a broken file, no memory left) is put away
    * as an exit would, and the failure said with the game's buttons, rather than left as a black screen with no way out
    */
-  async function start() {
-    if (!emulator || !rom) {
+  async function start(launchedEmulator = emulator) {
+    if (!launchedEmulator || !rom) {
       return
     }
     try {
@@ -747,13 +762,60 @@ export function useEmulatorSessionController({
       if (!canDrawGames()) {
         throw new Error('This browser has WebGL turned off or unavailable')
       }
-      await startGame(emulator)
+      await startGame(launchedEmulator)
     } catch (error) {
       // Running all the same: only something after the start failed, such as loading the save to continue from
-      if (['paused', 'running'].includes(emulator.getStatus())) {
+      if (['paused', 'running'].includes(launchedEmulator.getStatus())) {
         return
       }
-      await abandon(emulator, error)
+      await abandon(launchedEmulator, error)
+    }
+  }
+
+  /**
+   * Restarts the game where it is with settings just changed, such as its emulator's options from the pause menu,
+   * which an emulator only reads as it starts: the game's state is taken in memory, its save and shaders kept, the
+   * emulator shut down and got ready afresh with `applySettings` applied, and the game started from that state. The
+   * game's screen stays up throughout, and fullscreen with it
+   */
+  async function restartInPlace(applySettings: () => Promise<void>) {
+    const running = emulator
+    if (!running || !['paused', 'running'].includes(running.getStatus()) || exitingRef.current) {
+      return
+    }
+    exitingRef.current = true
+    setRestarting(true)
+    try {
+      const { state: taken } = await takeState(running)
+      const from: ChosenState = { content: new Uint8Array(await taken.arrayBuffer()), disc: currentDisc }
+      keepShaders()
+      await keepGameSave()
+      try {
+        running.exit()
+      } finally {
+        running.getCanvas().remove()
+        setPlaying(undefined)
+      }
+      disconnectOnScreenGamepad(gamepad.current)
+      gamepad.current = undefined
+      gameReader.current?.close()
+      gameReader.current = undefined
+      await attemptAsync(closeAudioContexts)
+      if (launchedKey.current) {
+        await forget(launchedKey.current)
+        launchedKey.current = undefined
+      }
+      const before = optionsRef.current
+      await applySettings()
+      // The next emulator is got ready with the settings as the page has them, once it has them
+      for (let waited = 0; optionsRef.current === before && waited < 2000; waited += 50) {
+        await delay(50)
+      }
+      const restarted = await launch({ fresh: true, from })
+      await start(restarted)
+    } finally {
+      exitingRef.current = false
+      setRestarting(false)
     }
   }
 
@@ -821,12 +883,15 @@ export function useEmulatorSessionController({
     // A game on several discs is continued once started, after its disc is put in
     const chosen = chosenStateRef.current
     chosenStateRef.current = undefined
-    const continueFrom = chosen ?? (multiDisc && withStateRef.current ? state : undefined)
-    if (continueFrom?.fileId) {
+    const continueFrom: ChosenState | undefined = chosen ?? (multiDisc && withStateRef.current ? state : undefined)
+    if (continueFrom?.content || continueFrom?.fileId) {
       if (multiDisc) {
         await switchToDisc(continueFrom.disc ?? discs[0].number, discs[0].number)
       }
-      await emulator.loadState(getFileUrl(continueFrom.fileId))
+      // A state held in memory comes from restarting where the game was (see restartInPlace)
+      await emulator.loadState(
+        continueFrom.content ? new Blob([new Uint8Array(continueFrom.content)]) : getFileUrl(continueFrom.fileId ?? ''),
+      )
     }
   }
 
@@ -964,6 +1029,8 @@ export function useEmulatorSessionController({
     loadingProgress: getLoadingProgress(downloads.current.values()),
     phase: getSessionPhase({ exiting, launched, preparing: isDownloading }),
     prepare: prepareAgain,
+    restarting,
+    restartInPlace,
     setLaunched,
     start,
     switchToDisc,

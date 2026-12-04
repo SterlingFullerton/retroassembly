@@ -1,5 +1,5 @@
 import type { Nostalgist } from 'nostalgist'
-import { saveStateImmediately } from './adapter.ts'
+import { saveStateImmediately, takeState } from './adapter.ts'
 
 /** A snapshot of the game, and a picture of the screen to show it by */
 export interface CapturedState {
@@ -58,8 +58,7 @@ export async function captureState(emulator: Nostalgist, { canvasThumbnail, imme
     } catch {}
   }
   if (!captured) {
-    const { state, thumbnail } = await emulator.saveState()
-    captured = { state, thumbnail: thumbnail as Blob }
+    captured = await takeState(emulator)
   }
   if (canvasThumbnail) {
     captured.thumbnail = await captureCanvasThumbnail(emulator, { height: 3, width: 4 })
