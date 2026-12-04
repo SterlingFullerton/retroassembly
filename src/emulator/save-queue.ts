@@ -1,4 +1,5 @@
 import { client } from '#@/api/client.ts'
+import { shrinkThumbnail } from './thumbnail.ts'
 
 // Every save goes through this queue: it's kept in the browser until the server has it, so a save survives a dropped
 // connection or the browser closing the tab mid-upload, and is uploaded the next time the library opens. Each save has
@@ -144,7 +145,9 @@ async function postSave(save: QueuedSave) {
     const { core, file, fileType, id, rom } = save
     return await client.game_saves.$post({ form: { clientId: id, core, file, fileType, rom, savedAgo } })
   }
-  const { core, disc, id, rom, state, thumbnail, type } = save
+  const { core, disc, id, rom, state, type } = save
+  // Made small as it's sent, so one kept waiting from before is too
+  const thumbnail = await shrinkThumbnail(save.thumbnail)
   const form = { clientId: id, core, rom, savedAgo, state, thumbnail, type, ...(disc ? { disc: String(disc) } : {}) }
   return await client.states.$post({ form })
 }
