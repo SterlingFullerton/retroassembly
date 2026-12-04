@@ -1,8 +1,15 @@
 import { clsx } from 'clsx'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { resolveConsole } from '#@/consoles/registry.ts'
-import { moveHost, movePlayer, removePlayer, startSharing, stopSharing } from '#@/emulator/play-together-session.ts'
+import {
+  closeSeat,
+  moveHost,
+  movePlayer,
+  removePlayer,
+  startSharing,
+  stopSharing,
+} from '#@/emulator/play-together-session.ts'
 import { useEmulatorLaunched } from '#@/pages/library/atoms.ts'
 import { useSession } from '#@/pages/library/components/emulator-portal/emulator-session-provider.tsx'
 import { useSharing } from '#@/pages/library/hooks/use-play-together.ts'
@@ -39,6 +46,26 @@ export function GameOverlayPlayTogether() {
   const sharing = useSharing()
   // The seat whose Move is open, showing the seats it can go to
   const [movingSeat, setMovingSeat] = useState<number>()
+  // Whether Stop sharing is asking first, as it does while someone's joined
+  const [confirmingStop, setConfirmingStop] = useState(false)
+  const keepSharing = useRef<HTMLButtonElement>(null)
+  const stopButton = useRef<HTMLButtonElement>(null)
+  // Whether it asked, so declining puts the focus back on Stop sharing rather than nowhere
+  const asked = useRef(false)
+  const anyoneJoined = sharing.stage === 'sharing' && sharing.guests.length > 0
+  useEffect(() => {
+    if (confirmingStop) {
+      asked.current = true
+      keepSharing.current?.focus({ preventScroll: true })
+    } else if (asked.current) {
+      asked.current = false
+      stopButton.current?.focus({ preventScroll: true })
+    }
+  }, [confirmingStop])
+  // Nothing left to ask once everyone's gone
+  if (confirmingStop && !anyoneJoined) {
+    setConfirmingStop(false)
+  }
   const { core, emulator } = useSession()
   const rom = useRom()
   if (!emulator || !rom) {
@@ -68,8 +95,11 @@ export function GameOverlayPlayTogether() {
   if (idle) {
     buttonLabel = places > 1 ? t('playTogether.invitePlayers') : t('playTogether.invite')
   }
+  const closedSeats = new Set(sharing.stage === 'sharing' ? sharing.closed : [])
   const seated = new Set([...guests.map(({ player }) => player), sharing.stage === 'sharing' ? sharing.host : 1])
-  const nextOpenSeat = Array.from({ length: places + 1 }, (_, index) => index + 1).find((seat) => !seated.has(seat))
+  const nextOpenSeat = Array.from({ length: places + 1 }, (_, index) => index + 1).find(
+    (seat) => !seated.has(seat) && !closedSeats.has(seat),
+  )
   return (
     <section className='game-overlay-peek-dim flex flex-col gap-2' data-testid='play-together'>
       {/* Every seat, in order: the host's, each guest's and the open ones. Move offers the other seats, and taking one
@@ -81,7 +111,11 @@ export function GameOverlayPlayTogether() {
             const guest = guests.find(({ player }) => player === seat)
             const taken = isHost || Boolean(guest)
             // The next seat to fill says someone can take it now, from Join a game; the others are just open
+            const isClosed = closedSeats.has(seat)
             let name = listed && seat === nextOpenSeat ? t('playTogether.waiting') : t('playTogether.open')
+            if (isClosed) {
+              name = t('playTogether.closed')
+            }
             if (isHost) {
               name = t('playTogether.you')
             } else if (guest) {
@@ -117,7 +151,26 @@ export function GameOverlayPlayTogether() {
                       <span className='icon-[mdi--swap-vertical] size-5' />
                     </button>
                   ) : (
-                    <span aria-hidden className='size-9 shrink-0' />
+                    // An empty seat can be closed, so no one joining is given it, and opened again
+                    <button
+                      aria-label={
+                        isClosed ? t('playTogether.openSeat', { seat }) : t('playTogether.closeSeat', { seat })
+                      }
+                      aria-pressed={isClosed}
+                      className={iconButton}
+                      data-sn-enabled
+                      data-sn-focus-style={placeFocusStyle}
+                      onClick={() => closeSeat(seat, !isClosed)}
+                      title={isClosed ? t('playTogether.openSeat', { seat }) : t('playTogether.closeSeat', { seat })}
+                      type='button'
+                    >
+                      <span
+                        className={clsx(
+                          'size-5',
+                          isClosed ? 'icon-[mdi--lock]' : 'icon-[mdi--lock-open-variant-outline]',
+                        )}
+                      />
+                    </button>
                   )}
                   {guest ? (
                     <button
@@ -139,7 +192,7 @@ export function GameOverlayPlayTogether() {
                   <div className='flex flex-wrap items-center gap-2 pl-11'>
                     <span className='text-xs text-white/60'>{t('playTogether.seat')}</span>
                     {Array.from({ length: places + 1 }, (_, index) => index + 1)
-                      .filter((each) => each !== seat)
+                      .filter((each) => each !== seat && !closedSeats.has(each))
                       .map((each) => (
                         <button
                           aria-label={t('playTogether.asPlayer', { player: each })}
@@ -169,18 +222,59 @@ export function GameOverlayPlayTogether() {
       ) : null}
       {sharing.stage === 'starting' ? <div className='text-sm text-white/70'>{t('playTogether.starting')}</div> : null}
       {sharing.stage === 'failed' ? <div className='text-sm text-[#ffc46b]'>{t('playTogether.failed')}</div> : null}
-      <div className='flex'>
-        <button
-          className={button}
-          data-sn-enabled
-          data-sn-focus-style={focusStyle}
-          onClick={idle ? share : stopSharing}
-          type='button'
-        >
-          <span className={idle ? 'icon-[mdi--account-multiple-plus] size-5' : 'icon-[mdi--close] size-5'} />
-          <span className='text-[15px]'>{buttonLabel}</span>
-        </button>
-      </div>
+      {confirmingStop ? (
+        <div className='flex flex-col gap-3'>
+          <p className='text-sm text-[#ffc46b]'>{t('pauseMenu.exitEndsSharing')}</p>
+          <div className='flex flex-wrap gap-3'>
+            <button
+              className={button}
+              data-sn-enabled
+              data-sn-focus-style={focusStyle}
+              onClick={() => {
+                setConfirmingStop(false)
+                stopSharing()
+              }}
+              type='button'
+            >
+              <span className='icon-[mdi--close] size-5' />
+              <span className='text-[15px]'>{t('playTogether.stop')}</span>
+            </button>
+            <button
+              className={button}
+              data-sn-enabled
+              data-sn-focus-style={focusStyle}
+              onClick={() => setConfirmingStop(false)}
+              ref={keepSharing}
+              type='button'
+            >
+              <span className='text-[15px]'>{t('playTogether.keepSharing')}</span>
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className='flex'>
+          <button
+            className={button}
+            data-sn-enabled
+            data-sn-focus-style={focusStyle}
+            onClick={() => {
+              if (idle) {
+                // oxlint-disable-next-line typescript/no-floating-promises -- it shows its own failures
+                share()
+              } else if (anyoneJoined) {
+                setConfirmingStop(true)
+              } else {
+                stopSharing()
+              }
+            }}
+            ref={stopButton}
+            type='button'
+          >
+            <span className={idle ? 'icon-[mdi--account-multiple-plus] size-5' : 'icon-[mdi--close] size-5'} />
+            <span className='text-[15px]'>{buttonLabel}</span>
+          </button>
+        </div>
+      )}
     </section>
   )
 }

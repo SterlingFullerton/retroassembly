@@ -591,7 +591,7 @@ const lastPlace = 3
 export function attachPlayerGamepad(
   emulator: Nostalgist,
   gamepad: EmulatorGamepad,
-  { last = lastPlace, wanted }: { last?: number; wanted?: number } = {},
+  { closed, last = lastPlace, wanted }: { closed?: ReadonlySet<number>; last?: number; wanted?: number } = {},
 ) {
   const attached = getAttachedGamepads(emulator)
   if (!attached) {
@@ -602,6 +602,10 @@ export function attachPlayerGamepad(
   const taken = attached
   const seat = hostSeats.get(emulator.getEmscripten().JSEvents as object)
   function free(place: number) {
+    // A seat the host closed is given to no one
+    if (closed?.has(place)) {
+      return false
+    }
     // The first place is the host's, unless they play from another seat; then a guest may have it
     if (place === 0) {
       return Boolean(seat) && !(taken.get(0) && !taken.get(0)?.yields)

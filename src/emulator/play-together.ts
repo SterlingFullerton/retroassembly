@@ -322,6 +322,8 @@ export interface HostOptions {
   onGuest?: (connected: boolean, player?: number) => void
   /** How many guests the console has controllers for: the guest plays as player 2 up to this many plus one */
   places?: number
+  /** The seats the host closed, by their place among the emulator's controllers, read as the guest arrives */
+  closedPlaces?: () => ReadonlySet<number>
   /** Told when the guest asks for the game to be paused or resumed, from their menu */
   onAsk?: (ask: 'pause' | 'resume') => void
   /** The address this browser reaches the server from, where the guest can probably reach it too */
@@ -480,7 +482,7 @@ export function hostGame(options: HostOptions) {
     const state = connection.connectionState
     if (state === 'connected' && !joined) {
       joined = true
-      detachGamepad = attachPlayerGamepad(emulator, gamepad, { last: places })
+      detachGamepad = attachPlayerGamepad(emulator, gamepad, { closed: options.closedPlaces?.(), last: places })
       onGuest?.(true, detachGamepad ? gamepad.index + 1 : undefined)
       tellPlayer()
       clearInterval(checkCopy)

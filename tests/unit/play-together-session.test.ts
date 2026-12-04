@@ -124,6 +124,7 @@ await describe('sharing a game', async () => {
   await it('waits for a guest, then shows who joined and as which player', async () => {
     const fake = await share()
     assert.deepEqual(fake.sharing.getSharing(), {
+      closed: [],
       guests: [],
       host: 1,
       listed: true,
@@ -135,6 +136,7 @@ await describe('sharing a game', async () => {
     assert.equal(fake.hosts[0].accepted, 'answer 0')
     assert.equal(fake.hosts[0].places, 1)
     assert.deepEqual(fake.sharing.getSharing(), {
+      closed: [],
       guests: [{ guest: 'sam', player: 2 }],
       host: 1,
       listed: false,
@@ -149,6 +151,7 @@ await describe('sharing a game', async () => {
     const fake = await share()
     await join(fake, 0, { player: 2 })
     assert.deepEqual(fake.sharing.getSharing(), {
+      closed: [],
       guests: [{ guest: undefined, player: 2 }],
       host: 1,
       listed: false,
@@ -214,6 +217,7 @@ await describe('sharing a game', async () => {
     // The first guest's connection, closing, says they left
     fake.hosts[0].onGuest(false)
     assert.deepEqual(fake.sharing.getSharing(), {
+      closed: [],
       guests: [],
       host: 1,
       listed: true,
@@ -231,6 +235,7 @@ await describe('sharing a game with several guests', async () => {
     const fake = await share(fourPlayers)
     await join(fake, 0, { guest: 'sam', player: 2 })
     assert.deepEqual(fake.sharing.getSharing(), {
+      closed: [],
       guests: [{ guest: 'sam', player: 2 }],
       host: 1,
       listed: true,
@@ -241,6 +246,7 @@ await describe('sharing a game with several guests', async () => {
     await join(fake, 1, { guest: 'ada', player: 3 })
     await join(fake, 2, { guest: 'lin', player: 4 })
     assert.deepEqual(fake.sharing.getSharing(), {
+      closed: [],
       guests: [
         { guest: 'sam', player: 2 },
         { guest: 'ada', player: 3 },
@@ -268,6 +274,7 @@ await describe('sharing a game with several guests', async () => {
     assert.equal(fake.hosts[1].closed, true)
     assert.equal(fake.hosts[0].closed, false)
     assert.deepEqual(fake.sharing.getSharing(), {
+      closed: [],
       guests: [
         { guest: 'sam', player: 2 },
         { guest: 'lin', player: 4 },
@@ -288,6 +295,7 @@ await describe('sharing a game with several guests', async () => {
     fake.hosts[1].onGuest(false)
     await flush()
     assert.deepEqual(fake.sharing.getSharing(), {
+      closed: [],
       guests: [{ guest: 'sam', player: 2 }],
       host: 1,
       listed: true,
@@ -306,6 +314,7 @@ await describe('sharing a game with several guests', async () => {
     fake.hosts[1].onGuest(true)
     await flush()
     assert.deepEqual(fake.sharing.getSharing(), {
+      closed: [],
       guests: [{ guest: 'sam', player: 2 }],
       host: 1,
       listed: false,
@@ -327,6 +336,7 @@ await describe('sharing a game with several guests', async () => {
     assert.equal(fake.hosts[0].player, 3)
     assert.equal(fake.hosts[1].player, 4)
     assert.deepEqual(fake.sharing.getSharing(), {
+      closed: [],
       guests: [
         { guest: 'sam', player: 3 },
         { guest: 'ada', player: 4 },
@@ -346,6 +356,7 @@ await describe('sharing a game with several guests', async () => {
     await flush()
     assert.equal(fake.hosts[0].closed, true)
     assert.deepEqual(fake.sharing.getSharing(), {
+      closed: [],
       guests: [],
       host: 1,
       listed: true,
@@ -363,6 +374,7 @@ await describe('sharing a game with several guests', async () => {
     assert.equal(seated.at(-1), 1)
     assert.equal(fake.hosts[0].player, 1)
     assert.deepEqual(fake.sharing.getSharing(), {
+      closed: [],
       guests: [{ guest: 'sam', player: 1 }],
       host: 2,
       listed: true,
@@ -375,6 +387,41 @@ await describe('sharing a game with several guests', async () => {
     // Stopping seats the host first again
     fake.sharing.stopSharing()
     assert.equal(seated.at(-1), 0)
+  })
+
+  await it('takes the game out of Join a game when the host closes the last open seat, and lists it as one opens', async () => {
+    const fake = await share()
+    // A console with two controllers: the host's, and seat 2, which is listed
+    assert.equal(fake.invitations.length, 1)
+    fake.sharing.closeSeat(2, true)
+    await flush()
+    assert.equal(fake.invitations[0].withdrawn, true)
+    assert.equal(fake.hosts[0].closed, true)
+    assert.deepEqual(fake.sharing.getSharing(), {
+      closed: [2],
+      guests: [],
+      host: 1,
+      listed: false,
+      pause: { state: 'running' },
+      stage: 'sharing',
+    })
+    fake.sharing.closeSeat(2, false)
+    await flush()
+    assert.equal(fake.invitations.length, 2)
+    assert.equal((fake.sharing.getSharing() as { listed: boolean }).listed, true)
+  })
+
+  await it('keeps a closed seat listed while others are open, and never moves anyone into it', async () => {
+    const fake = await share(fourPlayers)
+    fake.sharing.closeSeat(3, true)
+    await flush()
+    assert.equal(fake.invitations[0].withdrawn, false)
+    await join(fake, 0, { guest: 'sam', player: 2 })
+    fake.hosts[0].player = 2
+    fake.sharing.movePlayer(2, 3)
+    assert.equal(fake.hosts[0].player, 2)
+    fake.sharing.moveHost(3)
+    assert.equal((fake.sharing.getSharing() as { host: number }).host, 1)
   })
 
   await it('takes every guest’s game away when stopped', async () => {

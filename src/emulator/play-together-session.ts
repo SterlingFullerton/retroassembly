@@ -21,7 +21,7 @@ export type Sharing =
    * Shared: those who've joined, by player, which player the host is (the first unless they've moved), and whether
    * it's listed in Join a game for another
    */
-  | { guests: Guest[]; host: number; listed: boolean; pause: SharedPause; stage: 'sharing' }
+  | { closed: number[]; guests: Guest[]; host: number; listed: boolean; pause: SharedPause; stage: 'sharing' }
 
 export interface ShareOptions {
   /** The console's on-screen controls, by name */
@@ -58,6 +58,7 @@ export function createSharing(parts: SharingParts) {
   let players:
     | {
         announce: (pause: SharedPause) => void
+        close: (seat: number, closed: boolean) => void
         move: (from: number, to: number) => void
         moveHost: (to: number) => void
         rebind: (next: Nostalgist) => Promise<void>
@@ -122,6 +123,11 @@ export function createSharing(parts: SharingParts) {
     let hostPlayer = 1
     // Whether the game is paused for everyone, as each guest is told (see announcePause)
     let pause: SharedPause = { state: 'running' }
+    // The seats the host has closed, which no one joining is given
+    const closed = new Set<number>()
+    // The host side of the guest invited and not yet joined, and those taken back as their last open seat was closed
+    let pendingHost: Host | undefined
+    const withdrawn = new WeakSet<Host>()
     stopSharing()
     set({ stage: 'starting' })
     // This sharing's own: once it's stopped, by the host or by another sharing starting, nothing it was waiting for
@@ -163,7 +169,14 @@ export function createSharing(parts: SharingParts) {
       const guests = joined
         .map(({ guest, player }) => ({ guest, player }))
         .toSorted((one, other) => one.player - other.player)
-      set({ guests, host: hostPlayer, listed: inviting, pause, stage: 'sharing' })
+      set({
+        closed: [...closed].toSorted((one, other) => one - other),
+        guests,
+        host: hostPlayer,
+        listed: inviting,
+        pause,
+        stage: 'sharing',
+      })
     }
     function letGo(host: Host) {
       host.close()
@@ -184,10 +197,33 @@ export function createSharing(parts: SharingParts) {
         }
         show()
       },
+      // A seat closed or opened again: closing the last open one takes the game out of Join a game, opening one lists it
+      close(seat, isClosed) {
+        const taken = seat === hostPlayer || joined.some((each) => each.player === seat)
+        if (stopped || taken || seat < 1 || seat > places + 1) {
+          return
+        }
+        if (isClosed) {
+          closed.add(seat)
+        } else {
+          closed.delete(seat)
+        }
+        if (openSeats() === 0 && pendingHost) {
+          withdrawn.add(pendingHost)
+          letGo(pendingHost)
+          pendingHost = undefined
+          // oxlint-disable-next-line typescript/no-floating-promises -- withdraw() answers for its own failures
+          listing?.withdraw()
+          unlist()
+        }
+        show()
+        // oxlint-disable-next-line typescript/no-floating-promises -- it answers for its own failures
+        inviteAnother()
+      },
       // A guest moved to another player; one already there takes the first's place, so the two swap
       move(from, to) {
         const moving = joined.find((each) => each.player === from)
-        if (stopped || !moving || from === to) {
+        if (stopped || !moving || from === to || closed.has(to)) {
           return
         }
         const there = joined.find((each) => each.player === to)
@@ -206,7 +242,7 @@ export function createSharing(parts: SharingParts) {
       // The host moved to another seat; a guest already there takes the host's last one, so the two swap
       moveHost(to) {
         const from = hostPlayer
-        if (stopped || from === to) {
+        if (stopped || from === to || closed.has(to)) {
           return
         }
         const there = joined.find((each) => each.player === to)
@@ -254,15 +290,28 @@ export function createSharing(parts: SharingParts) {
       return
     }
 
-    /** Lists the game for one more guest, unless it's listed already or every place is taken */
+    // How many seats someone joining could take: not the host's, a guest's, or one the host closed
+    function openSeats() {
+      let open = 0
+      for (let seat = 1; seat <= places + 1; seat += 1) {
+        if (seat !== hostPlayer && !closed.has(seat) && !joined.some((each) => each.player === seat)) {
+          open += 1
+        }
+      }
+      return open
+    }
+
+    /** Lists the game for one more guest, unless it's listed already or every open seat is taken */
     async function inviteAnother() {
-      if (stopped || inviting || joined.length >= room) {
+      if (stopped || inviting || joined.length >= room || openSeats() === 0) {
         return
       }
       inviting = true
       let guest: string | undefined
       const host = parts.hostGame({
         canvas: emulator.getCanvas(),
+        // The seats the host closed, by their place among the emulator's controllers, which the guest isn't given
+        closedPlaces: () => new Set([...closed].map((seat) => seat - 1)),
         emulator,
         iceServers: waysIn.iceServers,
         onAsk(ask) {
@@ -277,6 +326,7 @@ export function createSharing(parts: SharingParts) {
             return
           }
           if (connected && player) {
+            pendingHost = undefined
             joined.push({ guest, host, player })
             // A guest joining a paused game sees it so
             host.tellPause(pause)
@@ -314,6 +364,7 @@ export function createSharing(parts: SharingParts) {
         reachableAt: waysIn.address,
       })
       hosts.add(host)
+      pendingHost = host
       try {
         const offer = await host.offer()
         if (stopped) {
@@ -335,7 +386,8 @@ export function createSharing(parts: SharingParts) {
         guest = answered.guest || undefined
         await host.accept(answered.answer)
       } catch {
-        if (stopped) {
+        // Taken back by the host closing the last open seat, it's already let go of
+        if (stopped || withdrawn.has(host)) {
           return
         }
         // The invitation couldn't be made, or was lost before anyone answered it
@@ -370,6 +422,11 @@ export function createSharing(parts: SharingParts) {
     }
   }
 
+  /** Closes an empty seat, which no one joining is then given, or opens it again; nothing while nothing's shared */
+  function closeSeat(seat: number, closed: boolean) {
+    players?.close(seat, closed)
+  }
+
   /** Has the host play as `player`, swapping with a guest who plays as that; nothing while nothing's shared */
   function moveHost(player: number) {
     players?.moveHost(player)
@@ -387,6 +444,7 @@ export function createSharing(parts: SharingParts) {
 
   return {
     announcePause,
+    closeSeat,
     getSharing,
     getSharingConnections,
     moveHost,
@@ -402,6 +460,7 @@ export function createSharing(parts: SharingParts) {
 
 export const {
   announcePause,
+  closeSeat,
   getSharing,
   getSharingConnections,
   moveHost,
