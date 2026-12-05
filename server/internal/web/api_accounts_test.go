@@ -2,6 +2,8 @@ package web
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"net/http"
 	"net/url"
 	"os"
@@ -159,19 +161,27 @@ func TestOpenSignup(t *testing.T) {
 func TestSessionLifetime(t *testing.T) {
 	api := newAPI(t)
 	admin := api.register(t, "admin")
-	var token string
-	if err := api.database.QueryRow(`SELECT token FROM sessions WHERE user_id = ?`, admin.id).Scan(&token); err != nil {
+	// The real token only lives in the browser; the database keeps its SHA-256, which is what lookups are by
+	appURL, err := url.Parse(admin.api.app.URL)
+	if err != nil {
 		t.Fatal(err)
 	}
+	cookies := admin.client.Jar.Cookies(appURL)
+	if len(cookies) != 1 || cookies[0].Name != "token" {
+		t.Fatalf("cookies %+v", cookies)
+	}
+	token := cookies[0].Value
 	if len(token) != 43 {
 		t.Fatalf("token %q", token)
 	}
+	stored := sha256.Sum256([]byte(token))
+	storedToken := hex.EncodeToString(stored[:])
 
 	day := int64(24 * time.Hour / time.Millisecond)
 	now := time.Now().UnixMilli()
 	started := now - 89*day
 	if _, err := api.database.Exec(`UPDATE sessions SET created_at = ?, expires_at = ?, last_activity_at = ? WHERE token = ?`,
-		started, now+day/2, now-day, token); err != nil {
+		started, now+day/2, now-day, storedToken); err != nil {
 		t.Fatal(err)
 	}
 	request, err := http.NewRequest(http.MethodGet, api.app.URL+"/api/v1/preference", nil)
@@ -185,22 +195,22 @@ func TestSessionLifetime(t *testing.T) {
 	}
 	answer.Body.Close()
 	var expiresAt int64
-	if err := api.database.QueryRow(`SELECT expires_at FROM sessions WHERE token = ?`, token).Scan(&expiresAt); err != nil {
+	if err := api.database.QueryRow(`SELECT expires_at FROM sessions WHERE token = ?`, storedToken).Scan(&expiresAt); err != nil {
 		t.Fatal(err)
 	}
 	if expiresAt != started+90*day {
 		t.Fatalf("renewed to %d days after it started", (expiresAt-started)/day)
 	}
 	// The browser's cookie lasts as long
-	cookies := answer.Cookies()
-	if len(cookies) != 1 || cookies[0].Value != token || !cookies[0].HttpOnly ||
-		cookies[0].Expires.Unix() != time.UnixMilli(expiresAt).Unix() {
-		t.Fatalf("cookies %+v", cookies)
+	set := answer.Cookies()
+	if len(set) != 1 || set[0].Value != token || !set[0].HttpOnly ||
+		set[0].Expires.Unix() != time.UnixMilli(expiresAt).Unix() {
+		t.Fatalf("cookies %+v", set)
 	}
 	// Not renewed again on the next request
 	admin.expect(http.StatusOK, admin.get("/api/v1/preference"))
 
-	if _, err := api.database.Exec(`UPDATE sessions SET expires_at = ? WHERE token = ?`, now-1, token); err != nil {
+	if _, err := api.database.Exec(`UPDATE sessions SET expires_at = ? WHERE token = ?`, now-1, storedToken); err != nil {
 		t.Fatal(err)
 	}
 	admin.expect(http.StatusUnauthorized, admin.get("/api/v1/preference"))
