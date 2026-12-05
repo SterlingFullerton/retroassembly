@@ -110,27 +110,12 @@ export interface TestedCore {
   result?: TestResult
 }
 
-/** How a console's test ran at the level it ended at, from the frames of its last few seconds (see FrameSummary) */
+/** How a console's test ran at the level it ended at: frames a second, the emulator's load, and its slowest frames */
 export interface TestResult {
-  /** Draw calls a frame, on average */
-  draws?: number
   dropped: number
   fps: number
-  /** The time from one frame to the next, usually, at the slowest 5 in 100, and at its longest, in milliseconds */
-  frameMax?: number
-  frameP50?: number
-  frameP95?: number
-  /** Frames measured */
-  frames?: number
   load: number
   low1: number
-  /** Frames whose work alone took longer than a full-speed frame has */
-  overBudget?: number
-  target?: number
-  /** The emulator's work in a frame, usually, at the slowest 5 in 100, and at its longest, in milliseconds */
-  workMax?: number
-  workP50?: number
-  workP95?: number
 }
 
 export interface TuneStore {

@@ -1,23 +1,23 @@
 import { clsx } from 'clsx'
 import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import { platformMap } from '#@/constants/platform.ts'
 import { stressTests } from '#@/emulator/stress-tests.ts'
 import { getPlatformBanner, getPlatformDevicePhoto } from '#@/utils/client/library.ts'
 import { useDate } from '../../hooks/use-date.ts'
 import { CompanyLogo } from '../../platform/components/company-logo.tsx'
-import { DeviceSpeed } from './device-speed.tsx'
+import { getSettingsPath } from '../../settings/sections.ts'
+import { performanceSection } from './device-speed.tsx'
 
 /**
  * A console's page header, on one line: its logo, About, which opens when it came out, who made it, the description
- * and a photo, and Performance, which opens how the console runs on this device (see DeviceSpeed). From a tablet's width the
+ * and a photo, and Performance, which goes to how the console runs on this device, in its settings (see DeviceSpeed). From a tablet's width the
  * Add, Favorites, Players and Sort line (`actions`) is on this line too
  */
 export function DeviceInfo({ actions, platform }: Readonly<{ actions?: ReactNode; platform: string }>) {
   const { t } = useTranslation()
-  const [open, setOpen] = useState<'about' | 'device'>()
-  const aboutOpen = open === 'about'
-  const deviceOpen = open === 'device'
+  const [aboutOpen, setAboutOpen] = useState(false)
   const { formatDate, formatDateRelative, isValidDate } = useDate()
 
   const platformData = platformMap[platform]
@@ -69,32 +69,23 @@ export function DeviceInfo({ actions, platform }: Readonly<{ actions?: ReactNode
           aria-expanded={aboutOpen}
           className='flex min-h-6 shrink-0 items-center gap-0.5 text-sm font-semibold text-(--accent-11) hover:underline'
           data-sn-enabled
-          onClick={() => setOpen(aboutOpen ? undefined : 'about')}
+          onClick={() => setAboutOpen(!aboutOpen)}
           type='button'
         >
           {t('common.about')}
           <span className={clsx('size-4', aboutOpen ? 'icon-[mdi--chevron-up]' : 'icon-[mdi--chevron-down]')} />
         </button>
         {stressTests[platform] ? (
-          <button
-            aria-expanded={deviceOpen}
+          <Link
             className='flex min-h-6 shrink-0 items-center gap-0.5 text-sm font-semibold text-(--accent-11) hover:underline'
-            data-sn-enabled
-            onClick={() => setOpen(deviceOpen ? undefined : 'device')}
-            type='button'
+            to={`${getSettingsPath('consoles', platform)}#${performanceSection}`}
           >
             {t('deviceSpeed.title')}
-            <span className={clsx('size-4', deviceOpen ? 'icon-[mdi--chevron-up]' : 'icon-[mdi--chevron-down]')} />
-          </button>
+            <span className='icon-[mdi--chevron-right] size-4' />
+          </Link>
         ) : null}
         {actions ? <div className='ml-auto hidden min-w-0 md:block'>{actions}</div> : null}
       </div>
-
-      {deviceOpen ? (
-        <div className='mt-3 rounded-lg bg-(--gray-a3) p-4'>
-          <DeviceSpeed platform={platform} />
-        </div>
-      ) : null}
 
       {aboutOpen ? (
         <div className='mt-3 flex items-center gap-6 rounded-lg bg-(--gray-a3) p-4'>

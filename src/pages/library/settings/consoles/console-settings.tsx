@@ -1,11 +1,12 @@
 import { Select } from '@radix-ui/themes'
 import { clsx } from 'clsx'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useLocation } from 'react-router'
 import { coreDisplayNameMap, type CoreName, coreOptionsMap } from '#@/constants/core.ts'
 import { platformMap, type PlatformName } from '#@/constants/platform.ts'
 import { stressTests } from '#@/emulator/stress-tests.ts'
-import { DeviceSpeed } from '#@/pages/library/components/device-info/device-speed.tsx'
+import { DeviceSpeed, performanceSection } from '#@/pages/library/components/device-info/device-speed.tsx'
 import { usePreference } from '#@/pages/library/hooks/use-preference.ts'
 import { SettingsTitle } from '../settings-title.tsx'
 import { UpdateButton } from '../update-button.tsx'
@@ -23,6 +24,14 @@ export function ConsoleSettings({ platform }: Readonly<{ platform: PlatformName 
   const { t } = useTranslation()
   const { isLoading, preference, update } = usePreference()
   const [optionsOpen, setOptionsOpen] = useState(false)
+  const performance = useRef<HTMLDivElement>(null)
+  const { hash } = useLocation()
+  // Arriving from the console's page, by its Performance link, the section's brought into view
+  useEffect(() => {
+    if (hash === `#${performanceSection}`) {
+      performance.current?.scrollIntoView({ block: 'start' })
+    }
+  }, [hash])
 
   const { core } = preference.emulator.platform[platform]
   const coreOptions = coreOptionsMap[core] || []
@@ -99,7 +108,7 @@ export function ConsoleSettings({ platform }: Readonly<{ platform: PlatformName 
       ) : null}
 
       {stressTests[platform] ? (
-        <div className='flex flex-col gap-2'>
+        <div className='flex scroll-mt-16 flex-col gap-2' id={performanceSection} ref={performance}>
           <SettingsTitle as='h4' className='mb-0 text-base font-normal'>
             {t('deviceSpeed.heading')}
           </SettingsTitle>

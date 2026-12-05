@@ -1,11 +1,10 @@
 import { Badge, Button, Switch } from '@radix-ui/themes'
 import { clsx } from 'clsx'
-import { type ReactNode, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { consoles } from '#@/consoles/registry.ts'
-import { orderedShaders } from '#@/consoles/shaders.ts'
 import type { ConsoleDefinition } from '#@/consoles/types.ts'
-import { type CoreName, coreDisplayNameMap, coreOptionsMap } from '#@/constants/core.ts'
+import { type CoreName, coreOptionsMap } from '#@/constants/core.ts'
 import { platformMap, type PlatformName } from '#@/constants/platform.ts'
 import { defaultPreference } from '#@/constants/preference.ts'
 import {
@@ -35,6 +34,9 @@ import { runStressTest } from './run-stress-test.ts'
 // each time it can't keep full speed. Where it ends is where the console's games start here. Its window, with a graph
 // of its frames under it, and its figures keep their place whether a test runs or not, so nothing moves as one starts
 // or ends. With them, each setting the test may lower, with a switch to set it here by hand
+
+/** The console's settings' Performance section, by the name a link to it ends with */
+export const performanceSection = 'performance'
 
 /** Each console's picture shape as its test last found it, so its window has that shape before the test starts */
 const shapesKey = 'retroassembly-test-shapes'
@@ -74,22 +76,7 @@ function keepEdges(platform: string, edges: PictureEdges) {
 }
 
 function toResult(summary: FrameSummary): TestResult {
-  return {
-    draws: summary.draws,
-    dropped: summary.dropped,
-    fps: summary.fps,
-    frameMax: summary.interval.max,
-    frameP50: summary.interval.p50,
-    frameP95: summary.interval.p95,
-    frames: summary.frames,
-    load: summary.loadAverage,
-    low1: summary.low1,
-    overBudget: summary.overBudget,
-    target: summary.target,
-    workMax: summary.work.max,
-    workP50: summary.work.p50,
-    workP95: summary.work.p95,
-  }
+  return { dropped: summary.dropped, fps: summary.fps, load: summary.loadAverage, low1: summary.low1 }
 }
 
 function countText(value?: number) {
@@ -138,31 +125,6 @@ function Figure({ label, value }: Readonly<{ label: string; value?: string }>) {
       <span className='text-[11px] leading-tight text-(--gray-11)'>{label}</span>
     </div>
   )
-}
-
-/** A figure of the details: its label, and its value or a dash while there's none */
-function Detail({ label, value }: Readonly<{ label: string; value?: string }>) {
-  return (
-    <div className='flex justify-between gap-6 py-1'>
-      <dt className='text-(--gray-11)'>{label}</dt>
-      <dd className='text-right tabular-nums'>{value ?? '–'}</dd>
-    </div>
-  )
-}
-
-/** A group of the details, under its title */
-function DetailGroup({ children, title }: Readonly<{ children: ReactNode; title: string }>) {
-  return (
-    <section className='flex flex-col gap-1 rounded-lg bg-(--gray-a2) px-3 py-2'>
-      <h5 className='font-semibold text-(--gray-12)'>{title}</h5>
-      {children}
-    </section>
-  )
-}
-
-/** Milliseconds to a tenth, or a dash while there are none */
-function msText(value?: number) {
-  return value === undefined ? '–' : value.toFixed(1)
 }
 
 /**
@@ -217,7 +179,6 @@ export function DeviceSpeed({ platform }: Readonly<{ platform: string }>) {
   const [failed, setFailed] = useState(false)
   const [live, setLive] = useState<TestResult>()
   const [bars, setBars] = useState<FrameBar[]>([])
-  const [detailsOpen, setDetailsOpen] = useState(false)
   const [aspect, setAspect] = useState(() => loadShapes()[platform] ?? 4 / 3)
   const stage = useRef<HTMLDivElement>(null)
   const stopper = useRef<AbortController>(undefined)
@@ -403,10 +364,6 @@ export function DeviceSpeed({ platform }: Readonly<{ platform: string }>) {
 
   // While testing, the last second's figures; otherwise the last test's
   const shown = testing ? live : tested?.result
-  const shaderName =
-    !shader || rows.some((step) => step.shaderOff && isLowered(step))
-      ? t('settings.shaderOff')
-      : (orderedShaders.find(({ id }) => id === shader)?.name ?? shader.slice(shader.lastIndexOf('/') + 1))
 
   function fpsText(value?: number) {
     return value === undefined ? undefined : t('deviceSpeed.fpsValue', { fps: Math.round(value) })
@@ -496,72 +453,7 @@ export function DeviceSpeed({ platform }: Readonly<{ platform: string }>) {
               ) : null}
             </>
           )}
-          <button
-            aria-expanded={detailsOpen}
-            className='ml-auto flex items-center gap-0.5 text-xs font-semibold text-(--accent-11) hover:underline'
-            data-sn-enabled
-            onClick={() => setDetailsOpen(!detailsOpen)}
-            type='button'
-          >
-            {t('deviceSpeed.moreDetails')}
-            <span className={clsx('size-4', detailsOpen ? 'icon-[mdi--chevron-up]' : 'icon-[mdi--chevron-down]')} />
-          </button>
         </div>
-        {detailsOpen ? (
-          <div className='mt-2 flex max-w-sm flex-col gap-3 text-xs'>
-            <DetailGroup title={t('deviceSpeed.group.setup')}>
-              <dl className='flex flex-col divide-y divide-(--gray-a4)'>
-                <Detail label={t('common.emulator')} value={coreDisplayNameMap[core]} />
-                <Detail label={t('settings.shader')} value={shaderName} />
-                <Detail label={t('deviceSpeed.metric.target')} value={fpsText(shown?.target)} />
-              </dl>
-            </DetailGroup>
-            <DetailGroup title={t('deviceSpeed.group.timing')}>
-              <table className='w-full border-collapse tabular-nums'>
-                <thead>
-                  <tr className='border-b border-(--gray-a6) text-(--gray-11)'>
-                    <th>
-                      <span className='sr-only'>{t('deviceSpeed.group.timing')}</span>
-                    </th>
-                    <th className='py-1 pl-3 text-right font-normal'>{t('deviceSpeed.column.usual')}</th>
-                    <th className='py-1 pl-3 text-right font-normal'>{t('deviceSpeed.column.slow')}</th>
-                    <th className='py-1 pl-3 text-right font-normal'>{t('deviceSpeed.column.worst')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {[
-                    {
-                      label: t('deviceSpeed.metric.frameTime'),
-                      values: [shown?.frameP50, shown?.frameP95, shown?.frameMax],
-                    },
-                    {
-                      label: t('deviceSpeed.metric.work'),
-                      values: [shown?.workP50, shown?.workP95, shown?.workMax],
-                    },
-                  ].map(({ label, values }) => (
-                    <tr className='border-b border-(--gray-a4) last:border-b-0' key={label}>
-                      <td className='py-1 text-(--gray-11)'>{label}</td>
-                      {values.map((value, index) => (
-                        // The columns only ever change in place, so their place is their identity
-                        // eslint-disable-next-line react/no-array-index-key
-                        <td className='py-1 pl-3 text-right' key={index}>
-                          {msText(value)}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </DetailGroup>
-            <DetailGroup title={t('deviceSpeed.group.counts')}>
-              <dl className='flex flex-col divide-y divide-(--gray-a4)'>
-                <Detail label={t('deviceSpeed.metric.frames')} value={countText(shown?.frames)} />
-                <Detail label={t('deviceSpeed.metric.overBudget')} value={countText(shown?.overBudget)} />
-                <Detail label={t('deviceSpeed.metric.draws')} value={countText(shown?.draws)} />
-              </dl>
-            </DetailGroup>
-          </div>
-        ) : null}
       </div>
     </div>
   )
