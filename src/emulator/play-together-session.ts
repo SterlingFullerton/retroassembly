@@ -133,7 +133,8 @@ export function createSharing(parts: SharingParts) {
     // Which player the host is: the first, unless they move to another seat
     let hostPlayer = 1
     // Whether the game is paused for everyone, as each guest is told (see announcePause)
-    let pause: SharedPause = { state: 'running' }
+    // A game shared from its menu is paused as the sharing starts, which whoever joins is told
+    let pause: SharedPause = first.getStatus?.() === 'paused' ? { state: 'paused' } : { state: 'running' }
     // The guest whose ask paused it, while it's paused by one: the pause is theirs, and goes when they do
     let pausedBy: Host | undefined
     // The seats the host has closed, which no one joining is given

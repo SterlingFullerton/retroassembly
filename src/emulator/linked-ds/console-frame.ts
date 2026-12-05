@@ -1,6 +1,6 @@
 import { Nostalgist } from 'nostalgist'
 // First, so the emulator's sound is tracked as it starts, for a friend's connection to take (see audio.ts)
-import { applyVolume, readLinkedGameSave, setHostSeat } from '../adapter.ts'
+import { applyVolume, pauseOutright, readLinkedGameSave, setHostSeat } from '../adapter.ts'
 import { hostGame } from '../play-together.ts'
 import { type ConsoleFrameMessage, type FrameReply, getNetpacket, type LinkedModuleOptions } from './protocol.ts'
 import { isBlankSave, isSameSave, openSaveLink, type SaveLink, type SaveMessage } from './save-link.ts'
@@ -71,6 +71,10 @@ async function launch(save?: Uint8Array) {
     sram: save ? new Blob([new Uint8Array(save)]) : undefined,
   })
   nostalgist = launched
+  // Paused and resumed by saying which, as the host's game is. A pause that only flips is lost on a console that's just
+  // started, as one is when its friend joins a paused game, and every one after then lands the wrong way round: it runs
+  // while the game's paused and stands still while it's played
+  pauseOutright(launched)
   netpacket = getNetpacket(launched.getEmscriptenModule())
   netpacket.start(message.id)
   if (paused) {
@@ -135,6 +139,22 @@ function sendSave(asked = false) {
   }
 }
 
+/**
+ * Pauses the console again if the game is paused: one that's only just started, as a friend's is when they join, can
+ * miss the pause it was started with. Said again shortly after, for the same reason
+ */
+function holdPause() {
+  pauseIfPaused()
+  setTimeout(pauseIfPaused, 300)
+  setTimeout(pauseIfPaused, 1000)
+}
+
+function pauseIfPaused() {
+  if (paused) {
+    nostalgist?.pause()
+  }
+}
+
 /** The save the friend's browser sends as they connect, or none for a blank one, or after a while without one */
 let startSave: Promise<Extract<SaveMessage, { kind: 'start' }> | undefined> = Promise.resolve(undefined)
 let gotStartSave: ((message: Extract<SaveMessage, { kind: 'start' }>) => void) | undefined
@@ -164,6 +184,7 @@ async function guestArrived() {
   }
   clearInterval(watchSave)
   watchSave = setInterval(() => sendSave(), saveEvery)
+  holdPause()
   reply({ connected: true, type: 'console-frame:guest-state' })
 }
 

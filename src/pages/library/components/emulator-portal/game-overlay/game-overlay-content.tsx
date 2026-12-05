@@ -3,7 +3,12 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import { resolveConsole } from '#@/consoles/registry.ts'
-import { finishLinkedConsoles, isLinked, subscribeLinked } from '#@/emulator/linked-ds/linked-consoles.ts'
+import {
+  finishLinkedConsoles,
+  getLinkedSession,
+  isLinked,
+  subscribeLinked,
+} from '#@/emulator/linked-ds/linked-consoles.ts'
 import { getPausedBy, subscribeCountdown } from '#@/emulator/play-together-pause.ts'
 import { useSession } from '#@/pages/library/components/emulator-portal/emulator-session-provider.tsx'
 import {
@@ -64,9 +69,11 @@ export function GameOverlayContent() {
   // A guest who paused the game for everyone, said in the menu
   const pausedBy = useSyncExternalStore(subscribeCountdown, getPausedBy, () => undefined)
   const linkable = useSyncExternalStore(subscribeLinked, isLinked, () => false)
-  // Linked while friends can be on their consoles: once the host stops sharing it's one console again, with its
-  // snapshots and its restart
-  const linked = linkable && (sharing.stage === 'starting' || sharing.stage === 'sharing')
+  // Linked while friends can be on their consoles, or other consoles run all the same: once the host stops sharing
+  // it's one console again, with its snapshots and its restart
+  const linked =
+    linkable &&
+    (sharing.stage === 'starting' || sharing.stage === 'sharing' || (getLinkedSession()?.running().size ?? 0) > 0)
   const onPage = page !== 'main'
 
   useEffect(() => {
