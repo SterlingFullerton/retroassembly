@@ -36,6 +36,13 @@ function recorder({ failing = false } = {}) {
 }
 
 const blob = new Blob(['x'])
+
+// Lets what's running in the background finish
+function settle() {
+  return new Promise((resolve) => {
+    setTimeout(resolve, 0)
+  })
+}
 function input(rom: string, type: 'auto' | 'manual') {
   return { core: 'fceumm', rom, state: blob, thumbnail: blob, type }
 }
@@ -188,5 +195,58 @@ await describe('save queue', async () => {
     } finally {
       Object.defineProperty(globalThis.crypto, 'randomUUID', { configurable: true, value: randomUUID })
     }
+  })
+
+  await it('tries again while the server is away, sooner then less often, until it takes the save', async () => {
+    const { saves, store } = memoryStore()
+    const server = recorder({ failing: true })
+    const waits: number[] = []
+    let next: (() => void) | undefined
+    const queue = createSaveQueue(store, server.upload, {
+      retry: {
+        delaysMs: [5, 15, 30],
+        later(run, ms) {
+          waits.push(ms)
+          next = run
+        },
+      },
+    })
+    await assert.rejects(queue.save(input('rom-1', 'manual')))
+    assert.deepEqual(waits, [5])
+    // Still away: the next try waits longer, and the longest wait repeats
+    for (const expected of [15, 30, 30]) {
+      next?.()
+      await settle()
+      assert.equal(waits.at(-1), expected)
+    }
+    server.failing = false
+    next?.()
+    await settle()
+    assert.equal(server.uploaded.length, 1)
+    assert.equal(saves.size, 0)
+    assert.equal(waits.length, 4)
+  })
+
+  await it("doesn't try again for a game the server no longer has", async () => {
+    const { store } = memoryStore()
+    const waits: number[] = []
+    const queue = createSaveQueue(store, () => Promise.reject(new SaveUploadError(404)), {
+      retry: { delaysMs: [5], later: (_run, ms) => waits.push(ms) },
+    })
+    await assert.rejects(queue.save(input('rom-1', 'manual')))
+    assert.deepEqual(waits, [])
+  })
+
+  await it('schedules one try at a time, however many saves fail meanwhile', async () => {
+    const { store } = memoryStore()
+    const server = recorder({ failing: true })
+    const waits: number[] = []
+    const queue = createSaveQueue(store, server.upload, {
+      retry: { delaysMs: [5, 15], later: (_run, ms) => waits.push(ms) },
+    })
+    await assert.rejects(queue.save(input('rom-1', 'manual')))
+    await assert.rejects(queue.save(input('rom-2', 'manual')))
+    await queue.flush()
+    assert.deepEqual(waits, [5])
   })
 })

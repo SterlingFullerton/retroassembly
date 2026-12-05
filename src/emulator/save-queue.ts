@@ -174,10 +174,22 @@ function isForDeletedGame(error: unknown) {
   return error instanceof SaveUploadError && error.status === 404
 }
 
+/** How a queue tries again to upload the saves it kept, while the page is open */
+export interface SaveRetry {
+  /** How long to wait before each try, the last repeated for as long as any is left */
+  delaysMs: number[]
+  /** Calls `run` after `ms`: setTimeout, unless a test stands in for it */
+  later?: (run: () => void, ms: number) => unknown
+}
+
+// While the server is away, as it is for a minute as a new version starts, kept saves are tried again soon, then less
+// often, for as long as the page is open
+const serverRetry: SaveRetry = { delaysMs: [5000, 15_000, 30_000, 60_000] }
+
 export function createSaveQueue(
   givenStore: SaveStore = indexedDBSaveStore,
   upload: SaveUploader = uploadSaveToServer,
-  { timeoutMs = storeTimeoutMs } = {},
+  { retry, timeoutMs = storeTimeoutMs }: { retry?: SaveRetry; timeoutMs?: number } = {},
 ) {
   // Each thing asked of the store gives up after a while, rather than holding the save up
   const store: SaveStore = {
@@ -240,24 +252,81 @@ export function createSaveQueue(
         await Promise.all(older.map((old) => remove(old)))
       } catch {}
     }
-    await uploadOrDrop(queued)
+    try {
+      await uploadOrDrop(queued)
+    } catch (error) {
+      if (!isForDeletedGame(error)) {
+        retryLater()
+      }
+      throw error
+    }
     return queued
   }
 
-  /** Uploads every save of the signed-in account still waiting, oldest first. Returns how many it uploaded */
-  async function flush() {
+  // One upload of what's waiting at a time: a try that starts while one runs waits for it, then goes over what's left
+  let last: Promise<unknown> = Promise.resolve()
+  async function uploadWaiting() {
     let waiting: QueuedSave[]
     try {
       waiting = await store.getAll()
     } catch {
-      return 0
+      return { left: 0, uploaded: 0 }
     }
     let uploaded = 0
+    let left = 0
     for (const queued of waiting.filter((queued) => isMine(queued)).toSorted((a, b) => a.savedAt - b.savedAt)) {
       try {
         await uploadOrDrop(queued)
         uploaded += 1
-      } catch {}
+      } catch (error) {
+        if (!isForDeletedGame(error)) {
+          left += 1
+        }
+      }
+    }
+    return { left, uploaded }
+  }
+  async function afterLast(previous: Promise<unknown>) {
+    try {
+      await previous
+    } catch {}
+    return await uploadWaiting()
+  }
+  function drain() {
+    const run = afterLast(last)
+    last = run
+    return run
+  }
+
+  // Trying again: the next try's place among the delays, and whether one is due
+  let tries = 0
+  let due = false
+  function retryLater() {
+    if (!retry || due || retry.delaysMs.length === 0) {
+      return
+    }
+    due = true
+    const ms = retry.delaysMs[Math.min(tries, retry.delaysMs.length - 1)]
+    tries += 1
+    const later = retry.later ?? ((run: () => void, wait: number) => setTimeout(run, wait))
+    // oxlint-disable-next-line typescript/no-floating-promises -- tryAgain answers for its own failures
+    later(tryAgain, ms)
+  }
+  async function tryAgain() {
+    due = false
+    const { left } = await drain()
+    if (left > 0) {
+      retryLater()
+    } else {
+      tries = 0
+    }
+  }
+
+  /** Uploads every save of the signed-in account still waiting, oldest first. Returns how many it uploaded */
+  async function flush() {
+    const { left, uploaded } = await drain()
+    if (left > 0) {
+      retryLater()
     }
     return uploaded
   }
@@ -265,4 +334,10 @@ export function createSaveQueue(
   return { flush, save, setUser }
 }
 
-export const saveQueue = createSaveQueue()
+export const saveQueue = createSaveQueue(indexedDBSaveStore, uploadSaveToServer, { retry: serverRetry })
+
+// Back online, what's waiting is tried at once rather than at the next try
+globalThis.addEventListener?.('online', () => {
+  // oxlint-disable-next-line typescript/no-floating-promises -- flush answers for its own failures
+  saveQueue.flush()
+})
