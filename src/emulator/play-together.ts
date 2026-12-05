@@ -326,6 +326,11 @@ export interface HostOptions {
   closedPlaces?: () => ReadonlySet<number>
   /** Told when the guest asks for the game to be paused or resumed, from their menu */
   onAsk?: (ask: 'pause' | 'resume') => void
+  /**
+   * The player the guest is told they are, counting from 1, when it isn't their controller's place on this emulator: a
+   * linked console's only player is the game's second, third or fourth
+   */
+  playerShown?: number
   /** The address this browser reaches the server from, where the guest can probably reach it too */
   reachableAt?: string
 }
@@ -336,7 +341,7 @@ export interface HostOptions {
  * the guest's controller away
  */
 export function hostGame(options: HostOptions) {
-  const { iceServers = [], onAsk, onGuest, places, reachableAt } = options
+  const { iceServers = [], onAsk, onGuest, places, playerShown, reachableAt } = options
   // The game's emulator and canvas: another pair after the game restarts where it is (see rebind)
   let { canvas, emulator } = options
   const connection = new RTCPeerConnection({ iceServers })
@@ -380,7 +385,7 @@ export function hostGame(options: HostOptions) {
   })
   function tellPlayer() {
     if (controlChannel.readyState === 'open') {
-      controlChannel.send(JSON.stringify({ player: detachGamepad ? gamepad.index + 1 : null }))
+      controlChannel.send(JSON.stringify({ player: detachGamepad ? (playerShown ?? gamepad.index + 1) : null }))
     }
   }
   controlChannel.addEventListener('open', tellPlayer)

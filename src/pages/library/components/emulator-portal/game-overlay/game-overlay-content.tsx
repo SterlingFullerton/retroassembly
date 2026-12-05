@@ -63,7 +63,10 @@ export function GameOverlayContent() {
   const sharing = useSharing()
   // A guest who paused the game for everyone, said in the menu
   const pausedBy = useSyncExternalStore(subscribeCountdown, getPausedBy, () => undefined)
-  const linked = useSyncExternalStore(subscribeLinked, isLinked, () => false)
+  const linkable = useSyncExternalStore(subscribeLinked, isLinked, () => false)
+  // Linked while friends can be on their consoles: once the host stops sharing it's one console again, with its
+  // snapshots and its restart
+  const linked = linkable && (sharing.stage === 'starting' || sharing.stage === 'sharing')
   const onPage = page !== 'main'
 
   useEffect(() => {
@@ -123,8 +126,10 @@ export function GameOverlayContent() {
   }
 
   const exitActions: PauseMenuAction[] = [
-    // A linked game has no snapshots: every console would have to be saved and loaded at once
-    ...(linked
+    // A linked game has no snapshots: every console would have to be saved and loaded at once. Nor is one left on
+    // the way out once sharing has stopped: the game page lists the snapshots of the emulator a game starts with alone,
+    // and wouldn't offer it
+    ...(linkable
       ? []
       : [
           {
@@ -137,7 +142,7 @@ export function GameOverlayContent() {
     {
       icon: 'icon-[mdi--exit-to-app]',
       // A linked game has no snapshot to leave unsaved: its own save is kept all the same
-      label: linked ? t('common.exit') : t('pauseMenu.exitWithoutSaving'),
+      label: linkable ? t('common.exit') : t('pauseMenu.exitWithoutSaving'),
       onClick: exitGame,
       testId: 'pause-exit-now',
     },
@@ -190,7 +195,7 @@ export function GameOverlayContent() {
               settings: <GameOverlaySettings />,
               // A console with one controller has no place for a guest
               together:
-                emulator && (linked || resolveConsole(rom.platform, core).players > 1) ? (
+                emulator && (linkable || resolveConsole(rom.platform, core).players > 1) ? (
                   <GameOverlayPlayTogether />
                 ) : undefined,
             }}

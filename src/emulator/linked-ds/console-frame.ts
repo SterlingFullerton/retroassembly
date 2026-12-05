@@ -194,6 +194,8 @@ async function hostGuest(message: Extract<ConsoleFrameMessage, { type: 'console-
       }
     },
     places: 1,
+    // Their console's place in the game, as the host's list has it
+    playerShown: game ? game.message.id + 1 : undefined,
     reachableAt: message.reachableAt,
   })
   saveLink = openSaveLink(guest.connection, hearSave)

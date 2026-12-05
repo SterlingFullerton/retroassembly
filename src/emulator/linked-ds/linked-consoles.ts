@@ -8,7 +8,7 @@ import { type ConsoleFrameMessage, type FrameReply, getNetpacket, type LinkedMod
 import { pickConsole } from './seats.ts'
 
 // A linked DS game on this page: the host's own console runs here as any game does, with melonDS DS, and each other
-// console in a frame on an origin of its own (see origins.ts), shown small. Their packets pass through a hub here (see
+// console in a frame on an origin of its own (see origins.ts), out of sight. Their packets pass through a hub here (see
 // hub.ts). A console is started when a friend is invited to it and shut down when they leave, so no console runs
 // unplayed. Pausing, resuming and exiting the host's game do the same to every console
 
@@ -37,7 +37,7 @@ interface ConsoleFrame {
   /** How packets reach the console once its game has started */
   deliver?: Deliver
   element: HTMLIFrameElement
-  /** What's shown of the console: its frame, made small */
+  /** What holds the console's frame on the page, at half its size */
   preview: HTMLElement
   guest?: GuestListener
   origin: string
@@ -119,11 +119,14 @@ const letGoWithin = 3000
 const dsWidth = 256
 const dsHeight = 384
 
-// The other consoles are shown small over the game, under its menus (the game's overlay is z-10), so they're kept running
+// The other consoles are on the page, in view, so the browser keeps them running at full speed, but aren't seen: each is
+// its friend's screen, and shown they'd cover the host's own
 function makePreviews() {
   const container = document.createElement('div')
   container.dataset.linkedConsoles = ''
-  container.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:5;display:flex;gap:8px;pointer-events:none'
+  container.setAttribute('aria-hidden', 'true')
+  container.style.cssText =
+    'position:fixed;right:12px;bottom:12px;z-index:5;display:flex;gap:8px;pointer-events:none;opacity:0'
   document.body.append(container)
   return container
 }
@@ -167,6 +170,31 @@ export function startLinkedConsoles({
   // A path on the console's own origin: its frame loads the script from there, as the same file this page has
   const script = new URL(consoleFrameScript, location.href)
   const scriptPath = `${script.pathname}${script.search}`
+
+  // A console's emulator takes the keyboard as it starts, and the host's keys would go to it: what had the keyboard on
+  // this page is given it back
+  let lastFocus: Element | null = document.activeElement
+  document.addEventListener(
+    'focusin',
+    ({ target }) => {
+      if (target instanceof Element && !(target instanceof HTMLIFrameElement)) {
+        lastFocus = target
+      }
+    },
+    { signal: abortController.signal },
+  )
+  function keepFocus() {
+    const active = document.activeElement
+    if (!(active instanceof HTMLIFrameElement) || ![...frames.values()].some((frame) => frame.element === active)) {
+      return
+    }
+    active.blur()
+    if (lastFocus instanceof HTMLElement && lastFocus.isConnected) {
+      lastFocus.focus({ preventScroll: true })
+    }
+  }
+  // The window hears it's lost the keyboard before the frame is the page's active element
+  globalThis.addEventListener('blur', () => setTimeout(keepFocus, 0), { signal: abortController.signal })
 
   hub.join(hostId, (bytes, from) => hostLink.receive(bytes, from))
   hostLink.start(hostId)
@@ -242,6 +270,9 @@ export function startLinkedConsoles({
     element.src = `${origin}/console-frame`
     element.title = getConsoleNickname(id)
     element.allow = 'autoplay'
+    // Nothing in it is for this page's keyboard or pointer: its friend plays it over their connection
+    element.inert = true
+    element.tabIndex = -1
     // The frame is the DS's own size in device pixels, as the emulator draws as many pixels as its canvas covers and the
     // friend is sent what it draws; it's shown at half the DS's size
     const pixelRatio = globalThis.devicePixelRatio || 1

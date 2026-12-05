@@ -28,6 +28,7 @@ function fakeParts() {
   const hosts: {
     accepted?: string
     closed: boolean
+    onAsk: NonNullable<HostOptions['onAsk']>
     onGuest: NonNullable<HostOptions['onGuest']>
     places?: number
     /** The player its guest's controller is, as the host last moved it */
@@ -37,7 +38,12 @@ function fakeParts() {
   const parts: SharingParts = {
     getWaysIn: async () => ({ address: await address.promise, iceServers: [] }),
     hostGame(options) {
-      const host = { closed: false, onGuest: options.onGuest ?? noop, places: options.places } as (typeof hosts)[number]
+      const host = {
+        closed: false,
+        onAsk: options.onAsk ?? noop,
+        onGuest: options.onGuest ?? noop,
+        places: options.places,
+      } as (typeof hosts)[number]
       hosts.push(host)
       return {
         accept(answer: string) {
@@ -194,12 +200,47 @@ await describe('sharing a game', async () => {
     assert.equal(fake.hosts[0].closed, true)
   })
 
-  await it('ends when the last guest leaves', async () => {
+  await it('is listed again when the last guest leaves', async () => {
     const fake = await share()
     await join(fake, 0, { player: 2 })
     fake.hosts[0].onGuest(false)
-    assert.equal(fake.sharing.getSharing().stage, 'idle')
+    await flush()
+    const sharing = fake.sharing.getSharing()
+    assert.equal(sharing.stage, 'sharing')
+    assert.deepEqual((sharing as { guests: Guest[] }).guests, [])
     assert.deepEqual(fake.sharing.getSharingConnections(), [])
+    assert.equal(fake.hosts[0].closed, true)
+    assert.equal(fake.invitations.length, 2)
+  })
+
+  await it('resumes a game its leaving guest paused', async () => {
+    const fake = await share(fourPlayers)
+    await join(fake, 0, { guest: 'sam', player: 2 })
+    await join(fake, 1, { guest: 'ada', player: 3 })
+    const asks: string[] = []
+    fake.sharing.subscribeAsks((ask, guest) => {
+      asks.push(`${ask} ${guest}`)
+      // The host's game pauses for everyone as a guest asks, and says who
+      if (ask === 'pause') {
+        fake.sharing.announcePause({ by: guest, state: 'paused' })
+      }
+    })
+    fake.hosts[0].onAsk('pause')
+    fake.hosts[1].onGuest(false)
+    assert.deepEqual(asks, ['pause sam'])
+    fake.hosts[0].onGuest(false)
+    assert.deepEqual(asks, ['pause sam', 'resume sam'])
+  })
+
+  await it('leaves a game the host paused as it is when a guest leaves', async () => {
+    const fake = await share()
+    await join(fake, 0, { guest: 'sam', player: 2 })
+    const asks: string[] = []
+    fake.sharing.subscribeAsks((ask) => asks.push(ask))
+    fake.hosts[0].onAsk('pause')
+    fake.sharing.announcePause({ state: 'paused' })
+    fake.hosts[0].onGuest(false)
+    assert.deepEqual(asks, ['pause'])
   })
 
   await it('fails when the invitation is lost while it waits for the first answer', async () => {

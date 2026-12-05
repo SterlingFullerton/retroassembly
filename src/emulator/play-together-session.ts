@@ -132,6 +132,8 @@ export function createSharing(parts: SharingParts) {
     let hostPlayer = 1
     // Whether the game is paused for everyone, as each guest is told (see announcePause)
     let pause: SharedPause = { state: 'running' }
+    // The guest whose ask paused it, while it's paused by one: the pause is theirs, and goes when they do
+    let pausedBy: Host | undefined
     // The seats the host has closed, which no one joining is given
     const closed = new Set<number>()
     // The host side of the guest invited and not yet joined, and those taken back as their last open seat was closed
@@ -220,6 +222,9 @@ export function createSharing(parts: SharingParts) {
       // The game paused, resuming or running again, told to every guest
       announce(next) {
         pause = next
+        if (next.state !== 'paused' || !next.by) {
+          pausedBy = undefined
+        }
         for (const { host } of joined) {
           host.tellPause(next)
         }
@@ -334,6 +339,8 @@ export function createSharing(parts: SharingParts) {
           iceServers: waysIn.iceServers,
           onAsk(ask) {
             if (!stopped) {
+              // Before the game hears it, which says at once who paused (see announce)
+              pausedBy = ask === 'pause' ? host : undefined
               for (const listener of askListeners) {
                 listener(ask, guest)
               }
@@ -367,14 +374,18 @@ export function createSharing(parts: SharingParts) {
                 room = joined.length
               }
             } else {
-              // A guest who leaves gives up their place, and the game is listed again. The last to leave ends the sharing
+              // A guest who leaves gives up their place, and the game is listed again: after the last one too, so a
+              // guest who lost their connection can come back
               joined.splice(index, 1)
-              if (joined.length === 0) {
-                stopSharing()
-                return
-              }
             }
             show()
+            // A game its leaving guest paused runs again, as if they'd resumed it: no one else chose to stop
+            if (pausedBy === host && pause.state === 'paused') {
+              pausedBy = undefined
+              for (const listener of askListeners) {
+                listener('resume', guest)
+              }
+            }
             // oxlint-disable-next-line typescript/no-floating-promises -- it answers for its own failures
             inviteAnother()
           },
