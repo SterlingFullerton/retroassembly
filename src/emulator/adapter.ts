@@ -480,6 +480,11 @@ interface AttachedGamepad {
 // The gamepads each emulator reads besides the real ones, by the place each takes among them
 const attachedGamepads = new WeakMap<object, Map<number, AttachedGamepad>>()
 
+// Each emulator's on-screen controls, kept apart too: a guest given the first place while the host plays from another
+// seat takes their place there, and they're put back when the guest leaves it. Played from another seat, they're the
+// host's still
+const onScreenGamepads = new WeakMap<object, EmulatorGamepad>()
+
 /**
  * The keys the host holds while they play from a seat other than the first, as a standard gamepad's buttons and sticks
  * (see HostSeatKeys): the emulator only reads its own keys for the first player
@@ -523,7 +528,7 @@ function getAttachedGamepads(emulator: Nostalgist) {
     const list: unknown[] = gamepads ? [...gamepads] : []
     const seat = hostSeats.get(JSEvents as object)
     // The host's own controller and on-screen controls, which play from their seat when it isn't the first
-    const hostSources = seat ? [list[0], attached.get(0)?.yields ? attached.get(0)?.gamepad : undefined] : []
+    const hostSources = seat ? [list[0], onScreenGamepads.get(JSEvents as object)] : []
     if (seat) {
       list[0] = null
     }
@@ -576,6 +581,7 @@ export function attachGamepad(emulator: Nostalgist, gamepad: EmulatorGamepad) {
   }
   gamepad.index = 0
   attached.set(0, { gamepad, yields: true })
+  onScreenGamepads.set(emulator.getEmscripten().JSEvents as object, gamepad)
   announceGamepad('gamepadconnected', gamepad)
 }
 
@@ -627,9 +633,16 @@ export function attachPlayerGamepad(
   attached.set(place, { gamepad, yields: false })
   announceGamepad('gamepadconnected', gamepad)
   return () => {
-    if (attached.get(place)?.gamepad === gamepad) {
+    if (attached.get(place)?.gamepad !== gamepad) {
+      return
+    }
+    announceGamepad('gamepaddisconnected', gamepad)
+    // The first place given back to the on-screen controls it was the host's with
+    const onScreen = place === 0 ? onScreenGamepads.get(emulator.getEmscripten().JSEvents as object) : undefined
+    if (onScreen) {
+      attached.set(0, { gamepad: onScreen, yields: true })
+    } else {
       attached.delete(place)
-      announceGamepad('gamepaddisconnected', gamepad)
     }
   }
 }
@@ -665,6 +678,10 @@ export function setHostSeat(emulator: Nostalgist, place: number) {
     index: place,
     mapping: 'standard',
     timestamp: 0,
+  }
+  // The emulator told the seat they leave is empty, before the controller is given its new one
+  if (before && before.place !== place) {
+    announceGamepad('gamepaddisconnected', before.pad)
   }
   pad.index = place
   hostSeats.set(JSEvents, { pad, place })

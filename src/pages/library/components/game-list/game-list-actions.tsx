@@ -26,7 +26,7 @@ export function GameListActions({
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const { t } = useTranslation()
 
-  // A shared library's players can search it (with the search in the sidebar), but not change it or filter by favorites
+  // History's line has only the page's count and its own buttons
   if (shouldHideActions) {
     return leading || summary || trailing ? (
       <div className={twMerge('flex items-center gap-2 px-4', className)} data-sn-section=''>

@@ -389,6 +389,23 @@ await describe('sharing a game with several guests', async () => {
     assert.equal(seated.at(-1), 0)
   })
 
+  await it("moves a guest into the host's seat, the host taking the guest's", async () => {
+    const fake = await share(fourPlayers)
+    await join(fake, 0, { guest: 'sam', player: 3 })
+    fake.hosts[0].player = 3
+    fake.sharing.movePlayer(3, 1)
+    assert.equal(seated.at(-1), 2)
+    assert.equal(fake.hosts[0].player, 1)
+    assert.deepEqual(fake.sharing.getSharing(), {
+      closed: [],
+      guests: [{ guest: 'sam', player: 1 }],
+      host: 3,
+      listed: true,
+      pause: { state: 'running' },
+      stage: 'sharing',
+    })
+  })
+
   await it('takes the game out of Join a game when the host closes the last open seat, and lists it as one opens', async () => {
     const fake = await share()
     // A console with two controllers: the host's, and seat 2, which is listed

@@ -188,6 +188,25 @@ export function createSharing(parts: SharingParts) {
       listing = undefined
     }
 
+    // The host moved to another seat; a guest already there takes the host's last one, so the two swap
+    function moveHostTo(to: number) {
+      const from = hostPlayer
+      if (stopped || from === to || closed.has(to)) {
+        return
+      }
+      const there = joined.find((each) => each.player === to)
+      there?.host.setPlayer(undefined)
+      if (!seatHost(emulator, to - 1)) {
+        there?.host.setPlayer(to)
+        return
+      }
+      hostPlayer = to
+      if (there?.host.setPlayer(from)) {
+        there.player = from
+      }
+      show()
+    }
+
     players = {
       // The game paused, resuming or running again, told to every guest
       announce(next) {
@@ -220,10 +239,15 @@ export function createSharing(parts: SharingParts) {
         // oxlint-disable-next-line typescript/no-floating-promises -- it answers for its own failures
         inviteAnother()
       },
-      // A guest moved to another player; one already there takes the first's place, so the two swap
+      // A guest moved to another player; one already there takes the first's place, so the two swap. Moved to the host's
+      // seat, the host takes theirs
       move(from, to) {
         const moving = joined.find((each) => each.player === from)
         if (stopped || !moving || from === to || closed.has(to)) {
+          return
+        }
+        if (to === hostPlayer) {
+          moveHostTo(from)
           return
         }
         const there = joined.find((each) => each.player === to)
@@ -239,24 +263,7 @@ export function createSharing(parts: SharingParts) {
         }
         show()
       },
-      // The host moved to another seat; a guest already there takes the host's last one, so the two swap
-      moveHost(to) {
-        const from = hostPlayer
-        if (stopped || from === to || closed.has(to)) {
-          return
-        }
-        const there = joined.find((each) => each.player === to)
-        there?.host.setPlayer(undefined)
-        if (!seatHost(emulator, to - 1)) {
-          there?.host.setPlayer(to)
-          return
-        }
-        hostPlayer = to
-        if (there?.host.setPlayer(from)) {
-          there.player = from
-        }
-        show()
-      },
+      moveHost: moveHostTo,
       // The game restarted where it was in `next`: every guest is carried over to it, and anyone invited is invited to it
       async rebind(next) {
         emulator = next

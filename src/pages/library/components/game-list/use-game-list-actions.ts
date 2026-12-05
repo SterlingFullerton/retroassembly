@@ -1,6 +1,5 @@
 import { useLocation } from 'react-router'
 import { getDefaultRomsDirection, getListOrder } from '#@/constants/roms-order.ts'
-import { usePermissions } from '#@/pages/library/hooks/use-permissions.ts'
 import { routes } from '../../../routes.ts'
 import { useSelectedGames } from '../../atoms.ts'
 import { isSearchablePath } from '../../hooks/use-library-search.ts'
@@ -13,9 +12,9 @@ export function useGameListActions() {
 
   const isHistoryPage = pathname === routes.libraryHistory
   const isFavoritesPage = pathname === routes.libraryFavorites
-  // Selecting games is for deleting them, which is for admins
-  const { canDeleteGames } = usePermissions()
-  const shouldHideActions = isHistoryPage || !canDeleteGames
+  // History lists games played, with nothing to filter or sort. Everyone else has Favorites, Players and Sort; selecting
+  // games, which is for deleting them, is offered to admins alone (see useGameActions), and Add to those who may add
+  const shouldHideActions = isHistoryPage
 
   const searchParams = new URLSearchParams(search)
   // The Games page and a console's page can be searched
