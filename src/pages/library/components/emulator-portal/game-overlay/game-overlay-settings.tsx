@@ -1,8 +1,9 @@
 import { clsx } from 'clsx'
-import { useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import { resolveConsole } from '#@/consoles/registry.ts'
 import { coreOptionsMap } from '#@/constants/core.ts'
+import { isLinked, subscribeLinked } from '#@/emulator/linked-ds/linked-consoles.ts'
 import type { GameRotation } from '#@/emulator/rotate-game.ts'
 import { useSession } from '#@/pages/library/components/emulator-portal/emulator-session-provider.tsx'
 import { useGameRotation } from '#@/pages/library/hooks/use-game-rotation.ts'
@@ -175,7 +176,9 @@ function DeviceSettings() {
 export function GameOverlaySettings() {
   const { t } = useTranslation()
   const { core } = useSession()
-  const hasOptions = (coreOptionsMap[core] ?? []).length > 0
+  // Not in a linked game: an option changed restarts the game where it is, which the other consoles can't follow
+  const linked = useSyncExternalStore(subscribeLinked, isLinked, () => false)
+  const hasOptions = (coreOptionsMap[core] ?? []).length > 0 && !linked
   const [tab, setTab] = useState<'device' | 'emulator'>('device')
 
   return (

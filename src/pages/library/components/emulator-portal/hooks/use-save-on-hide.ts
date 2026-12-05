@@ -1,6 +1,8 @@
 import { attemptAsync } from 'es-toolkit'
 import { useEffect, useRef } from 'react'
 import { readShaderCache } from '#@/emulator/adapter.ts'
+import { isLinked } from '#@/emulator/linked-ds/linked-consoles.ts'
+import { pauseTogether, resumeTogether } from '#@/emulator/play-together-pause.ts'
 import { saveQueue } from '#@/emulator/save-queue.ts'
 import { captureState } from '#@/emulator/saves.ts'
 import { keepShaderCache } from '#@/emulator/shader-cache.ts'
@@ -62,6 +64,12 @@ export function useSaveOnHide() {
         }
         emulator.pause()
         pausedOnHide = true
+        // Anyone playing along is told, rather than left with a still picture
+        pauseTogether()
+        // A linked game has no snapshots: every console would have to be saved at once
+        if (isLinked()) {
+          return
+        }
         // Started at once: the part that can finish before the page is gone runs before this returns
         capturing = captureState(emulator, { canvasThumbnail: launchProfile.canvasThumbnail, immediate: true })
         // Uploaded in the background: the game needn't wait for the network once it's shown again
@@ -74,7 +82,7 @@ export function useSaveOnHide() {
         // The game resumes once its state is taken, usually long before the page is shown again
         await attemptAsync(async () => await capturing)
         if (emulator.getStatus() === 'paused' && !menuShownRef.current) {
-          emulator.resume()
+          await resumeTogether(() => emulator.resume(), 0)
         }
       }
     }

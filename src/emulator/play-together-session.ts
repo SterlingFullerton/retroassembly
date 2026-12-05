@@ -47,6 +47,8 @@ export interface ShareOptions {
 /** The host's side of one guest's connection. One made elsewhere (see hostGuest) has no connection here to read */
 type Host = Pick<ReturnType<typeof hostGame>, 'accept' | 'close' | 'offer' | 'rebind' | 'setPlayer' | 'tellPause'> & {
   connection?: RTCPeerConnection
+  /** The seat kept for its guest from the moment they're invited, where there is one: a linked game's console */
+  seat?: number
 }
 
 /** What sharing is made of, given apart so it can be tried without a network or an emulator */
@@ -241,7 +243,8 @@ export function createSharing(parts: SharingParts) {
         } else {
           closed.delete(seat)
         }
-        if (openSeats() === 0 && pendingHost) {
+        // Nor is anyone invited to a seat left to take it once it's closed: a linked game's next console
+        if ((openSeats() === 0 || (isClosed && pendingHost?.seat === seat)) && pendingHost) {
           withdrawn.add(pendingHost)
           letGo(pendingHost)
           pendingHost = undefined

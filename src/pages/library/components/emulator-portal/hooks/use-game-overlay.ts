@@ -39,9 +39,10 @@ export function useGameOverlay() {
 
   /**
    * Closes the menu and runs the game again, after the countdown on every screen when others are playing it; leaving
-   * the game, it's closed and left paused, with nothing counted
+   * the game, it's closed and left paused, with nothing counted. `countdown: false` runs it at once, for a game that's
+   * already running again, as one restarted is
    */
-  async function hide({ leaving = false } = {}) {
+  async function hide({ countdown = true, leaving = false } = {}) {
     if (isPending) {
       return
     }
@@ -51,7 +52,7 @@ export function useGameOverlay() {
     }
     focus('canvas')
     await delay(100)
-    await resumeTogether(() => emulator?.resume(), resumeCountdown)
+    await resumeTogether(() => emulator?.resume(), countdown ? resumeCountdown : 0)
   }
 
   /**

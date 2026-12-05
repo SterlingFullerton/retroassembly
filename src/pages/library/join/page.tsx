@@ -145,7 +145,6 @@ export default function JoinPage() {
   const onNAS = isNASCode(joinedCode)
   const [menuOpen, setMenuOpen] = useState(false)
   // Leave, from the top bar, asks first
-  const [leaveAsked, setLeaveAsked] = useState(false)
   // A person's game: whether it's paused for everyone and by whom, or counting down to run again, as the host says, and
   // which player this guest is. Asking the host to pause or resume goes through `ask`
   const [sharedPause, setSharedPause] = useState<SharedPause>({ state: 'running' })
@@ -153,7 +152,7 @@ export default function JoinPage() {
   const ask = useRef<(what: 'pause' | 'resume') => void>(undefined)
   const { currentUser } = useGlobalLoaderData()
   const myName = currentUser && 'username' in currentUser ? currentUser.username : ''
-  const overlayOpen = menuOpen || leaveAsked
+  const overlayOpen = menuOpen
   const { preference } = usePreference()
   const [nasNumbers, setNASNumbers] = useState<NASNumbers>()
   const sendCommand = useRef<(command: NASCommand) => void>(undefined)
@@ -232,17 +231,17 @@ export default function JoinPage() {
   // A console of a linked DS game: the friend's own save of the game goes to it, and its save comes back to their
   // account (see emulator/linked-ds/own-save.ts)
   const ownSave = useRef<ReturnType<typeof bringOwnSave> | undefined>(undefined)
+  async function sayIfNotKept(kept: Promise<boolean>) {
+    if (!(await kept)) {
+      notify(t('join.saveNotKept'), { tone: 'info' })
+    }
+  }
   const startOwnSave = useEffectEvent((connection: RTCPeerConnection, save: { rom?: string }) => {
     const bringing = bringOwnSave(connection, { ownCore: preference.emulator.platform.nds?.core, rom: save.rom })
     ownSave.current = bringing
     // oxlint-disable-next-line typescript/no-floating-promises -- it can't fail
     sayIfNotKept(bringing.kept)
   })
-  async function sayIfNotKept(kept: Promise<boolean>) {
-    if (!(await kept)) {
-      notify(t('join.saveNotKept'), { tone: 'info' })
-    }
-  }
   const gamepadMappings = useRef(preference.input.gamepadMappings)
   useEffect(() => {
     latest.current = { menuOpen, onNAS, players: nasNumbers?.players ?? 0 }
@@ -562,8 +561,12 @@ export default function JoinPage() {
         const keyStick = { axes: stickAxes(stickKeysHeld.current, keyInputsSent.current.sticks) }
         const controller = getController()
         const own = controller ? remapController(controller, gamepadMappings.current[controller.id]) : undefined
-        const pad = mergePads([...keysHeld.current, ...touchHeld.current], [keyStick, own, onScreen])
-        const pen = stylusPress.current ?? stylus.current
+        // With the menu open nothing plays, the controller that moves in it included: the host's game may be running on
+        const inMenu = latest.current.menuOpen
+        const pad = inMenu
+          ? mergePads([], [])
+          : mergePads([...keysHeld.current, ...touchHeld.current], [keyStick, own, onScreen])
+        const pen = inMenu ? undefined : (stylusPress.current ?? stylus.current)
         stylusPress.current = undefined
         const state = encodePadState(pad, pen).join(',')
         const now = performance.now()
@@ -622,7 +625,9 @@ export default function JoinPage() {
       setNASNumbers(undefined)
       setTrouble(false)
       setMenuOpen(false)
-      setLeaveAsked(false)
+      // The next game says for itself whether it's paused, and which player this is
+      setSharedPause({ state: 'running' })
+      setGuestPlayer(undefined)
     }
   }, [joined, found, onScreen, onNAS])
 
@@ -754,26 +759,25 @@ export default function JoinPage() {
     syncStyle()
   }, [joined, overlayOpen, syncStyle])
 
-  // Pause opens a game on the server's menu, and goes back in it: from a page to the menu, and from the menu to the
-  // game. A guest of a person's game is asked whether to leave
+  // Pause opens the menu, and goes back in it: from a page to the menu, and from the menu to the game. A guest of a
+  // person's game asks the host to pause it for everyone
   function pressPause() {
-    if (onNAS) {
-      if (menuOpen) {
-        cancel()
-      } else {
-        setMenuOpen(true)
-      }
-    } else if (menuOpen) {
-      closeGuestMenu()
+    if (menuOpen) {
+      cancel()
     } else {
       setMenuOpen(true)
-      ask.current?.('pause')
+      if (!onNAS) {
+        ask.current?.('pause')
+      }
     }
   }
 
-  // The guest's menu closes, and the host is asked to run the game again for everyone
+  // The host is asked to run the game again for everyone. A game that's paused keeps the menu up until the host says
+  // it's counting down or running, which closes it (see onPause): a host who paused it themselves decides when
   function closeGuestMenu() {
-    setMenuOpen(false)
+    if (sharedPause.state !== 'paused') {
+      setMenuOpen(false)
+    }
     ask.current?.('resume')
   }
 
@@ -1102,50 +1106,12 @@ export default function JoinPage() {
               : undefined
           }
           player={guestPlayer}
+          running={sharedPause.state !== 'paused'}
           title={title}
         />
       ) : null}
       {playing && !onNAS ? (
         <Countdown seconds={sharedPause.state === 'resuming' ? sharedPause.seconds : undefined} />
-      ) : null}
-
-      {/* A guest of a person's game, asked whether to leave it */}
-      {playing && leaveAsked ? (
-        <div
-          aria-labelledby='guest-leave-title'
-          aria-modal
-          className='absolute inset-0 flex items-center justify-center bg-black/60 p-6'
-          data-testid='guest-leave'
-          role='alertdialog'
-        >
-          <div className='flex flex-col items-center gap-5 rounded-2xl bg-neutral-900/90 p-6 text-center'>
-            <p className='text-lg font-semibold' id='guest-leave-title'>
-              {t('join.leaveAsk')}
-            </p>
-            <div className='flex gap-3'>
-              <button
-                className={pill}
-                data-sn-enabled
-                data-sn-focus-style={focusStyle}
-                onClick={() => setLeaveAsked(false)}
-                type='button'
-              >
-                {t('common.cancel')}
-              </button>
-              <button
-                className={pill}
-                data-sn-enabled
-                data-sn-focus-style={focusStyle}
-                data-testid='guest-leave-confirm'
-                onClick={leave}
-                type='button'
-              >
-                <span className='icon-[mdi--exit-to-app] size-5' />
-                {t('pauseMenu.leave')}
-              </button>
-            </div>
-          </div>
-        </div>
       ) : null}
 
       {stage === 'connecting' && found ? (
@@ -1243,18 +1209,17 @@ export default function JoinPage() {
       )}
 
       {/* The top bar, as a game on this device has it: pause at the top left, where the controls leave room for it, and
-          the ColecoVision's and Atari 5200's keypad beside it; the on-screen controls' toggle at the top right. A
-          guest's pause asks whether to leave */}
+          the ColecoVision's and Atari 5200's keypad beside it; the on-screen controls' toggle at the top right */}
       {playing && !overlayOpen ? (
         <>
           <button
-            aria-label={onNAS ? t('emulator.pause') : t('pauseMenu.leave')}
+            aria-label={t('emulator.pause')}
             className={clsx(barIcon, 'left-safe')}
-            data-testid={onNAS ? 'nas-pause' : 'guest-leave-ask'}
+            data-testid={onNAS ? 'nas-pause' : 'guest-pause'}
             onClick={pressPause}
             type='button'
           >
-            <span className={clsx('size-6', onNAS ? 'icon-[mdi--pause]' : 'icon-[mdi--close]')} />
+            <span className='icon-[mdi--pause] size-6' />
           </button>
           {showControls && keypad ? (
             <TestSessionProvider emulator={standIn}>

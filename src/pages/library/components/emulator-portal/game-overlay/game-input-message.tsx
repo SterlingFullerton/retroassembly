@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react'
+import { type ReactNode, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import { resolveConsole } from '#@/consoles/registry.ts'
+import { isLinked, subscribeLinked } from '#@/emulator/linked-ds/linked-consoles.ts'
 import { getKeyboardHints, type HintLabel } from '#@/input/hints.ts'
 import { useGamepadMapping } from '#@/pages/library/hooks/use-gamepad-mapping.ts'
 import { useGamepads } from '#@/pages/library/hooks/use-gamepads.ts'
@@ -45,14 +46,18 @@ export function GameInputMessage() {
   const { keyboard: sharedKeyboardMapping } = useInputMapping()
   const { preference } = usePreference()
   const rom = useRom()
-  const rewindEnabled = rom ? preference.emulator.platform[rom.platform].rewindEnabled : true
+  // A linked game has neither rewind nor fast forward: its consoles keep in step
+  const linked = useSyncExternalStore(subscribeLinked, isLinked, () => false)
+  const rewindEnabled = (rom ? preference.emulator.platform[rom.platform].rewindEnabled : true) && !linked
   const core = rom ? preference.emulator.platform[rom.platform]?.core : undefined
 
   if (connected) {
     const messages = [
       { keyNames: gamepadMapping.$pause.split(/\s+\+\s/u), message: t('emulator.pause') },
       ...(rewindEnabled ? [{ keyNames: gamepadMapping.$rewind.split(/\s+\+\s/u), message: t('emulator.rewind') }] : []),
-      { keyNames: gamepadMapping.$fast_forward.split(/\s+\+\s/u), message: t('emulator.fastForward') },
+      ...(linked
+        ? []
+        : [{ keyNames: gamepadMapping.$fast_forward.split(/\s+\+\s/u), message: t('emulator.fastForward') }]),
     ].filter(({ keyNames }) => keyNames.length)
     return messages.map(({ keyNames, message }) => (
       <GameInputMessageItem key={keyNames.join(',')} keyNames={keyNames}>
@@ -66,6 +71,7 @@ export function GameInputMessage() {
   return hints
     .filter(({ message }) => 'text' in message && message.text !== 'emulator.insertCoin')
     .filter(({ message }) => rewindEnabled || !('text' in message && message.text === 'emulator.rewind'))
+    .filter(({ message }) => !linked || !('text' in message && message.text === 'emulator.fastForward'))
     .map(({ keyNames, message }) => (
       <GameInputMessageItem key={keyNames.join(',')} keyNames={keyNames}>
         <HintMessage label={message} />

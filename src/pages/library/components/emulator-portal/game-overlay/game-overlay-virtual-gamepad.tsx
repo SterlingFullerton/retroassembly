@@ -1,8 +1,9 @@
 import { clsx } from 'clsx'
-import { type ReactNode, type RefObject, useCallback, useEffect, useRef, useState } from 'react'
+import { type ReactNode, type RefObject, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import { twMerge } from 'tailwind-merge'
 import { resolveConsole } from '#@/consoles/registry.ts'
+import { isLinked, subscribeLinked } from '#@/emulator/linked-ds/linked-consoles.ts'
 import { useEmulatorLaunched } from '#@/pages/library/atoms.ts'
 import { useSession } from '#@/pages/library/components/emulator-portal/emulator-session-provider.tsx'
 import { useGameRotation } from '#@/pages/library/hooks/use-game-rotation.ts'
@@ -149,7 +150,9 @@ export function GameOverlayVirtualGamepad() {
   const [launched] = useEmulatorLaunched()
   const rom = useRom()
   const { preference } = usePreference()
-  const rewindEnabled = rom ? preference.emulator.platform[rom.platform].rewindEnabled : true
+  // A linked game has neither rewind nor fast forward: its consoles keep in step
+  const linked = useSyncExternalStore(subscribeLinked, isLinked, () => false)
+  const rewindEnabled = (rom ? preference.emulator.platform[rom.platform].rewindEnabled : true) && !linked
   const { t } = useTranslation()
   const { core } = useSession()
   // Which controls this game gets, and whether Select inserts a coin, are set per console and emulator in the console
@@ -215,13 +218,15 @@ export function GameOverlayVirtualGamepad() {
               <span className='icon-[mdi--rewind]' />
             </VirtualGamepadCommandButton>
           ) : null}
-          <VirtualGamepadCommandButton
-            className={twMerge(barIcon, clsx({ hidden: !gamepadVisible }))}
-            command='FAST_FORWARD_HOLD'
-            title={t('emulator.fastForward')}
-          >
-            <span className='icon-[mdi--fast-forward]' />
-          </VirtualGamepadCommandButton>
+          {linked ? null : (
+            <VirtualGamepadCommandButton
+              className={twMerge(barIcon, clsx({ hidden: !gamepadVisible }))}
+              command='FAST_FORWARD_HOLD'
+              title={t('emulator.fastForward')}
+            >
+              <span className='icon-[mdi--fast-forward]' />
+            </VirtualGamepadCommandButton>
+          )}
           <VirtualGamepadButton
             className={barIcon}
             onClick={() => setGamepadVisible(!gamepadVisible)}

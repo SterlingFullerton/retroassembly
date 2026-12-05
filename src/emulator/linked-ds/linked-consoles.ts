@@ -514,6 +514,7 @@ export function hostLinkedGuest(options: HostOptions) {
     },
     // The host's game is never restarted in place while linked (see the pause menu): nothing to carry over
     rebind: () => Promise.resolve(),
+    seat: id + 1,
     // A friend stays on their console: seats aren't swapped in a linked game
     setPlayer: (player: number | undefined) => player === id + 1,
     tellPause(pause: SharedPause) {

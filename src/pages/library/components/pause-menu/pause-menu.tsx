@@ -47,6 +47,8 @@ interface PauseMenuProps {
   host?: string
   /** Who paused a game played together, when it wasn't this player */
   pausedBy?: string
+  /** Whether the game is running behind the menu: a guest's, when the host doesn't let friends pause */
+  running?: boolean
 }
 
 // The focus box is drawn by the item itself, filled with the accent, so the shared one is hidden here
@@ -167,6 +169,7 @@ export function PauseMenu({
   pages,
   pausedBy,
   players,
+  running = false,
   saveCount,
   snapshots = true,
   snapshotsNote,
@@ -477,10 +480,12 @@ export function PauseMenu({
         <MenuKeys onPage={page !== 'main'} />
       </div>
 
-      <div className='top-safe-offset-3 right-safe-offset-3 pointer-events-none absolute flex items-center gap-1.5 rounded-full bg-black/45 px-3 py-1 text-xs tracking-widest text-white uppercase portrait:hidden'>
-        <span className='icon-[mdi--pause] size-3.5' />
-        {t('pauseMenu.paused')}
-      </div>
+      {running ? null : (
+        <div className='top-safe-offset-3 right-safe-offset-3 pointer-events-none absolute flex items-center gap-1.5 rounded-full bg-black/45 px-3 py-1 text-xs tracking-widest text-white uppercase portrait:hidden'>
+          <span className='icon-[mdi--pause] size-3.5' />
+          {t('pauseMenu.paused')}
+        </div>
+      )}
     </div>
   )
 }

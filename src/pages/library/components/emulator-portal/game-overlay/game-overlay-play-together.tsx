@@ -52,10 +52,14 @@ export function PlayTogetherLifetime() {
   return null
 }
 
-/** Whether the host's shader is off for now, as it is while anyone's joined: their picture is what guests are sent */
+/**
+ * Whether the host's shader is off for now, as it is while anyone's joined: their picture is what guests are sent. Not
+ * in a linked game, where each friend is sent their own console's
+ */
 export function useClearForGuests() {
   const sharing = useSharing()
-  return sharing.stage === 'sharing' && sharing.guests.length > 0
+  const linked = useSyncExternalStore(subscribeLinked, isLinked, () => false)
+  return sharing.stage === 'sharing' && sharing.guests.length > 0 && !linked
 }
 
 /**

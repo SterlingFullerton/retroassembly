@@ -227,7 +227,10 @@ export function PadView({ edit, pad }: Readonly<{ edit?: PadEdit; pad: PadKeys }
   )
 }
 
-/** The pause menu's controller, on a computer, with the keys the game is played with */
+/**
+ * The pause menu's controller with the keys the game is played with, at any width, made to fit (see FitToWidth). Not on
+ * a phone or tablet played by touch, which has no keys
+ */
 export function KeyboardPad() {
   const { connected } = useGamepads()
   const { keyboard } = useInputMapping()
@@ -243,7 +246,7 @@ export function KeyboardPad() {
     own: preference.input.consoleKeys?.[rom.platform],
   })
   return (
-    <div className='hidden lg:block'>
+    <div className='[@media(hover:none)_and_(pointer:coarse)]:hidden'>
       <PadView pad={pad} />
     </div>
   )

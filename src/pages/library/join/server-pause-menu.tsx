@@ -329,7 +329,7 @@ export function ServerPauseMenu({
                 <GameInputMessageItem keyNames={[keyboard.$pause]}>{t('emulator.pause')}</GameInputMessageItem>
               </div>
               {pad && !connected ? (
-                <div className='hidden lg:block'>
+                <div className='[@media(hover:none)_and_(pointer:coarse)]:hidden'>
                   <FitToWidth>
                     <PadView pad={pad} />
                   </FitToWidth>
@@ -385,6 +385,7 @@ export function GuestPauseMenu({
   pad,
   pausedBy,
   player,
+  running,
   title,
 }: Readonly<{
   /** The host's name */
@@ -397,6 +398,8 @@ export function GuestPauseMenu({
   pausedBy?: string
   /** Which player this guest is, when the host has said */
   player?: number | null
+  /** Whether the game runs on behind the menu, the host not having paused it */
+  running?: boolean
   title: string
 }>) {
   const { t } = useTranslation()
@@ -448,7 +451,7 @@ export function GuestPauseMenu({
                 <GameInputMessageItem keyNames={[keyboard.$pause]}>{t('emulator.pause')}</GameInputMessageItem>
               </div>
               {pad && !connected ? (
-                <div className='hidden lg:block'>
+                <div className='[@media(hover:none)_and_(pointer:coarse)]:hidden'>
                   <FitToWidth>
                     <PadView pad={pad} />
                   </FitToWidth>
@@ -477,6 +480,7 @@ export function GuestPauseMenu({
           ) : undefined,
         }}
         pausedBy={pausedBy}
+        running={running}
         snapshots={false}
         title={title}
         where='guest'

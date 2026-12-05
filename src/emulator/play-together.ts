@@ -389,6 +389,14 @@ export function hostGame(options: HostOptions) {
     }
   }
   controlChannel.addEventListener('open', tellPlayer)
+  // Whether the game is paused, as last said: said again once the guest can hear it, as one who joins a paused game
+  // is told before their channel has opened
+  let lastPause: SharedPause | undefined
+  controlChannel.addEventListener('open', () => {
+    if (lastPause) {
+      controlChannel.send(JSON.stringify({ pause: lastPause }))
+    }
+  })
   // The guest asking for a pause or to resume, which the host's game decides on for everyone
   controlChannel.addEventListener('message', (event: MessageEvent<unknown>) => {
     if (typeof event.data !== 'string') {
@@ -591,6 +599,7 @@ export function hostGame(options: HostOptions) {
     },
     /** Tells the guest whether the game is paused, by whom, or counting down to run again */
     tellPause(pause: SharedPause) {
+      lastPause = pause
       if (controlChannel.readyState === 'open') {
         controlChannel.send(JSON.stringify({ pause }))
       }

@@ -1,9 +1,10 @@
 import { clsx } from 'clsx'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import { orderedShaders } from '#@/consoles/shaders.ts'
 import type { PlatformName } from '#@/constants/platform.ts'
 import { defaultPreference, type Preference } from '#@/constants/preference.ts'
+import { isLinked, subscribeLinked } from '#@/emulator/linked-ds/linked-consoles.ts'
 import { deferShader } from '#@/pages/library/components/emulator-portal/deferred-shaders.ts'
 import { useSession } from '#@/pages/library/components/emulator-portal/emulator-session-provider.tsx'
 import { getLaunchedShader, showLook } from '#@/pages/library/components/emulator-portal/live-shader.ts'
@@ -56,9 +57,10 @@ export function GameOverlayShader() {
   const { emulator } = useSession()
   const rom = useRom()
   const { preference } = usePreference()
-  const sharing = useSharing()
   // Off while anyone's joined (see ClearPictureForGuests), and kept as it is until they've gone
-  const clearForGuests = sharing.stage === 'sharing' && sharing.guests.length > 0
+  const sharing = useSharing()
+  const linked = useSyncExternalStore(subscribeLinked, isLinked, () => false)
+  const clearForGuests = sharing.stage === 'sharing' && sharing.guests.length > 0 && !linked
   const hostScreen =
     (preference.emulator.playTogether ?? defaultPreference.emulator.playTogether).hostScreen ?? 'shader'
   const platform = rom?.platform

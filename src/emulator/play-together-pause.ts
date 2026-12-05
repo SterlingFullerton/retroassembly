@@ -41,12 +41,15 @@ function sharedWithGuests() {
   return sharing.stage === 'sharing' && sharing.guests.length > 0
 }
 
-/** Tells everyone in the game it's paused, and by whom (none for the host); nothing when no one's joined */
+/**
+ * Tells everyone in the game it's paused, and by whom (none for the host). With no one joined yet it's still noted, for
+ * whoever joins while it's paused
+ */
 export function pauseTogether(by?: string) {
   cancelCountdown()
   pausedBy = by
   setSeconds(undefined)
-  if (sharedWithGuests()) {
+  if (getSharing().stage === 'sharing') {
     announcePause({ by, state: 'paused' })
   }
 }

@@ -320,10 +320,17 @@ export function pauseOutright(emulator: Nostalgist) {
   let waiting = false
   function apply() {
     waiting = false
-    if (!wanted || inner.gameStatus === 'initial') {
+    // A game that's been exited has nothing left to pause, and asking its emulator anything throws
+    if (!wanted || inner.gameStatus === 'initial' || inner.gameStatus === 'terminated') {
       return
     }
-    if (isMidFrame(emulator)) {
+    let midFrame: boolean
+    try {
+      midFrame = isMidFrame(emulator)
+    } catch {
+      return
+    }
+    if (midFrame) {
       waiting = true
       setTimeout(apply, 0)
       return
@@ -337,6 +344,10 @@ export function pauseOutright(emulator: Nostalgist) {
     } catch {}
   }
   function ask(status: 'paused' | 'running') {
+    // Exited, it stays so: a late pause or resume doesn't bring its status back
+    if (inner.gameStatus === 'terminated') {
+      return
+    }
     wanted = status
     inner.gameStatus = status
     if (!waiting) {

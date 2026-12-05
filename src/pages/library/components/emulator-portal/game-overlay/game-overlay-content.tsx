@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import { resolveConsole } from '#@/consoles/registry.ts'
-import { isLinked, subscribeLinked } from '#@/emulator/linked-ds/linked-consoles.ts'
+import { finishLinkedConsoles, isLinked, subscribeLinked } from '#@/emulator/linked-ds/linked-consoles.ts'
 import { getPausedBy, subscribeCountdown } from '#@/emulator/play-together-pause.ts'
 import { useSession } from '#@/pages/library/components/emulator-portal/emulator-session-provider.tsx'
 import {
@@ -96,8 +96,20 @@ export function GameOverlayContent() {
   }
 
   async function exitGame() {
-    await hide({ leaving: true })
-    await exit({ reloadAfterExit: true })
+    if (isPending) {
+      return
+    }
+    // Under way: nothing else closes the menu or runs the game meanwhile, a friend's resume included
+    setIsPending(true)
+    try {
+      // A linked game's friends get their consoles' last saves first, which can take a few seconds: the menu stays up
+      // for it, with the exit under way, rather than leave the game on screen with nothing said
+      await finishLinkedConsoles()
+      await hide({ leaving: true })
+      await exit({ reloadAfterExit: true })
+    } finally {
+      setIsPending(false)
+    }
   }
 
   async function saveAndExit() {
@@ -121,8 +133,9 @@ export function GameOverlayContent() {
   }
 
   async function restart() {
+    // Restarted, the game runs at once: there's nothing left to count down to
     emulator?.restart()
-    await hide()
+    await hide({ countdown: false })
   }
 
   const exitActions: PauseMenuAction[] = [

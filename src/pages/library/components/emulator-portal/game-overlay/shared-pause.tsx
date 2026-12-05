@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import { defaultPreference } from '#@/constants/preference.ts'
-import { getCountdown, subscribeCountdown } from '#@/emulator/play-together-pause.ts'
+import { getCountdown, getPausedBy, subscribeCountdown } from '#@/emulator/play-together-pause.ts'
 import { subscribeAsks } from '#@/emulator/play-together-session.ts'
 import { usePreference } from '#@/pages/library/hooks/use-preference.ts'
 import { useGameOverlay } from '../hooks/use-game-overlay.ts'
@@ -31,8 +31,8 @@ export function Countdown({ seconds }: Readonly<{ seconds?: number }>) {
 
 /**
  * The host's side of pausing a shared game together: a guest asking to pause opens the host's menu and pauses the game
- * for everyone, when the host lets friends pause; a guest asking to resume closes it, and the game runs after the
- * countdown, shown here as on every guest's screen
+ * for everyone, when the host lets friends pause; a guest asking to resume closes a menu a guest's pause opened, and the
+ * game runs after the countdown, shown here as on every guest's screen. A menu the host opened is the host's to close
  */
 export function SharedPauseHost() {
   const { t } = useTranslation()
@@ -44,7 +44,7 @@ export function SharedPauseHost() {
   const onAsk = useEffectEvent(async (ask: 'pause' | 'resume', guest?: string) => {
     if (ask === 'pause' && pauseForEveryone && !visible) {
       await show(guest ?? t('playTogether.guest'))
-    } else if (ask === 'resume' && visible) {
+    } else if (ask === 'resume' && visible && getPausedBy()) {
       await hide()
     }
   })

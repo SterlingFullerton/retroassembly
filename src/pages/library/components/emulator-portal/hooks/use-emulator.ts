@@ -402,7 +402,17 @@ export function useEmulatorSessionController({
         // A larger audio buffer keeps sound from crackling when a frame takes too long
         ...(launchProfile.audioLatency ? { audio_latency: launchProfile.audioLatency } : {}),
         // Each linked console's name to the others, which its wireless address is made from
-        ...(linkedPlan ? { netplay_nickname: getConsoleNickname(0), rewind_enable: false } : {}),
+        // Nor is any console rewound or run fast, the host's or a friend's (theirs are given these settings too): the
+        // others would be left behind
+        ...(linkedPlan
+          ? {
+              input_hold_fast_forward: 'nul',
+              input_hold_fast_forward_btn: 'nul',
+              input_toggle_fast_forward: 'nul',
+              netplay_nickname: getConsoleNickname(0),
+              rewind_enable: false,
+            }
+          : {}),
       },
       retroarchCoreConfig: {
         ...preference.emulator.core[core],
@@ -996,6 +1006,11 @@ export function useEmulatorSessionController({
       downloadGame(rom.fileId, romFileName)(),
       ...bioses.map(({ fileId, fileName }) => download(`bios:${fileName}`, 'files', getFileUrl(fileId))()),
     ])
+    // Exited while those were fetched: there's no game to link
+    const status = host.getStatus()
+    if (status !== 'running' && status !== 'paused') {
+      return
+    }
     startLinkedConsoles({
       count,
       game: {
@@ -1011,8 +1026,10 @@ export function useEmulatorSessionController({
     })
     // Listed in Join a game: each friend who joins gets the next console, with the picture, sound and controls of their
     // own (see hostLinkedGuest)
+    // Not waited for: it's done once the first friend has answered, which the game's start doesn't hang on
     if (friends) {
-      await startSharing({
+      // oxlint-disable-next-line typescript/no-floating-promises -- it answers for its own failures (see fail)
+      startSharing({
         controls: resolveConsole(rom.platform, core).controls,
         core,
         emulator: host,
