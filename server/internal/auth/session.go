@@ -4,8 +4,10 @@ package auth
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"database/sql"
 	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"net/http"
 	"strings"
@@ -102,6 +104,16 @@ func newToken() string {
 	return base64.RawURLEncoding.EncodeToString(token)
 }
 
+// hashToken is what the sessions table keeps and what a token is looked up by. A session is a bearer credential, so
+// the token itself is never stored: anyone who reads the database's file — a backup, a debug dump, a leak of the
+// mounted data directory — gets digests that sign in to nothing, and has to have the token already to use one.
+// Tokens are 32 random bytes, so unlike a password there's nothing here for a slow hash to protect against, and a
+// plain SHA-256 costs no measurable time per request
+func hashToken(token string) string {
+	sum := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(sum[:])
+}
+
 // CurrentUser is whoever the token belongs to, or nil. A session still in use is kept going: its last activity is
 // noted every 5 minutes, and a password session within a day of expiring is given another 30 days, up to 90 days after
 // it started. renewedUntil is when a session given more time now expires, for the browser's cookie to last as long;
@@ -125,7 +137,7 @@ func CurrentUser(ctx context.Context, database *sql.DB, token, authMode string) 
 		FROM sessions s INNER JOIN users u ON s.user_id = u.id
 		WHERE s.token = ? AND s.status = ? AND u.status = ? AND s.authentication_method = ? AND s.expires_at > ?
 		LIMIT 1`,
-		token, db.StatusNormal, db.StatusNormal, method, db.Millis(now),
+		hashToken(token), db.StatusNormal, db.StatusNormal, method, db.Millis(now),
 	).Scan(&sessionID, &createdAt, &expiresAt, &lastActivity, &found.ID, &found.Role, &found.Username)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, time.Time{}, nil
@@ -183,7 +195,7 @@ func CreateSession(ctx context.Context, database *sql.DB, userID, method string,
 		INSERT INTO sessions (authentication_method, expires_at, ip, last_activity_at, token, user_agent, user_id,
 			created_at, id, status, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		method, db.Millis(expiresAt), session.IP, db.Millis(now), session.Token, session.UserAgent, userID,
+		method, db.Millis(expiresAt), session.IP, db.Millis(now), hashToken(session.Token), session.UserAgent, userID,
 		db.Millis(now), session.ID, session.Status, db.Millis(now),
 	)
 	if err != nil {
@@ -247,7 +259,7 @@ func InvalidateSession(ctx context.Context, database *sql.DB, token string) erro
 		return nil
 	}
 	_, err := database.ExecContext(ctx, `UPDATE sessions SET status = ?, updated_at = ? WHERE token = ?`,
-		db.StatusDeleted, db.Millis(time.Now()), token)
+		db.StatusDeleted, db.Millis(time.Now()), hashToken(token))
 	return err
 }
 
@@ -438,7 +450,7 @@ func UpdatePassword(ctx context.Context, database *sql.DB, user *User, token, cu
 	}
 	if token != "" {
 		if _, err := tx.ExecContext(ctx, `UPDATE sessions SET status = ?, updated_at = ? WHERE token = ? AND user_id = ?`,
-			db.StatusNormal, now, token, user.ID); err != nil {
+			db.StatusNormal, now, hashToken(token), user.ID); err != nil {
 			return err
 		}
 	}

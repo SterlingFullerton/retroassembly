@@ -484,7 +484,7 @@ func Sessions(ctx context.Context, database *sql.DB, user *User, token string) (
 	rows, err := database.QueryContext(ctx, `
 		SELECT created_at, token = ?, id, ip, last_activity_at, user_agent FROM sessions
 		WHERE user_id = ? AND status = ? AND expires_at > ? ORDER BY last_activity_at DESC`,
-		token, user.ID, db.StatusNormal, db.Millis(time.Now()))
+		hashToken(token), user.ID, db.StatusNormal, db.Millis(time.Now()))
 	if err != nil {
 		return nil, err
 	}
@@ -508,7 +508,7 @@ func Sessions(ctx context.Context, database *sql.DB, user *User, token string) (
 
 // EndOtherSessions signs the user out everywhere but where they asked from, and is how many sessions ended
 func EndOtherSessions(ctx context.Context, database *sql.DB, user *User, token string) (int64, error) {
-	result, err := database.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = ? AND token != ?`, user.ID, token)
+	result, err := database.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = ? AND token != ?`, user.ID, hashToken(token))
 	if err != nil {
 		return 0, err
 	}
