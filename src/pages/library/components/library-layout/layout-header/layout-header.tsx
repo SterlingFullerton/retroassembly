@@ -1,6 +1,7 @@
 import { Select } from '@radix-ui/themes'
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useLocation, useNavigate } from 'react-router'
+import { Link, matchPath, useLocation, useNavigate } from 'react-router'
 import { metadata } from '#@/constants/metadata.ts'
 import { Logo } from '#@/pages/components/logo.tsx'
 import { useViewport } from '#@/pages/library/hooks/use-viewport.ts'
@@ -20,8 +21,9 @@ export function LayoutHeader() {
   const { clear, query } = useLibrarySearch()
   const openSearch = useOpenPhoneSearch()
 
-  // On a console's page, and a game's, the bar shows that console and switches to another. Elsewhere it shows the app's
-  // name: consoles are chosen from the Consoles tab in the bar at the bottom, the one way to them on a phone
+  // On a console's page the bar shows that console and switches to another; on a game's, it's the way back to the game's
+  // console. Elsewhere it shows the app's name: consoles are chosen from the Consoles tab in the bar at the bottom, the
+  // one way to them on a phone
   const consoleLinks = groups.at(-1)?.links ?? []
   const currentLink = consoleLinks.find(({ to }) => isActive(to))
   const currentRouteName = currentLink?.name
@@ -46,38 +48,57 @@ export function LayoutHeader() {
     }
   }
 
-  // The current console, to switch to another, or the page's name
-  const title = currentLink ? (
-    <div className='flex h-5 min-w-0 flex-1 justify-center'>
-      <Select.Root onValueChange={handleValueChange} size='2' value={currentRouteName ?? ''}>
-        {/* Shown as the placeholder too (typed as text, but shown as given) */}
-        <Select.Trigger
-          // White as a console's name is, though shown as a placeholder (which is otherwise grey, lost on red)
-          // A long console name is shortened on a small phone, so it stays clear of the buttons
-          className='max-w-full! shrink! text-white! [&_.rt-SelectTriggerInner]:min-w-0 [&_.rt-SelectTriggerInner]:text-white! [&_.rt-SelectTriggerInner>span]:block'
-          placeholder={(<HeaderLinkItem inBar link={currentLink} />) as unknown as string}
-          variant='ghost'
+  const onGamePage = Boolean(matchPath(routes.libraryPlatformRom, pathname))
+
+  // The current console, to switch to another or, from a game, to go back to; or the page's name
+  let title: ReactNode
+  if (currentLink && onGamePage) {
+    title = (
+      <div className='flex h-8 min-w-0 flex-1 justify-center'>
+        <Link
+          className='flex max-w-full min-w-0 items-center gap-0.5 rounded px-1 text-white'
+          to={withSearch(currentLink.to, query)}
         >
+          <span className='icon-[mdi--chevron-left] size-5 shrink-0' />
           <HeaderLinkItem inBar link={currentLink} />
-        </Select.Trigger>
-        <Select.Content>
-          {consoleLinks.map((link) => (
-            <Select.Item key={link.name} value={link.name}>
-              <HeaderLinkItem link={link} />
-            </Select.Item>
-          ))}
-        </Select.Content>
-      </Select.Root>
-    </div>
-  ) : (
-    <div className='flex min-w-0 flex-1 justify-center font-semibold text-white'>
-      {pageName ? (
-        <span className='truncate text-lg'>{pageName}</span>
-      ) : (
-        <span className='font-serif'>{metadata.title}</span>
-      )}
-    </div>
-  )
+        </Link>
+      </div>
+    )
+  } else if (currentLink) {
+    title = (
+      <div className='flex h-5 min-w-0 flex-1 justify-center'>
+        <Select.Root onValueChange={handleValueChange} size='2' value={currentRouteName ?? ''}>
+          {/* Shown as the placeholder too (typed as text, but shown as given) */}
+          <Select.Trigger
+            // White as a console's name is, though shown as a placeholder (which is otherwise grey, lost on red)
+            // A long console name is shortened on a small phone, so it stays clear of the buttons
+            className='max-w-full! shrink! text-white! [&_.rt-SelectTriggerInner]:min-w-0 [&_.rt-SelectTriggerInner]:text-white! [&_.rt-SelectTriggerInner>span]:block'
+            placeholder={(<HeaderLinkItem inBar link={currentLink} />) as unknown as string}
+            variant='ghost'
+          >
+            <HeaderLinkItem inBar link={currentLink} />
+          </Select.Trigger>
+          <Select.Content>
+            {consoleLinks.map((link) => (
+              <Select.Item key={link.name} value={link.name}>
+                <HeaderLinkItem link={link} />
+              </Select.Item>
+            ))}
+          </Select.Content>
+        </Select.Root>
+      </div>
+    )
+  } else {
+    title = (
+      <div className='flex min-w-0 flex-1 justify-center font-semibold text-white'>
+        {pageName ? (
+          <span className='truncate text-lg'>{pageName}</span>
+        ) : (
+          <span className='font-serif'>{metadata.title}</span>
+        )}
+      </div>
+    )
+  }
 
   return (
     <>

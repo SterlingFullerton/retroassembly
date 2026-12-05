@@ -18,6 +18,7 @@ import { mupen64plusNextOptions } from './mupen64plus-next.ts'
 import { nestopiaOptions } from './nestopia.ts'
 import { pcsxRearmedOptions } from './pcsx-rearmed.ts'
 import { picodriveOptions } from './picodrive.ts'
+import { ppssppOptions } from './ppsspp.ts'
 import { prosystemOptions } from './prosystem.ts'
 import { quicknesOptions } from './quicknes.ts'
 import { snes9xOptions } from './snes9x.ts'
@@ -45,6 +46,7 @@ export const coreOptionsMap = {
   nestopia: nestopiaOptions,
   pcsx_rearmed: pcsxRearmedOptions,
   picodrive: picodriveOptions,
+  ppsspp: ppssppOptions,
   prosystem: prosystemOptions,
   quicknes: quicknesOptions,
   snes9x: snes9xOptions,

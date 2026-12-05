@@ -13,7 +13,17 @@ export interface TuneStep {
   /** The emulator's options it sets, by name */
   coreOptions?: Record<string, string>
   /** Says what it did, as a key into the strings */
-  label: 'colorCopy' | 'depthCopy' | 'frameskip' | 'resolution' | 'shader'
+  label:
+    | 'colorCopy'
+    | 'cycles'
+    | 'depthCopy'
+    | 'effectsResolution'
+    | 'frameskip'
+    | 'readbacks'
+    | 'resolution'
+    | 'reverb'
+    | 'shader'
+    | 'splines'
   /** Turns off the shader */
   shaderOff?: boolean
 }
@@ -23,17 +33,38 @@ const ladders: Record<string, TuneStep[]> = {
   desmume: [
     { coreOptions: { desmume_internal_resolution: '256x192' }, label: 'resolution' },
     { coreOptions: { desmume_frameskip: '1' }, label: 'frameskip' },
+    { coreOptions: { desmume_advanced_timing: 'disabled' }, label: 'cycles' },
   ],
   desmume2015: [
     { coreOptions: { desmume_internal_resolution: '256x192' }, label: 'resolution' },
     { coreOptions: { desmume_frameskip: '1' }, label: 'frameskip' },
   ],
+  // Frames skipped only while the emulator falls behind, for the arcade's and the 16- and 32-bit consoles' emulators
+  fbneo: [{ coreOptions: { 'fbneo-frameskip-type': 'Auto' }, label: 'frameskip' }],
+  genesis_plus_gx: [{ coreOptions: { genesis_plus_gx_frameskip: 'auto' }, label: 'frameskip' }],
+  mame2003_plus: [{ coreOptions: { 'mame2003-plus_frameskip': 'auto' }, label: 'frameskip' }],
+  mgba: [{ coreOptions: { mgba_frameskip: 'auto' }, label: 'frameskip' }],
   mupen64plus_next: [
     { coreOptions: { 'mupen64plus-EnableCopyDepthToRDRAM': 'Off' }, label: 'depthCopy' },
     { coreOptions: { 'mupen64plus-EnableCopyColorToRDRAM': 'Off' }, label: 'colorCopy' },
     { coreOptions: { 'mupen64plus-43screensize': '320x240' }, label: 'resolution' },
+    { coreOptions: { 'mupen64plus-FrameDuping': 'True' }, label: 'frameskip' },
+    // Fewer of the console's instructions run each frame: the most saved for a slow device, and the most a game may
+    // notice, in its timing
+    { coreOptions: { 'mupen64plus-CountPerOp': '3' }, label: 'cycles' },
   ],
-  pcsx_rearmed: [{ coreOptions: { pcsx_rearmed_frameskip_type: 'auto' }, label: 'frameskip' }],
+  pcsx_rearmed: [
+    { coreOptions: { pcsx_rearmed_spu_reverb: 'disabled' }, label: 'reverb' },
+    { coreOptions: { pcsx_rearmed_frameskip_type: 'auto' }, label: 'frameskip' },
+  ],
+  picodrive: [{ coreOptions: { picodrive_frameskip: 'auto' }, label: 'frameskip' }],
+  // Its frames are already skipped while it falls behind (see the app's defaults). Skipping buffer effects is left to
+  // the player: it blanked the screen of the stress test, and runs slower there
+  ppsspp: [
+    { coreOptions: { ppsspp_skip_gpu_readbacks: 'enabled' }, label: 'readbacks' },
+    { coreOptions: { ppsspp_spline_quality: 'Low' }, label: 'splines' },
+    { coreOptions: { ppsspp_lower_resolution_for_effects: 'Balanced' }, label: 'effectsResolution' },
+  ],
 }
 
 export const shaderStep: TuneStep = { label: 'shader', shaderOff: true }

@@ -5,6 +5,7 @@ import type { clientLoader as loader } from '#@/pages/routes/library-platform.ts
 import { DeviceInfo } from '../components/device-info/device-info.tsx'
 import { GameListMain } from '../components/game-list-main.tsx'
 import { GameListActions } from '../components/game-list/game-list-actions.tsx'
+import { ConsoleSettingsButton } from './components/console-settings-button.tsx'
 import { PlatformBackground } from './components/platform-background.tsx'
 import { UploadButton } from './components/upload-button.tsx'
 
@@ -35,13 +36,18 @@ export default function PlatformPage() {
     </>
   )
 
+  const trailing = <ConsoleSettingsButton platform={platform} />
+
   return (
     <>
       <PlatformBackground />
 
       <div className='relative'>
-        <GameListMain actionsInHeader='md' actionsLeading={leading}>
-          <DeviceInfo actions={<GameListActions className='px-0' leading={leading} />} platform={platform} />
+        <GameListMain actionsInHeader='md' actionsLeading={leading} actionsTrailing={trailing}>
+          <DeviceInfo
+            actions={<GameListActions className='px-0' leading={leading} trailing={trailing} />}
+            platform={platform}
+          />
         </GameListMain>
       </div>
     </>

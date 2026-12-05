@@ -28,10 +28,11 @@ export function GameListActions({
 
   // A shared library's players can search it (with the search in the sidebar), but not change it or filter by favorites
   if (shouldHideActions) {
-    return leading || summary ? (
+    return leading || summary || trailing ? (
       <div className={twMerge('flex items-center gap-2 px-4', className)} data-sn-section=''>
         <PhoneSummary>{summary}</PhoneSummary>
         {leading}
+        {trailing ? <div className='ml-auto'>{trailing}</div> : null}
       </div>
     ) : null
   }

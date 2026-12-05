@@ -37,11 +37,15 @@ await describe('auto-tuning', async () => {
   await it('takes the N64 steps in order, then the shader, leaving out what the player set', () => {
     assert.deepEqual(
       getTuneSteps('mupen64plus_next', undefined, 'crt/crt-geom').map(({ label }) => label),
-      ['depthCopy', 'colorCopy', 'resolution', 'shader'],
+      ['depthCopy', 'colorCopy', 'resolution', 'frameskip', 'cycles', 'shader'],
     )
     assert.deepEqual(
       getTuneSteps('mupen64plus_next', { 'mupen64plus-43screensize': '640x480' }, '').map(({ label }) => label),
-      ['depthCopy', 'colorCopy'],
+      ['depthCopy', 'colorCopy', 'frameskip', 'cycles'],
+    )
+    assert.deepEqual(
+      getTuneSteps('ppsspp', undefined, '').map(({ label }) => label),
+      ['readbacks', 'splines', 'effectsResolution'],
     )
     assert.deepEqual(getTuneSteps('snes9x', undefined, '').length, 0)
   })
@@ -53,7 +57,8 @@ await describe('auto-tuning', async () => {
       coreOptions: { 'mupen64plus-EnableCopyColorToRDRAM': 'Off', 'mupen64plus-EnableCopyDepthToRDRAM': 'Off' },
       shaderOff: false,
     })
-    assert.equal(getTunedSettings(steps, 4).shaderOff, true)
+    assert.equal(getTunedSettings(steps, 5).shaderOff, false)
+    assert.equal(getTunedSettings(steps, 6).shaderOff, true)
   })
 
   await it('calls play slow only when the device was working flat out', () => {

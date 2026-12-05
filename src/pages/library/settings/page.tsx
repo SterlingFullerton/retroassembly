@@ -35,7 +35,7 @@ const contents: Record<SettingsSectionName, { actions?: () => ReactNode; content
 export default function SettingsPage() {
   const { t } = useTranslation()
   const { current, sections, shown } = useSettingsSections()
-  const { linkState } = useSettingsOrigin()
+  const { direct, linkState, origin } = useSettingsOrigin()
   const { actions: Actions, content: Content } = contents[shown.name]
 
   // A console's own settings, when the address names one the library shows
@@ -43,6 +43,14 @@ export default function SettingsPage() {
   const params = useParams()
   const console =
     shown.name === 'consoles' ? preference.ui.platforms?.find((platform) => platform === params.console) : undefined
+
+  // Opened straight from elsewhere, back there; from a console, back to the consoles; else back to the sections
+  let backTo = getSettingsPath()
+  if (direct) {
+    backTo = origin
+  } else if (console) {
+    backTo = getSettingsPath('consoles')
+  }
 
   // A change that didn't save is said in the note at the bottom, until one saves or the settings are left
   const [saveFailed, setSaveFailed] = useAtom(preferenceSaveFailedAtom)
@@ -72,14 +80,17 @@ export default function SettingsPage() {
       <div className={current ? undefined : 'max-lg:hidden'}>
         <div className='mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2' data-sn-section=''>
           <div className='flex min-w-0 items-center gap-1'>
-            {/* From a console, back to the consoles; on a phone, from a section back to the sections */}
+            {/* Opened straight from elsewhere, back there; from a console, back to the consoles; on a phone, from a
+                section back to the sections */}
             <Link
               aria-label={t('common.back')}
-              className={clsx('-ml-2 grid size-10 shrink-0 place-items-center rounded', { 'lg:hidden': !console })}
+              className={clsx('-ml-2 grid size-10 shrink-0 place-items-center rounded', {
+                'lg:hidden': !console && !direct,
+              })}
               data-sn-enabled=''
-              state={linkState}
+              state={direct ? undefined : linkState}
               title={t('common.back')}
-              to={console ? getSettingsPath('consoles') : getSettingsPath()}
+              to={backTo}
             >
               <span className='icon-[mdi--arrow-left] size-6' />
             </Link>

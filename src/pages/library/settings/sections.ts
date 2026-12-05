@@ -42,13 +42,17 @@ export function useSettingsSections() {
   return { current, sections: shown, shown: current ?? shown[0] }
 }
 
-/** Where Settings was opened from, which its way back returns to: kept as the sections are moved between */
+/**
+ * Where Settings was opened from, which its way back returns to: kept as the sections are moved between. `direct` says
+ * this page was opened straight from there (a console's settings from its page, say), so its own back arrow returns
+ * there too
+ */
 export function useSettingsOrigin() {
   const { pathname, search, state } = useLocation()
-  const from: unknown = (state as null | { from?: unknown })?.from
+  const { direct, from } = (state ?? {}) as { direct?: unknown; from?: unknown }
   const origin = typeof from === 'string' && from.startsWith('/library') ? from : routes.libraryHome
   const inSettings = pathname.startsWith(routes.librarySettings)
   /** The state for a link into, or within, the settings */
-  const linkState = { from: inSettings ? origin : `${pathname}${search}` }
-  return { linkState, origin }
+  const linkState = inSettings ? { from: origin } : { direct: true, from: `${pathname}${search}` }
+  return { direct: direct === true && inSettings, linkState, origin }
 }

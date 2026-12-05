@@ -1,19 +1,14 @@
 import { clsx } from 'clsx'
 import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router'
 import { platformMap } from '#@/constants/platform.ts'
-import { stressTests } from '#@/emulator/stress-tests.ts'
 import { getPlatformBanner, getPlatformDevicePhoto } from '#@/utils/client/library.ts'
 import { useDate } from '../../hooks/use-date.ts'
 import { CompanyLogo } from '../../platform/components/company-logo.tsx'
-import { getSettingsPath } from '../../settings/sections.ts'
-import { performanceSection } from './device-speed.tsx'
 
 /**
- * A console's page header, on one line: its logo, About, which opens when it came out, who made it, the description
- * and a photo, and Performance, which goes to how the console runs on this device, in its settings (see DeviceSpeed). From a tablet's width the
- * Add, Favorites, Players and Sort line (`actions`) is on this line too
+ * A console's page header, on one line: its logo, and About, which opens when it came out, who made it, the description
+ * and a photo. From a tablet's width the Add, Favorites, Players, Sort and Settings line (`actions`) is on this line too
  */
 export function DeviceInfo({ actions, platform }: Readonly<{ actions?: ReactNode; platform: string }>) {
   const { t } = useTranslation()
@@ -75,15 +70,6 @@ export function DeviceInfo({ actions, platform }: Readonly<{ actions?: ReactNode
           {t('common.about')}
           <span className={clsx('size-4', aboutOpen ? 'icon-[mdi--chevron-up]' : 'icon-[mdi--chevron-down]')} />
         </button>
-        {stressTests[platform] ? (
-          <Link
-            className='flex min-h-6 shrink-0 items-center gap-0.5 text-sm font-semibold text-(--accent-11) hover:underline'
-            to={`${getSettingsPath('consoles', platform)}#${performanceSection}`}
-          >
-            {t('deviceSpeed.title')}
-            <span className='icon-[mdi--chevron-right] size-4' />
-          </Link>
-        ) : null}
         {actions ? <div className='ml-auto hidden min-w-0 md:block'>{actions}</div> : null}
       </div>
 
