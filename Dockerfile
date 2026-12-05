@@ -44,7 +44,6 @@ RUN node scripts/game-info.ts /inputs/database-rdb.zip /inputs/Metadata.zip /gam
 FROM deps AS builder
 ARG RETROASSEMBLY_BUILD_TIME_VITE_VERSION
 ENV RETROASSEMBLY_BUILD_TIME_VITE_VERSION=$RETROASSEMBLY_BUILD_TIME_VITE_VERSION
-ENV SKIP_INSTALL_SIMPLE_GIT_HOOKS=true
 COPY . .
 COPY --from=retroarch-cores /cores public/cores
 RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
