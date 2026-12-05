@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import { resolveConsole } from '#@/consoles/registry.ts'
+import { isLinked, subscribeLinked } from '#@/emulator/linked-ds/linked-consoles.ts'
 import { getPausedBy, subscribeCountdown } from '#@/emulator/play-together-pause.ts'
 import { useSession } from '#@/pages/library/components/emulator-portal/emulator-session-provider.tsx'
 import {
@@ -62,6 +63,7 @@ export function GameOverlayContent() {
   const sharing = useSharing()
   // A guest who paused the game for everyone, said in the menu
   const pausedBy = useSyncExternalStore(subscribeCountdown, getPausedBy, () => undefined)
+  const linked = useSyncExternalStore(subscribeLinked, isLinked, () => false)
   const onPage = page !== 'main'
 
   useEffect(() => {
@@ -121,25 +123,36 @@ export function GameOverlayContent() {
   }
 
   const exitActions: PauseMenuAction[] = [
-    {
-      icon: 'icon-[mdi--content-save-move]',
-      label: t('pauseMenu.saveAndExit'),
-      onClick: saveAndExit,
-      testId: 'pause-save-exit',
-    },
+    // A linked game has no snapshots: every console would have to be saved and loaded at once
+    ...(linked
+      ? []
+      : [
+          {
+            icon: 'icon-[mdi--content-save-move]',
+            label: t('pauseMenu.saveAndExit'),
+            onClick: saveAndExit,
+            testId: 'pause-save-exit',
+          },
+        ]),
     {
       icon: 'icon-[mdi--exit-to-app]',
-      label: t('pauseMenu.exitWithoutSaving'),
+      // A linked game has no snapshot to leave unsaved: its own save is kept all the same
+      label: linked ? t('common.exit') : t('pauseMenu.exitWithoutSaving'),
       onClick: exitGame,
       testId: 'pause-exit-now',
     },
-    {
-      apart: true,
-      icon: 'icon-[mdi--restart]',
-      label: t('pauseMenu.restart'),
-      onClick: restart,
-      testId: 'pause-restart',
-    },
+    // Nor a restart: the other consoles would go on where they are
+    ...(linked
+      ? []
+      : [
+          {
+            apart: true,
+            icon: 'icon-[mdi--restart]',
+            label: t('pauseMenu.restart'),
+            onClick: restart,
+            testId: 'pause-restart',
+          },
+        ]),
   ]
 
   return (
@@ -177,10 +190,14 @@ export function GameOverlayContent() {
               settings: <GameOverlaySettings />,
               // A console with one controller has no place for a guest
               together:
-                emulator && resolveConsole(rom.platform, core).players > 1 ? <GameOverlayPlayTogether /> : undefined,
+                emulator && (linked || resolveConsole(rom.platform, core).players > 1) ? (
+                  <GameOverlayPlayTogether />
+                ) : undefined,
             }}
             players={sharing.stage === 'sharing' && sharing.guests.length > 0 ? sharing.guests.length + 1 : undefined}
             saveCount={states.length}
+            snapshots={!linked}
+            snapshotsNote={linked ? t('pauseMenu.linkedNoSnapshots') : undefined}
             title={goodcodes.rom}
             pausedBy={pausedBy}
             where='device'

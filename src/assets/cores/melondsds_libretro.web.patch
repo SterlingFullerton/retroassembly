@@ -1,0 +1,275 @@
+diff --git a/src/libretro/core/core.hpp b/src/libretro/core/core.hpp
+index 410cfa8..f75afae 100644
+--- a/src/libretro/core/core.hpp
++++ b/src/libretro/core/core.hpp
+@@ -99,6 +99,9 @@ namespace MelonDsDs {
+         bool MpActive() const noexcept;
+         void MpSetPeerConnected(bool connected) noexcept { _mpState.SetPeerConnected(connected); }
+         bool MpPeerConnected() const noexcept { return _mpState.PeerConnected(); }
++        void MpAddPeer(uint16_t id) noexcept { _mpState.AddPeer(id); }
++        void MpRemovePeer(uint16_t id) noexcept { _mpState.RemovePeer(id); }
++        size_t MpPeerCount() const noexcept { return _mpState.PeerCount(); }
+ 
+         void WriteNdsSave(std::span<const std::byte> savedata, uint32_t writeoffset, uint32_t writelen) noexcept;
+         void WriteGbaSave(std::span<const std::byte> savedata, uint32_t writeoffset, uint32_t writelen) noexcept;
+diff --git a/src/libretro/format.cpp b/src/libretro/format.cpp
+index 78ab324..fbd9f20 100644
+--- a/src/libretro/format.cpp
++++ b/src/libretro/format.cpp
+@@ -81,6 +81,7 @@ auto fmt::formatter<MelonDsDs::FormattedGLEnum>::format(MelonDsDs::FormattedGLEn
+ }
+ #endif
+ 
++#ifdef HAVE_NETWORKING_DIRECT_MODE
+ auto fmt::formatter<MelonDsDs::FormattedPCapFlags>::format(MelonDsDs::FormattedPCapFlags e, format_context& ctx) const -> decltype(ctx.out()) {
+     auto flags = static_cast<uint32_t>(e);
+ 
+@@ -118,6 +119,7 @@ auto fmt::formatter<MelonDsDs::FormattedPCapFlags>::format(MelonDsDs::FormattedP
+ 
+     return formatter<decltype(flagNames)>::format(flagNames, ctx);
+ }
++#endif
+ 
+ auto fmt::formatter<MelonDsDs::BiosType>::format(MelonDsDs::BiosType c, format_context& ctx) const -> decltype(ctx.out()) {
+     string_view name = "unknown";
+diff --git a/src/libretro/format.hpp b/src/libretro/format.hpp
+index 3eba224..ea2002d 100644
+--- a/src/libretro/format.hpp
++++ b/src/libretro/format.hpp
+@@ -44,10 +44,12 @@ namespace fmt {
+         auto format(MelonDsDs::FormattedGLEnum e, format_context& ctx) const -> decltype(ctx.out());
+     };
+ 
++#ifdef HAVE_NETWORKING_DIRECT_MODE
+     template<>
+     struct formatter<MelonDsDs::FormattedPCapFlags> : formatter<std::vector<string_view>> {
+         auto format(MelonDsDs::FormattedPCapFlags e, format_context& ctx) const -> decltype(ctx.out());
+     };
++#endif
+ 
+     template<>
+     struct formatter<MelonDsDs::BiosType> : formatter<std::string_view> {
+diff --git a/src/libretro/libretro.cpp b/src/libretro/libretro.cpp
+index 29a6116..a286270 100644
+--- a/src/libretro/libretro.cpp
++++ b/src/libretro/libretro.cpp
+@@ -14,6 +14,8 @@
+     with melonDS DS. If not, see http://www.gnu.org/licenses/.
+ */
+ 
++#include <map>
++#include <set>
+ #include "libretro.hpp"
+ 
+ // NOT UNUSED; GPU.h doesn't #include OpenGL, so I do it here.
+@@ -345,13 +347,13 @@ extern "C" void MelonDsDs::MpStopped() noexcept {
+ }
+ 
+ // The other console is there (again): taken, there being room for it
+-extern "C" bool MelonDsDs::MpConnected(uint16_t) noexcept {
+-    MelonDsDs::Core.MpSetPeerConnected(true);
++extern "C" bool MelonDsDs::MpConnected(uint16_t id) noexcept {
++    MelonDsDs::Core.MpAddPeer(id);
+     return true;
+ }
+ 
+-extern "C" void MelonDsDs::MpDisconnected(uint16_t) noexcept {
+-    MelonDsDs::Core.MpSetPeerConnected(false);
++extern "C" void MelonDsDs::MpDisconnected(uint16_t id) noexcept {
++    MelonDsDs::Core.MpRemovePeer(id);
+ }
+ 
+ int DeconstructPacket(u8 *data, u64 *timestamp, const std::optional<MelonDsDs::Packet> &o_p) {
+@@ -401,13 +403,23 @@ int Platform::MP_RecvHostPacket(u8* data, u64 * timestamp, void*) {
+     return DeconstructPacket(data, timestamp, o_p);
+ }
+ 
++// The AID each other console last answered with, by its client id: an empty reply carries no AID, but says that client
++// has answered
++static std::map<uint16_t, uint8_t> AidOfClient;
++
+ u16 Platform::MP_RecvReplies(u8* packets, u64 timestamp, u16 aidmask, void*) {
+     if(!MelonDsDs::Core.MpActive() || !MelonDsDs::Core.MpPeerConnected()) {
+         return 0;
+     }
+     u16 ret = 0;
+-    int loops = 0;
+-    while((ret & aidmask) != aidmask) {
++    // The clients that have answered, as AIDs, and as consoles. The wait ends once each client the command was for has
++    // answered, with a reply or an empty one, or each other console has (as melonDS's own multiplayer on one machine
++    // does, LocalMP), or a wait runs out. A console that isn't in the game never answers, so the AIDs decide: waiting
++    // for every console would hold the host for a whole wait on each command while one isn't in it, and the game's
++    // clients, kept waiting, give up on the host
++    u16 answeredAids = 0;
++    std::set<uint16_t> answered;
++    while (answered.size() < MelonDsDs::Core.MpPeerCount() && (answeredAids & aidmask) != aidmask) {
+         std::optional<MelonDsDs::Packet> o_p = MelonDsDs::Core.MpNextPacketBlock(MelonDsDs::MpState::Kind::Reply);
+         if(!o_p.has_value()) {
+             return ret;
+@@ -419,15 +431,16 @@ u16 Platform::MP_RecvReplies(u8* packets, u64 timestamp, u16 aidmask, void*) {
+         if(p.PacketType() != MelonDsDs::Packet::Type::Reply) {
+             continue;
+         }
+-        // A client with nothing to say still answers, with an empty reply and no AID (Wifi.cpp sends it). As melonDS's
+-        // own multiplayer on one machine does (LocalMP), any fresh reply means the client has answered: with two
+-        // consoles at most there's no other to wait for, so a missing AID ends the wait rather than running it out
++        // A client with nothing to say still answers, with an empty reply and no AID (Wifi.cpp sends it)
+         if (p.Aid() != 0 && p.Length() > 0) {
+             ret |= 1<<p.Aid();
++            answeredAids |= 1<<p.Aid();
++            AidOfClient[p.From()] = p.Aid();
+             memcpy(&packets[(p.Aid()-1)*1024], p.Data(), std::min(p.Length(), (uint64_t)1024));
++        } else if (auto known = AidOfClient.find(p.From()); known != AidOfClient.end()) {
++            answeredAids |= 1<<known->second;
+         }
+-        loops++;
+-        return ret;
++        answered.insert(p.From());
+     }
+     return ret;
+ }
+diff --git a/src/libretro/net/mp.cpp b/src/libretro/net/mp.cpp
+index f79ad90..e8d63f0 100644
+--- a/src/libretro/net/mp.cpp
++++ b/src/libretro/net/mp.cpp
+@@ -61,9 +61,21 @@ Packet Packet::parsePk(const void *buf, uint64_t len) {
+     return p;
+ }
+ 
++#ifdef __EMSCRIPTEN__
++// From the browser frontend (RetroArch's runloop.c): a clock both consoles' pages share, as each page's steady clock
++// counts from when that page opened; and a sleep until the page delivers a packet or the time given runs out, which
++// lets the page's event loop run, the way the other console's packets arrive while this one waits for them
++extern "C" double retro_web_netpacket_now_ms(void);
++extern "C" void retro_web_netpacket_wait(double ms);
++#endif
++
+ // The steady clock now, in nanoseconds
+ static uint64_t SteadyNow() noexcept {
++#ifdef __EMSCRIPTEN__
++    return (uint64_t)(retro_web_netpacket_now_ms() * 1000000.0);
++#else
+     return std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
++#endif
+ }
+ 
+ Packet::Packet(const void *data, uint64_t len, uint64_t timestamp, uint8_t aid, Packet::Type type) :
+@@ -116,6 +128,7 @@ void MpState::SetPollFn(retro_netpacket_poll_receive_t pollFn) noexcept {
+ void MpState::PacketReceived(const void *buf, size_t len, uint16_t client_id) noexcept {
+     retro_assert(IsReady());
+     Packet p = Packet::parsePk(buf, len);
++    p.SetFrom(client_id);
+     if(p.PacketType() == Packet::Type::Cmd) {
+         _hostId = client_id;
+         //retro::debug("Host client id is {}", client_id);
+@@ -151,6 +164,20 @@ std::optional<Packet> MpState::Take(Kind kind) noexcept {
+                 receivedHostPackets.pop();
+                 return p;
+             }
++            // Then another packet, but only one from the host (client id 0): with three consoles or more, one a client
++            // takes here from another client would be read as the host's, and lost to the read it was meant for
++            std::optional<Packet> found;
++            std::queue<Packet> rest;
++            while (!receivedPackets.empty()) {
++                if (!found && receivedPackets.front().From() == 0) {
++                    found = receivedPackets.front();
++                } else {
++                    rest.push(receivedPackets.front());
++                }
++                receivedPackets.pop();
++            }
++            receivedPackets = std::move(rest);
++            return found;
+         }
+         queue = &receivedPackets;
+     }
+@@ -194,6 +221,10 @@ std::optional<Packet> MpState::NextPacketBlock(Kind kind) noexcept {
+         if (std::optional<Packet> p = NextPacket(kind)) {
+             return p;
+         }
++#ifdef __EMSCRIPTEN__
++        auto left = std::chrono::duration<double, std::milli>(deadline - std::chrono::steady_clock::now()).count();
++        retro_web_netpacket_wait(left);
++#endif
+     } while (_peerConnected && std::chrono::steady_clock::now() < deadline);
+     if (kind == Kind::Host) {
+         _hostMissed = true;
+diff --git a/src/libretro/net/mp.hpp b/src/libretro/net/mp.hpp
+index 1102e5e..ace97b1 100644
+--- a/src/libretro/net/mp.hpp
++++ b/src/libretro/net/mp.hpp
+@@ -17,6 +17,7 @@
+ #include <chrono>
+ #include <cstdint>
+ #include <queue>
++#include <set>
+ #include <optional>
+ #include <vector>
+ #include <libretro.h>
+@@ -51,6 +52,9 @@ public:
+         return _data.size();
+     };
+     // When the other console sent it, by the steady clock: 0 for a packet made here
++    // The console it came from (the netpacket interface's client id): 0 for a packet made here
++    [[nodiscard]] uint16_t From() const noexcept { return _from; }
++    void SetFrom(uint16_t from) noexcept { _from = from; }
+     [[nodiscard]] uint64_t SentAt() const noexcept {
+         return _sentAt;
+     };
+@@ -58,6 +62,7 @@ public:
+     std::vector<uint8_t> ToBuf() const;
+ private:
+     uint64_t _sentAt = 0;
++    uint16_t _from = 0;
+     uint64_t _timestamp;
+     uint8_t _aid;
+     Packet::Type _type;
+@@ -82,9 +87,14 @@ public:
+     // Whether the other console is there, as the frontend tells it (the netpacket interface's connected and
+     // disconnected): while it isn't, nothing waits for it
+     void SetPeerConnected(bool connected) noexcept { _peerConnected = connected; }
++    // The other consoles a host has, as the frontend tells it: a host waits for a reply from each of them
++    void AddPeer(uint16_t id) noexcept { _peers.insert(id); _peerConnected = true; }
++    void RemovePeer(uint16_t id) noexcept { _peers.erase(id); _peerConnected = !_peers.empty(); }
++    size_t PeerCount() const noexcept { return _peers.empty() ? 1 : _peers.size(); }
+     bool PeerConnected() const noexcept { return _peerConnected; }
+ private:
+     bool _peerConnected = true;
++    std::set<uint16_t> _peers;
+     // A wait for a host packet ran out: until one arrives, a client looks for host packets without waiting for them,
+     // so a host that has paused or stopped costs it one wait, not one every tick
+     bool _hostMissed = false;
+diff --git a/src/libretro/net/net.cpp b/src/libretro/net/net.cpp
+index 0bc67e8..ff5a961 100644
+--- a/src/libretro/net/net.cpp
++++ b/src/libretro/net/net.cpp
+@@ -125,6 +125,7 @@ int MelonDsDs::NetState::RecvPacket(u8* data) noexcept
+     return _net.RecvPacket(data, 0);
+ }
+ 
++#ifdef HAVE_NETWORKING_DIRECT_MODE
+ vector<melonDS::AdapterData> MelonDsDs::NetState::GetAdapters() const noexcept
+ {
+     ZoneScopedN(TracyFunction);
+@@ -150,6 +151,7 @@ bool operator==(const melonDS::AdapterData& lhs, const melonDS::AdapterData& rhs
+         strncmp(lhs.DeviceName, rhs.DeviceName, sizeof(lhs.DeviceName)) == 0
+     ;
+ }
++#endif
+ 
+ void MelonDsDs::NetState::Apply(const CoreConfig& config) noexcept
+ {
+diff --git a/src/libretro/net/net.hpp b/src/libretro/net/net.hpp
+index e61880e..754afb4 100644
+--- a/src/libretro/net/net.hpp
++++ b/src/libretro/net/net.hpp
+@@ -48,7 +48,9 @@ namespace MelonDsDs
+ 
+         int SendPacket(std::span<std::byte> data) noexcept;
+         int RecvPacket(melonDS::u8* data) noexcept;
++#ifdef HAVE_NETWORKING_DIRECT_MODE
+         [[nodiscard]] std::vector<melonDS::AdapterData> GetAdapters() const noexcept;
++#endif
+         void Apply(const CoreConfig& config) noexcept;
+         [[nodiscard]] NetworkMode GetNetworkMode() const noexcept;
+     private:

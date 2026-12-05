@@ -1,0 +1,497 @@
+import { noop } from 'es-toolkit'
+import type { Nostalgist } from 'nostalgist'
+import type { HostOptions, SharedPause } from '../play-together.ts'
+// eslint-disable-next-line import/default -- Vite's address of the built script, not the module's own export
+import consoleFrameScript from './console-frame.ts?worker&url'
+import { createLinkHub, type Deliver, hostId, type LinkHub } from './hub.ts'
+import { type ConsoleFrameMessage, type FrameReply, getNetpacket, type LinkedModuleOptions } from './protocol.ts'
+import { pickConsole } from './seats.ts'
+
+// A linked DS game on this page: the host's own console runs here as any game does, with melonDS DS, and each other
+// console in a frame on an origin of its own (see origins.ts), shown small. Their packets pass through a hub here (see
+// hub.ts). A console is started when a friend is invited to it and shut down when they leave, so no console runs
+// unplayed. Pausing, resuming and exiting the host's game do the same to every console
+
+/** How a console is named to the others, by its id: also what its wireless address is made from */
+export function getConsoleNickname(id: number) {
+  return `Player${id + 1}`
+}
+
+/** What a console's emulator needs to be linked, besides its nickname, the host's included */
+export const linkedCoreOptions = { melonds_mac_address_mode: 'from-username' }
+
+interface LinkedGame {
+  bios: { content: Blob; fileName: string }[]
+  core: { js: Blob; wasm: Blob }
+  rom: { content: Blob; fileName: string }
+}
+
+/** What a friend's console tells the page about their connection */
+interface GuestListener {
+  onAsk?: (ask: 'pause' | 'resume') => void
+  onGuest: (connected: boolean) => void
+  onOffer: (offer: string) => void
+}
+
+interface ConsoleFrame {
+  /** How packets reach the console once its game has started */
+  deliver?: Deliver
+  element: HTMLIFrameElement
+  /** What's shown of the console: its frame, made small */
+  preview: HTMLElement
+  guest?: GuestListener
+  origin: string
+  ports: MessagePort[]
+  started: Promise<void>
+}
+
+interface LinkedSession {
+  /** How many consoles the game has, the host's among them */
+  count: number
+  /** Frames each console has run, by id, as last heard */
+  frames: Map<number, number>
+  hub: LinkHub
+  /** Presses or lets go of a button of console `id`, the host's included */
+  input: (id: number, button: string, down: boolean) => void
+  /** Sends console `id` a message, once its frame is up */
+  post: (id: number, message: ConsoleFrameMessage) => void
+  /** Consoles running or starting, by id */
+  running: () => Set<number>
+  /** Starts console `id` in its frame, unless it runs already; done once its game has started */
+  startConsole: (id: number) => Promise<void>
+  stop: () => void
+  /** Shuts console `id` down, and tells the host's console it left */
+  stopConsole: (id: number) => void
+  /** Lets the friend on console `id` go, once its save has gone to them; done then, or after a while regardless */
+  letGo: (id: number) => Promise<void>
+  /** Milliseconds each console has waited for the others' packets, by id, as last heard */
+  waits: Map<number, number>
+  /** Hears what console `id` says about its friend's connection, until it's shut down */
+  watchGuest: (id: number, listener: GuestListener) => void
+}
+
+/** The linked game being played, to be driven and watched from the console on the dev server */
+export function getLinkedSession() {
+  return session
+}
+
+let session: LinkedSession | undefined
+const listeners = new Set<() => void>()
+
+function announce() {
+  for (const listener of listeners) {
+    listener()
+  }
+}
+
+/** Whether a linked game is being played on this page */
+export function isLinked() {
+  return Boolean(session)
+}
+
+/** Calls `listener` as a linked game starts or ends, until the function it returns is called */
+export function subscribeLinked(listener: () => void) {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
+
+/**
+ * What the host's emulator is started with to be linked: its packets go to the hub of the linked game being started
+ * then. Given before the game starts, when there's no hub yet; packets sent before there is are dropped, as a DS
+ * dropping them would
+ */
+export function getHostModuleOptions() {
+  const options: LinkedModuleOptions = {
+    netpacketQueue: [],
+    onNetpacket(bytes, to) {
+      session?.hub.route(hostId, bytes, to)
+    },
+  }
+  return options
+}
+
+// How long a friend being let go has for their console's last save to reach them
+const letGoWithin = 3000
+
+// A DS's two screens, one above the other
+const dsWidth = 256
+const dsHeight = 384
+
+// The other consoles are shown small over the game, under its menus (the game's overlay is z-10), so they're kept running
+function makePreviews() {
+  const container = document.createElement('div')
+  container.dataset.linkedConsoles = ''
+  container.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:5;display:flex;gap:8px;pointer-events:none'
+  document.body.append(container)
+  return container
+}
+
+/**
+ * Links the host's console, which has just started, to `count` consoles in all, the others on `origins` in order. With
+ * `upfront` every other console starts now; otherwise each starts as a friend is invited to it (see hostLinkedGuest).
+ * Returns how to end them all, which exiting the host's game does
+ */
+export function startLinkedConsoles({
+  count,
+  game,
+  host,
+  origins,
+  retroarchConfig,
+  upfront = false,
+}: {
+  count: number
+  game: LinkedGame
+  host: Nostalgist
+  origins: readonly string[]
+  /** The settings every console shares, the controllers' among them; each is given its own nickname besides */
+  retroarchConfig: Record<string, unknown>
+  upfront?: boolean
+}) {
+  session?.stop()
+  const hostLink = getNetpacket(host.getEmscriptenModule())
+  const hub = createLinkHub({
+    onJoin: (id) => hostLink.connected(id),
+    onLeave: (id) => hostLink.disconnected(id),
+  })
+  const abortController = new AbortController()
+  const frameCounts = new Map<number, number>()
+  const waits = new Map<number, number>()
+  const container = makePreviews()
+  const frames = new Map<number, ConsoleFrame>()
+  // Friends being let go, by console: told when they've been
+  const lettingGo = new Map<number, () => void>()
+  // Each console's game starting, by id, until it has
+  const starting = new Map<number, { reject: (error: Error) => void; resolve: () => void }>()
+  // A path on the console's own origin: its frame loads the script from there, as the same file this page has
+  const script = new URL(consoleFrameScript, location.href)
+  const scriptPath = `${script.pathname}${script.search}`
+
+  hub.join(hostId, (bytes, from) => hostLink.receive(bytes, from))
+  hostLink.start(hostId)
+  // The host's console is told only of consoles that are there: netpacket_start tells it of the second
+  hostLink.disconnected(1)
+
+  function post(id: number, message: ConsoleFrameMessage, transfer: Transferable[] = []) {
+    const frame = frames.get(id)
+    frame?.element.contentWindow?.postMessage(message, frame.origin, transfer)
+  }
+
+  function startGame(id: number) {
+    const frame = frames.get(id)
+    if (!frame) {
+      return
+    }
+    const channel = new MessageChannel()
+    frame.ports.push(channel.port1)
+    channel.port1.addEventListener('message', ({ data }: MessageEvent<{ bytes: Uint8Array; to: number }>) => {
+      if (hub.ids().includes(id)) {
+        hub.route(id, data.bytes, data.to)
+      }
+    })
+    channel.port1.start()
+    frame.deliver = (bytes, from) => channel.port1.postMessage({ bytes, from }, [bytes.buffer])
+    // A console waiting for a friend is left out of the game until they're there, as a DS out of range would be: the
+    // host's console would otherwise count it among those it waits for, and wait in vain once one in the game leaves
+    if (upfront) {
+      hub.join(id, frame.deliver)
+    }
+    post(
+      id,
+      {
+        bios: game.bios,
+        core: game.core,
+        id,
+        retroarchConfig: { ...retroarchConfig, netplay_nickname: getConsoleNickname(id) },
+        retroarchCoreConfig: linkedCoreOptions,
+        rom: game.rom,
+        type: 'console-frame:start',
+      },
+      [channel.port2],
+    )
+  }
+
+  function stopConsole(id: number) {
+    const frame = frames.get(id)
+    if (!frame) {
+      return
+    }
+    frames.delete(id)
+    starting.get(id)?.reject(new Error(`Console ${id + 1} was shut down`))
+    starting.delete(id)
+    hub.leave(id)
+    for (const port of frame.ports) {
+      port.close()
+    }
+    frame.preview.remove()
+    frameCounts.delete(id)
+    waits.delete(id)
+  }
+
+  function startConsole(id: number) {
+    const running = frames.get(id)
+    if (running) {
+      return running.started
+    }
+    if (id < 1 || id >= count || id > origins.length) {
+      return Promise.reject(new Error(`No console ${id + 1}`))
+    }
+    const element = document.createElement('iframe')
+    const { origin } = new URL(origins[id - 1])
+    element.src = `${origin}/console-frame`
+    element.title = getConsoleNickname(id)
+    element.allow = 'autoplay'
+    // The frame is the DS's own size in device pixels, as the emulator draws as many pixels as its canvas covers and the
+    // friend is sent what it draws; it's shown at half the DS's size
+    const pixelRatio = globalThis.devicePixelRatio || 1
+    element.style.cssText = `position:absolute;left:0;top:0;width:${dsWidth / pixelRatio}px;height:${dsHeight / pixelRatio}px;border:0;transform-origin:0 0;transform:scale(${pixelRatio / 2})`
+    const preview = document.createElement('div')
+    preview.style.cssText = `position:relative;overflow:hidden;width:${dsWidth / 2}px;height:${dsHeight / 2}px;border:1px solid #fff4;border-radius:6px;background:#000;box-sizing:content-box`
+    preview.append(element)
+    const started = new Promise<void>((resolve, reject) => {
+      starting.set(id, { reject, resolve })
+    })
+    // Waited for by whoever started it; a console shut down before it started has nothing more to say
+    started.catch(noop)
+    frames.set(id, { element, origin, ports: [], preview, started })
+    container.append(preview)
+    return started
+  }
+
+  globalThis.addEventListener(
+    'message',
+    ({ data, origin, source }: MessageEvent<FrameReply>) => {
+      const found = [...frames].find(([, frame]) => frame.element.contentWindow === source && frame.origin === origin)
+      if (!found) {
+        return
+      }
+      const [id, frame] = found
+      switch (data?.type) {
+        case 'console-frame:ask':
+          frame.guest?.onAsk?.(data.ask)
+          break
+        case 'console-frame:failed':
+          console.warn(`Linked console ${id + 1} couldn't start`, data.message)
+          starting.get(id)?.reject(new Error(data.message))
+          stopConsole(id)
+          break
+        case 'console-frame:frames':
+          frameCounts.set(id, data.frames)
+          waits.set(id, data.waitMs)
+          break
+        case 'console-frame:guest-closed':
+          lettingGo.get(id)?.()
+          break
+        case 'console-frame:guest-state':
+          if (data.connected && frame.deliver) {
+            hub.join(id, frame.deliver)
+          }
+          frame.guest?.onGuest(data.connected)
+          break
+        case 'console-frame:loaded':
+          startGame(id)
+          break
+        case 'console-frame:offer':
+          frame.guest?.onOffer(data.offer)
+          break
+        case 'console-frame:ready':
+          post(id, { script: scriptPath, type: 'console-frame:load' })
+          break
+        case 'console-frame:started':
+          starting.get(id)?.resolve()
+          starting.delete(id)
+          // A game paused as the console started is paused there too
+          if (host.getStatus() === 'paused') {
+            post(id, { type: 'console-frame:pause' })
+          }
+          break
+      }
+    },
+    { signal: abortController.signal },
+  )
+
+  // The host's game paused or running, as its menu, the page being hidden or anything else leaves it: every console
+  // follows, rather than waiting on a host that doesn't answer
+  let hostStatus = host.getStatus()
+  const watch = setInterval(() => {
+    frameCounts.set(hostId, hostLink.frames())
+    waits.set(hostId, hostLink.waitMs())
+    const status = host.getStatus()
+    if (status === hostStatus) {
+      return
+    }
+    hostStatus = status
+    for (const id of frames.keys()) {
+      if (status === 'paused') {
+        post(id, { type: 'console-frame:pause' })
+      } else if (status === 'running') {
+        post(id, { type: 'console-frame:resume' })
+      }
+    }
+  }, 200)
+
+  function letGo(id: number) {
+    if (!frames.get(id)?.guest) {
+      return Promise.resolve()
+    }
+    return new Promise<void>((resolve) => {
+      const timer = setTimeout(done, letGoWithin)
+      function done() {
+        clearTimeout(timer)
+        lettingGo.delete(id)
+        resolve()
+      }
+      lettingGo.set(id, done)
+      post(id, { type: 'console-frame:guest-close' })
+    })
+  }
+
+  function stop() {
+    clearInterval(watch)
+    abortController.abort()
+    for (const id of frames.keys()) {
+      stopConsole(id)
+    }
+    container.remove()
+    if (session === current) {
+      session = undefined
+      announce()
+    }
+  }
+
+  function input(id: number, button: string, down: boolean) {
+    if (id === hostId) {
+      if (down) {
+        host.pressDown(button)
+      } else {
+        host.pressUp(button)
+      }
+      return
+    }
+    post(id, { button, down, type: 'console-frame:input' })
+  }
+
+  const current: LinkedSession = {
+    count,
+    frames: frameCounts,
+    hub,
+    input,
+    letGo,
+    post,
+    running: () => new Set(frames.keys()),
+    startConsole,
+    stop,
+    stopConsole,
+    waits,
+    watchGuest(id, listener) {
+      const frame = frames.get(id)
+      if (frame) {
+        frame.guest = listener
+      }
+    },
+  }
+  session = current
+  announce()
+  if (upfront) {
+    for (let id = 1; id < count; id += 1) {
+      // oxlint-disable-next-line typescript/no-floating-promises -- one that can't start says so in the log
+      startConsole(id)
+    }
+  }
+  return stop
+}
+
+/** Ends the linked game being played, if one is: its other consoles are shut down with their frames */
+export function stopLinkedConsoles() {
+  session?.stop()
+}
+
+/**
+ * Ends the linked game being played as its host leaves it: each friend is let go with their console's last save first
+ * (see console-frame.ts), then every console is shut down
+ */
+export async function finishLinkedConsoles() {
+  const ending = session
+  if (!ending) {
+    return
+  }
+  await Promise.all([...ending.running()].map((id) => ending.letGo(id)))
+  ending.stop()
+}
+
+/** How many friends a linked game being played has room for, besides the host: none when none is being played */
+export function getLinkedPlaces() {
+  return session ? session.count - 1 : 0
+}
+
+/** A friend leaving, or let go: their console's last save goes to them first, then it's shut down */
+async function letGoAndStop(linked: LinkedSession, id: number) {
+  await linked.letGo(id)
+  linked.stopConsole(id)
+}
+
+/**
+ * A friend's place in the linked game being played, for Play together to list and connect them to (see
+ * play-together-session.ts): the next free console, started for them, whose frame makes the connection their picture,
+ * sound and controls go over. The page only passes its offer and answer on. Closing it shuts the console down, and the
+ * game goes on for the others
+ */
+export function hostLinkedGuest(options: HostOptions) {
+  const linked = session
+  if (!linked) {
+    throw new Error('No linked game to join')
+  }
+  const id = pickConsole({
+    closed: options.closedPlaces?.() ?? new Set(),
+    count: linked.count,
+    inUse: linked.running(),
+  })
+  if (id === undefined) {
+    throw new Error('No console left to join')
+  }
+  let closed = false
+  // Started now, so it's in use for anyone invited next
+  const started = linked.startConsole(id)
+  return {
+    accept(answer: string) {
+      linked.post(id, { answer, type: 'console-frame:answer' })
+      return Promise.resolve()
+    },
+    close() {
+      if (closed) {
+        return
+      }
+      closed = true
+      // oxlint-disable-next-line typescript/no-floating-promises -- it can't fail
+      letGoAndStop(linked, id)
+    },
+    async offer() {
+      await started
+      return await new Promise<string>((resolve) => {
+        linked.watchGuest(id, {
+          onAsk: options.onAsk,
+          onGuest: (connected) => options.onGuest?.(connected, connected ? id + 1 : undefined),
+          onOffer: resolve,
+        })
+        linked.post(id, {
+          iceServers: options.iceServers ?? [],
+          reachableAt: options.reachableAt ?? '',
+          type: 'console-frame:guest',
+        })
+      })
+    },
+    // The host's game is never restarted in place while linked (see the pause menu): nothing to carry over
+    rebind: () => Promise.resolve(),
+    // A friend stays on their console: seats aren't swapped in a linked game
+    setPlayer: (player: number | undefined) => player === id + 1,
+    tellPause(pause: SharedPause) {
+      linked.post(id, { pause, type: 'console-frame:shared-pause' })
+    },
+  }
+}
+
+// On the dev server, the linked game can be driven and watched from the browser's console: linkedSession()
+if (import.meta.env.DEV && typeof globalThis.window === 'object') {
+  Reflect.set(globalThis, 'linkedSession', getLinkedSession)
+}

@@ -136,3 +136,15 @@ func TestSavesQuota(t *testing.T) {
 		}
 	}
 }
+
+func TestConsoleOrigins(t *testing.T) {
+	read := consoleOrigins(" https://DS1.games.example, https://ds2.games.example/ http://c3.localhost:8010 " +
+		"ftp://x.example https://ds4.games.example/path nonsense https://user@ds5.games.example https://ds6.games.example?a")
+	want := []string{"https://ds1.games.example", "https://ds2.games.example", "http://c3.localhost:8010"}
+	if strings.Join(read, " ") != strings.Join(want, " ") {
+		t.Errorf("read %v, want %v", read, want)
+	}
+	if len(consoleOrigins("")) != 0 {
+		t.Error("none set, some read")
+	}
+}

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Console</title>
+    <style>
+      html,
+      body {
+        background: #000;
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+      }
+    </style>
+  </head>
+  <body>
+    <script>
+      // One console of a linked DS game, in a frame of the game's page on an origin of its own, so the browser runs it in a
+      // process of its own (see src/emulator/linked-ds/). The page sends everything it needs: first the script that runs
+      // it, an address on this origin, then the game. Only the page that shows this frame is listened to
+      addEventListener('message', function load(event) {
+        var data = event.data
+        if (event.source !== parent || !data || data.type !== 'console-frame:load' || typeof data.script !== 'string') {
+          return
+        }
+        // Only a script on this origin: a path a browser reads as another site's (//host, /\\host) is refused
+        var url
+        try {
+          url = new URL(data.script, location.href)
+        } catch (error) {
+          return
+        }
+        if (url.origin !== location.origin) {
+          return
+        }
+        removeEventListener('message', load)
+        var script = document.createElement('script')
+        script.type = 'module'
+        script.src = url.href
+        document.head.append(script)
+      })
+      parent.postMessage({ type: 'console-frame:ready' }, '*')
+    </script>
+  </body>
+</html>

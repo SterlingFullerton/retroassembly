@@ -3,12 +3,16 @@ package web
 import (
 	"crypto/hmac"
 	"crypto/sha1"
+	"database/sql"
 	"encoding/base64"
+	"errors"
 	"net"
 	"net/http"
 	"strconv"
 	"time"
 
+	"retroassembly/server/internal/db"
+	"retroassembly/server/internal/failure"
 	"retroassembly/server/internal/library"
 	"retroassembly/server/internal/preference"
 	"retroassembly/server/internal/together"
@@ -43,8 +47,19 @@ func (s *Server) openInvitation(w http.ResponseWriter, r *http.Request, scope li
 		Offer:    check.String("offer", offer, present, 1),
 		Title:    check.String("title", title, titlePresent, 0),
 	}
+	rom, romPresent := object["rom"]
+	romID, _ := check.OptionalString("rom", rom, romPresent, 0, 64)
 	if check.Failed(w) {
 		return
+	}
+	// A console of a linked DS game, for the guest to bring their own save of its game to
+	if romID != "" {
+		game, err := s.libraryGame(r, scope, romID)
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+		invitation.Game = game
 	}
 	code, err := s.together.Open(scope.User.ID, invitation)
 	if err != nil {
@@ -64,7 +79,58 @@ func (s *Server) findInvitation(w http.ResponseWriter, r *http.Request, scope li
 		writeError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, invitation)
+	if invitation.Game == nil {
+		writeJSON(w, http.StatusOK, invitation)
+		return
+	}
+	// A console of a linked DS game: the guest's own copy of its game, whose save they bring, or none
+	own, err := s.ownCopy(r, scope, *invitation.Game)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, struct {
+		together.Invitation
+		Save linkedSave `json:"save"`
+	}{invitation, linkedSave{Rom: own}})
+}
+
+// linkedSave is what a guest joining a console of a linked DS game is told about their save of it: their own copy of
+// the game, whose save the console starts from and which keeps what they play, or none, to play from a blank save that
+// isn't kept
+type linkedSave struct {
+	Rom string `json:"rom,omitempty"`
+}
+
+var errNoSuchGame = failure.New(http.StatusNotFound, "No such game")
+
+// libraryGame is a game in the library, by its id
+func (s *Server) libraryGame(r *http.Request, scope library.Scope, rom string) (*together.Game, error) {
+	var game together.Game
+	err := scope.Database.QueryRowContext(r.Context(),
+		`SELECT file_id, file_name, platform FROM roms WHERE user_id = ? AND id = ? AND status = ? LIMIT 1`,
+		scope.LibraryOwnerID, rom, db.StatusNormal).Scan(&game.FileID, &game.FileName, &game.Platform)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, errNoSuchGame
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &game, nil
+}
+
+// ownCopy is a player's own copy of a game, as its friend joining a linked game finds it (see giveFriendSave): the same
+// file in the library, or one by the same name for the same console. "" for none
+func (s *Server) ownCopy(r *http.Request, scope library.Scope, game together.Game) (string, error) {
+	var rom string
+	err := scope.Database.QueryRowContext(r.Context(),
+		`SELECT id FROM roms WHERE user_id = ? AND status = ? AND platform = ? AND (file_id = ? OR file_name = ?)
+		ORDER BY file_id = ? DESC LIMIT 1`,
+		scope.LibraryOwnerID, db.StatusNormal, game.Platform, game.FileID, game.FileName, game.FileID).Scan(&rom)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return rom, err
 }
 
 func (s *Server) answerInvitation(w http.ResponseWriter, r *http.Request, scope library.Scope) {

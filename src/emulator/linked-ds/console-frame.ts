@@ -1,0 +1,270 @@
+import { Nostalgist } from 'nostalgist'
+// First, so the emulator's sound is tracked as it starts, for a friend's connection to take (see audio.ts)
+import { applyVolume, readLinkedGameSave, setHostSeat } from '../adapter.ts'
+import { hostGame } from '../play-together.ts'
+import { type ConsoleFrameMessage, type FrameReply, getNetpacket, type LinkedModuleOptions } from './protocol.ts'
+import { isBlankSave, isSameSave, openSaveLink, type SaveLink, type SaveMessage } from './save-link.ts'
+
+// One console of a linked DS game, after the host's: the script of the page a frame of the game's page shows, on an
+// origin of its own (see server/internal/web/console_frame.html). The game's page sends it everything (the emulator,
+// the game, its settings) and a port its packets go out and come in by; it needs nothing of its own, and no session.
+// A friend playing this console connects to it here, as a guest of Play together: the page passes the connection's
+// offer and answer between this frame and Play together's listing, and the picture, sound and controls go straight
+// between this console and the friend. So does the console's save, which is the friend's: their browser sends the one
+// it starts from, and keeps the console's in their account (see save-link.ts). The host's page never has it
+
+type StartMessage = Extract<ConsoleFrameMessage, { type: 'console-frame:start' }>
+
+let game: { message: StartMessage; port: MessagePort } | undefined
+let nostalgist: Nostalgist | undefined
+let netpacket: ReturnType<typeof getNetpacket> | undefined
+let queue: LinkedModuleOptions['netpacketQueue'] = []
+let paused = false
+let guest: ReturnType<typeof hostGame> | undefined
+let saveLink: SaveLink | undefined
+// Whether the friend's account keeps this console's save, and the last one sent to them
+let keep = false
+let sentSave: Uint8Array | undefined
+let watchSave: ReturnType<typeof setInterval> | undefined
+
+// How long a friend who's connected has to send the save the console starts from: one that doesn't, plays from blank
+const startSaveWithin = 8000
+// How often the console's save is read while a friend plays it, to send when it changed
+const saveEvery = 5000
+
+function reply(message: FrameReply) {
+  parent.postMessage(message, '*')
+}
+
+/** Starts the game, from `save` when there is one. Its canvas takes the last one's place */
+async function launch(save?: Uint8Array) {
+  if (!game) {
+    return
+  }
+  const { message, port } = game
+  const canvas = document.createElement('canvas')
+  canvas.style.cssText = 'display:block;width:100%;height:100%'
+  document.body.append(canvas)
+  queue = []
+  // Its own frames, run as soon as it can: they wait for the host's packets, so the host sets the pace
+  const moduleOptions: LinkedModuleOptions = {
+    framePacing: 'free',
+    netpacketQueue: queue,
+    onNetpacket(bytes, to) {
+      port.postMessage({ bytes, to }, [bytes.buffer])
+    },
+  }
+  // Said for the page as well: the emulator is built as a module, whose Module Nostalgist's pacing can't reach
+  Reflect.set(globalThis, 'nostalgistFramePacing', 'free')
+  const launched = await Nostalgist.launch({
+    bios: message.bios.map(({ content, fileName }) => ({ fileContent: content, fileName })),
+    core: 'melondsds',
+    element: canvas,
+    emscriptenModule: moduleOptions,
+    resolveCoreJs: () => message.core.js,
+    resolveCoreWasm: () => message.core.wasm,
+    respondToGlobalEvents: false,
+    retroarchConfig: message.retroarchConfig,
+    retroarchCoreConfig: message.retroarchCoreConfig,
+    rom: { fileContent: message.rom.content, fileName: message.rom.fileName },
+    // melonDS DS reads the DS save the frontend gives it as RetroArch's .srm: the plain save, as melonDS keeps it
+    sram: save ? new Blob([new Uint8Array(save)]) : undefined,
+  })
+  nostalgist = launched
+  netpacket = getNetpacket(launched.getEmscriptenModule())
+  netpacket.start(message.id)
+  if (paused) {
+    launched.pause()
+  }
+}
+
+async function start(message: StartMessage, port: MessagePort) {
+  game = { message, port }
+  // Heard by the friend playing it, not here: what they're sent is taken before the volume
+  applyVolume({ level: 0, muted: true })
+  port.addEventListener('message', ({ data }: MessageEvent<{ bytes: Uint8Array; from: number }>) => {
+    // Kept for the emulator to read until its link has started
+    if (!netpacket?.receive(data.bytes, data.from)) {
+      queue.push({ data: data.bytes, from: data.from })
+    }
+  })
+  port.start()
+  await launch()
+  setInterval(() => {
+    if (netpacket) {
+      reply({ frames: netpacket.frames(), type: 'console-frame:frames', waitMs: netpacket.waitMs() })
+    }
+  }, 1000)
+}
+
+/**
+ * Starts the game again from the friend's save. Before the console is linked, so no other console sees it go: the page
+ * links it once it's told the friend is here (see console-frame:guest-state). The friend's connection is moved to the
+ * new game before the last one is shut down, as it lets go of the last one's controller
+ */
+async function restartWith(save: Uint8Array) {
+  const last = nostalgist
+  if (!last) {
+    return
+  }
+  const lastCanvas = last.getCanvas()
+  await launch(save)
+  if (nostalgist && nostalgist !== last) {
+    setHostSeat(nostalgist, 1)
+    await guest?.rebind(nostalgist)
+  }
+  try {
+    last.exit({ removeCanvas: false })
+  } catch {
+    // Gone already
+  }
+  lastCanvas.remove()
+}
+
+/** Sends the friend the console's save, when it changed since the last one sent, or when they ask for it */
+function sendSave(asked = false) {
+  if (!keep || !nostalgist || !saveLink) {
+    return
+  }
+  const content = readLinkedGameSave(nostalgist)
+  if (!content || isBlankSave(content) || (!asked && isSameSave(content, sentSave))) {
+    return
+  }
+  if (saveLink?.send({ content, kind: 'save' })) {
+    sentSave = content
+  }
+}
+
+/** The save the friend's browser sends as they connect, or none for a blank one, or after a while without one */
+let startSave: Promise<Extract<SaveMessage, { kind: 'start' }> | undefined> = Promise.resolve(undefined)
+let gotStartSave: ((message: Extract<SaveMessage, { kind: 'start' }>) => void) | undefined
+
+function hearSave(message: SaveMessage) {
+  if (message.kind === 'start') {
+    gotStartSave?.(message)
+  } else if (message.kind === 'want') {
+    sendSave(true)
+  }
+}
+
+async function guestArrived() {
+  const timeout = new Promise<undefined>((resolve) => {
+    setTimeout(resolve, startSaveWithin)
+  })
+  const told = await Promise.race([startSave, timeout])
+  keep = Boolean(told?.keep)
+  sentSave = told?.content
+  if (told?.content) {
+    try {
+      await restartWith(told.content)
+    } catch (error) {
+      reply({ message: String(error), type: 'console-frame:failed' })
+      return
+    }
+  }
+  clearInterval(watchSave)
+  watchSave = setInterval(() => sendSave(), saveEvery)
+  reply({ connected: true, type: 'console-frame:guest-state' })
+}
+
+/** A connection for a friend to play this console over, as its first player: its offer goes back to the page */
+async function hostGuest(message: Extract<ConsoleFrameMessage, { type: 'console-frame:guest' }>) {
+  if (!nostalgist) {
+    return
+  }
+  closeGuest()
+  // The friend's controller is the console's first player: the seat a host would play from is moved out of the way,
+  // as no one plays this console here
+  setHostSeat(nostalgist, 1)
+  startSave = new Promise((resolve) => {
+    gotStartSave = resolve
+  })
+  guest = hostGame({
+    canvas: nostalgist.getCanvas(),
+    emulator: nostalgist,
+    iceServers: message.iceServers,
+    onAsk: (ask) => reply({ ask, type: 'console-frame:ask' }),
+    onGuest(connected) {
+      if (connected) {
+        // oxlint-disable-next-line typescript/no-floating-promises -- it answers for its own failures
+        guestArrived()
+      } else {
+        clearInterval(watchSave)
+        reply({ connected, type: 'console-frame:guest-state' })
+      }
+    },
+    places: 1,
+    reachableAt: message.reachableAt,
+  })
+  saveLink = openSaveLink(guest.connection, hearSave)
+  reply({ offer: await guest.offer(), type: 'console-frame:offer' })
+}
+
+function closeGuest() {
+  clearInterval(watchSave)
+  saveLink?.close()
+  saveLink = undefined
+  guest?.close()
+  guest = undefined
+  keep = false
+  sentSave = undefined
+}
+
+/** Lets the friend go: with the console's last save first, which their browser keeps */
+async function letGuestGo() {
+  sendSave()
+  await saveLink?.drained()
+  closeGuest()
+  reply({ type: 'console-frame:guest-closed' })
+}
+
+addEventListener('message', async (event: MessageEvent<ConsoleFrameMessage>) => {
+  if (event.source !== parent) {
+    return
+  }
+  const message = event.data
+  switch (message?.type) {
+    case 'console-frame:answer':
+      await guest?.accept(message.answer)
+      break
+    case 'console-frame:guest':
+      await hostGuest(message)
+      break
+    case 'console-frame:guest-close':
+      await letGuestGo()
+      break
+    case 'console-frame:shared-pause':
+      guest?.tellPause(message.pause)
+      break
+    case 'console-frame:input':
+      if (message.down) {
+        nostalgist?.pressDown(message.button)
+      } else {
+        nostalgist?.pressUp(message.button)
+      }
+      break
+    case 'console-frame:pause':
+      paused = true
+      nostalgist?.pause()
+      break
+    case 'console-frame:resume':
+      paused = false
+      nostalgist?.resume()
+      break
+    case 'console-frame:start': {
+      const [port] = event.ports
+      if (game || !port) {
+        return
+      }
+      try {
+        await start(message, port)
+        reply({ type: 'console-frame:started' })
+      } catch (error) {
+        reply({ message: String(error), type: 'console-frame:failed' })
+      }
+      break
+    }
+  }
+})
+
+reply({ type: 'console-frame:loaded' })

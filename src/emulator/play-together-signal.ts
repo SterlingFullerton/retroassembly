@@ -17,6 +17,10 @@ export interface Invitation {
   /** The host's offer */
   offer: string
   platform?: string
+  /** For a console of a linked DS game, the host's game, for the guest's own save of it (see emulator/linked-ds/) */
+  rom?: string
+  /** For a console of a linked DS game, as the guest finds it: their own copy of the game, if they have it */
+  save?: { rom?: string }
   /** The game's name */
   title: string
   /** A console of a linked pair on the server, which has no snapshots */

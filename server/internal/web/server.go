@@ -344,6 +344,8 @@ func (s *Server) Handler() (http.Handler, error) {
 	outer.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		redirect(w, "/library")
 	})
+	// A linked DS console's page, on one of CONSOLE_ORIGINS (see consoleFrame)
+	outer.HandleFunc("GET /console-frame", s.consoleFrame)
 	// Which build is running, so pages that are already open can tell the site has been updated under them
 	outer.HandleFunc("GET /build-version", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")

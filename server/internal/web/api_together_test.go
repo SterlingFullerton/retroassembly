@@ -119,3 +119,64 @@ func TestRelayLogins(t *testing.T) {
 		t.Fatalf("credential %q", relay.Credential)
 	}
 }
+
+// A console of a linked DS game takes the guest's own save of its game: the guest is told their copy of it, or none
+func TestLinkedConsoleSaves(t *testing.T) {
+	api := newAPI(t)
+	host := api.register(t, "host")
+	guest := api.register(t, "guest")
+	added := host.addGame("Kart (USA).nes")
+	invite := func(rom string) (int, string) {
+		var opened struct {
+			Code string `json:"code"`
+		}
+		answer := host.json(http.MethodPost, "/api/v1/play_together/invitations", map[string]string{
+			"controls": "nds", "core": "melondsds", "offer": "the offer", "platform": "nds", "rom": rom, "title": "Kart",
+		})
+		if answer.status != http.StatusOK {
+			return answer.status, ""
+		}
+		host.expectJSON(http.StatusOK, &opened, answer)
+		return answer.status, "/api/v1/play_together/invitations/" + opened.Code
+	}
+	type found struct {
+		Offer string `json:"offer"`
+		Save  *struct {
+			Rom string `json:"rom"`
+		} `json:"save"`
+	}
+
+	// A game not in the library isn't invited to
+	if status, _ := invite("missing"); status != http.StatusNotFound {
+		t.Fatalf("a missing game: %d", status)
+	}
+
+	_, path := invite(added.ID)
+	var withGame found
+	guest.expectJSON(http.StatusOK, &withGame, guest.get(path))
+	if withGame.Offer != "the offer" || withGame.Save == nil || withGame.Save.Rom != added.ID {
+		t.Fatalf("found %+v", withGame)
+	}
+	guest.expect(http.StatusOK, guest.json(http.MethodPost, path+"/answer", map[string]string{"answer": "the answer"}))
+
+	// The game gone from the library, the guest plays from a blank save
+	_, path = invite(added.ID)
+	host.expect(http.StatusOK, host.send(http.MethodDelete, "/api/v1/roms/"+added.ID, "", nil))
+	var withoutGame found
+	guest.expectJSON(http.StatusOK, &withoutGame, guest.get(path))
+	if withoutGame.Save == nil || withoutGame.Save.Rom != "" {
+		t.Fatalf("found %+v", withoutGame)
+	}
+
+	// Another game shared isn't a linked console: nothing about saves
+	var plain map[string]any
+	var opened struct {
+		Code string `json:"code"`
+	}
+	host.expectJSON(http.StatusOK, &opened, host.json(http.MethodPost, "/api/v1/play_together/invitations",
+		map[string]string{"controls": "nes", "offer": "o", "title": "Balloon Fight"}))
+	guest.expectJSON(http.StatusOK, &plain, guest.get("/api/v1/play_together/invitations/"+opened.Code))
+	if _, has := plain["save"]; has {
+		t.Fatalf("found %+v", plain)
+	}
+}

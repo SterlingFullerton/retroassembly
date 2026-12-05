@@ -139,6 +139,8 @@ export interface RomList {
 export interface CommonPageData {
   authMode: 'local' | 'oidc'
   cdnCache: boolean
+  /** Where linked DS consoles after the host's run, each in a frame (CONSOLE_ORIGINS): none leaves linked play off */
+  consoleOrigins: string[]
   currentUser: User
   detectedLanguage: string
   env: {

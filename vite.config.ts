@@ -89,6 +89,32 @@ function isolation() {
   return plugin
 }
 
+/**
+ * Answers a linked DS console's page as the Go server does in production (see server/internal/web/console_frame.go),
+ * from the same file: with Origin-Agent-Cluster, and shown in a frame by any page
+ */
+function consoleFrame() {
+  const page = path.resolve('server', 'internal', 'web', 'console_frame.html')
+  const plugin: Plugin = {
+    configureServer(server) {
+      server.middlewares.use((request, response, next) => {
+        if ((request.url ?? '').split('?')[0] !== '/console-frame') {
+          next()
+          return
+        }
+        response.setHeader('Cache-Control', 'no-cache')
+        response.setHeader('Content-Type', 'text/html; charset=UTF-8')
+        response.setHeader('Origin-Agent-Cluster', '?1')
+        // Any: the dev server is reached at [::1] as well, which frame-ancestors can't name
+        response.setHeader('Content-Security-Policy', 'frame-ancestors *')
+        response.end(fs.readFileSync(page))
+      })
+    },
+    name: 'retroassembly-console-frame',
+  }
+  return plugin
+}
+
 function serverInfo() {
   const plugin: Plugin = {
     configureServer(server) {
@@ -111,7 +137,14 @@ function serverInfo() {
 export default defineConfig(async (env) => {
   const envPort = getSetting('PORT')
   const port = envPort ? Math.trunc(Number(envPort)) || 8000 : 8000
-  const plugins = [tailwindcss({ optimize: false }), reactRouter(), [devtoolsJson()], serverInfo(), isolation()]
+  const plugins = [
+    tailwindcss({ optimize: false }),
+    reactRouter(),
+    [devtoolsJson()],
+    serverInfo(),
+    isolation(),
+    consoleFrame(),
+  ]
   const config: UserConfig = {
     build: { chunkSizeWarningLimit: 1024 },
     clearScreen: false,
@@ -136,6 +169,8 @@ export default defineConfig(async (env) => {
       // The stress tests' sources and builds (benchmarks/) aren't the app's: building one shouldn't reload the page
       watch: { ignored: ['**/benchmarks/**'] },
     },
+    // As modules, as they're started: a linked DS console's script is one too, loaded by its page (see consoleFrame)
+    worker: { format: 'es' },
   }
 
   // Only for the dev server: not for the preview server React Router starts to prerender the app while it builds,

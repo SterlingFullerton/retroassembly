@@ -38,6 +38,8 @@ interface PauseMenuProps {
   saveCount?: number
   /** Whether the game has snapshots to save and load: a linked console on the server has none */
   snapshots?: boolean
+  /** Why there are none, said where saving would be */
+  snapshotsNote?: string
   title: string
   /** Where the game runs: on this device, on the server, or a person's (`host`), joined as a guest */
   where: 'device' | 'guest' | 'server'
@@ -167,6 +169,7 @@ export function PauseMenu({
   players,
   saveCount,
   snapshots = true,
+  snapshotsNote,
   title,
   where,
 }: Readonly<PauseMenuProps>) {
@@ -397,6 +400,7 @@ export function PauseMenu({
                   />
                 </>
               ) : null}
+              {!snapshots && snapshotsNote ? <p className='px-3 py-1 text-sm text-white/60'>{snapshotsNote}</p> : null}
               <Divider />
               <PauseMenuItem
                 className='pause-item-controls'

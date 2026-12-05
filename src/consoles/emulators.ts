@@ -42,6 +42,13 @@ export const emulators = {
     saveFileType: 'sav',
     source: 'bundled',
   },
+  // Built for this fork, for DS games linked as by local wireless: every player's DS runs on the host's computer, one
+  // linked to the next through the page (see src/assets/cores/readme.md). Not offered for playing alone
+  melondsds: {
+    displayName: 'melonDS DS',
+    launch: { audioLatency: 160, heavy: true },
+    source: 'bundled',
+  },
   mgba: { displayName: 'mGBA', source: 'retroarch' },
   mupen64plus_next: {
     displayName: 'Mupen64Plus-Next',

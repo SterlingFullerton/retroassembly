@@ -8,16 +8,22 @@ Each zip's fingerprint is in `SHA256SUMS`, which a unit test checks, so a rebuil
 game service (`nas-games`) builds melonDS for the server from the same commit with a copy of `melonds_libretro.patch`
 (`nas-games/patches/melonds.patch`); the same test checks that the two patches and commits match.
 
-| Emulator           | Console              | Source                                                                                                                                                                                  |
-| ------------------ | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `a5200`            | Atari 5200           | [libretro/a5200](https://github.com/libretro/a5200) 40c6f2f                                                                                                                             |
-| `prosystem`        | Atari 7800           | [libretro/prosystem-libretro](https://github.com/libretro/prosystem-libretro) 8a88014                                                                                                   |
-| `stella2014`       | Atari 2600           | [libretro/stella2014-libretro](https://github.com/libretro/stella2014-libretro) 4a7da82                                                                                                 |
-| `mupen64plus_next` | Nintendo 64          | [libretro/mupen64plus-libretro-nx](https://github.com/libretro/mupen64plus-libretro-nx) f275caf, with `mupen64plus_next_libretro.patch` and `mupen64plus_next_libretro.retroarch.patch` |
-| `desmume`          | Nintendo DS          | [libretro/desmume](https://github.com/libretro/desmume) 95b4d79, with `desmume_libretro.patch` and `desmume2015_libretro.retroarch.patch`                                               |
-| `desmume2015`      | Nintendo DS          | [libretro/desmume2015](https://github.com/libretro/desmume2015) 422b688, with its patches                                                                                               |
-| `melonds`          | Nintendo DS          | [libretro/melonDS](https://github.com/libretro/melonDS) 4081e83, with `melonds_libretro.patch` and `desmume2015_libretro.retroarch.patch`                                               |
-| `ppsspp`           | PlayStation Portable | EmulatorJS's copy of PPSSPP fa917eb, with its patches; `ppsspp_assets.zip` holds its fonts and dialog graphics                                                                          |
+melonDS DS is for linked DS games: every player's DS runs on the host's computer, each in a frame of its own, and the
+page passes their wireless packets between them. It's built by `scripts/build-melondsds-web.sh` in
+retroassembly-custom-cores, whose readme describes the bridge (`netpacket_start`, `Module.onNetpacket`,
+`Module.netpacketReceive`): with Asyncify and C++ exceptions, against RetroArch's own libretro-common.
+
+| Emulator           | Console              | Source                                                                                                                                                                                                                |
+| ------------------ | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `a5200`            | Atari 5200           | [libretro/a5200](https://github.com/libretro/a5200) 40c6f2f                                                                                                                                                           |
+| `prosystem`        | Atari 7800           | [libretro/prosystem-libretro](https://github.com/libretro/prosystem-libretro) 8a88014                                                                                                                                 |
+| `stella2014`       | Atari 2600           | [libretro/stella2014-libretro](https://github.com/libretro/stella2014-libretro) 4a7da82                                                                                                                               |
+| `mupen64plus_next` | Nintendo 64          | [libretro/mupen64plus-libretro-nx](https://github.com/libretro/mupen64plus-libretro-nx) f275caf, with `mupen64plus_next_libretro.patch` and `mupen64plus_next_libretro.retroarch.patch`                               |
+| `desmume`          | Nintendo DS          | [libretro/desmume](https://github.com/libretro/desmume) 95b4d79, with `desmume_libretro.patch` and `desmume2015_libretro.retroarch.patch`                                                                             |
+| `desmume2015`      | Nintendo DS          | [libretro/desmume2015](https://github.com/libretro/desmume2015) 422b688, with its patches                                                                                                                             |
+| `melonds`          | Nintendo DS          | [libretro/melonDS](https://github.com/libretro/melonDS) 4081e83, with `melonds_libretro.patch` and `desmume2015_libretro.retroarch.patch`                                                                             |
+| `melondsds`        | Nintendo DS, linked  | [JesseTG/melonds-ds](https://github.com/JesseTG/melonds-ds) f394adb, with `melondsds_libretro.patch`, `melondsds_libretro.web.patch`, `melondsds_libretro.retroarch.patch` and `desmume2015_libretro.retroarch.patch` |
+| `ppsspp`           | PlayStation Portable | EmulatorJS's copy of PPSSPP fa917eb, with its patches; `ppsspp_assets.zip` holds its fonts and dialog graphics                                                                                                        |
 
 The emulators for every other console are RetroArch's official ones, packed from libretro's build server by
 `scripts/retroarch-cores.ts`.

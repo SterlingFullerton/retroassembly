@@ -137,6 +137,25 @@ export function readGameSave(emulator: Nostalgist) {
   } catch {}
 }
 
+// RetroArch's own function that writes the game's save out, as Nostalgist's command runs it
+const saveFilesFunction = '_cmd_savefiles'
+
+/**
+ * Reads the game's own save as the game has it now, for melonDS DS linked to other consoles. It spends most of each
+ * frame waiting for their packets, part-way through the frame, where readGameSave()'s command would wait for the frame
+ * to finish and rarely run. The command is run there all the same: unlike the N64's pause, a wait for packets carries
+ * on by itself, and writing the save out runs none of the emulator
+ */
+export function readLinkedGameSave(emulator: Nostalgist) {
+  const fs = emulator.getEmscriptenFS()
+  const inner = getInner(emulator)
+  const { Module } = emulator.getEmscripten() as { Module: Record<string, (() => void) | undefined> }
+  try {
+    Module[saveFilesFunction]?.()
+    return new Uint8Array(fs.readFile(inner.sramFilePath) as Uint8Array)
+  } catch {}
+}
+
 // Where RetroArch keeps saves and system files, in the emulator's file system
 const savesDirectory = '/home/web_user/retroarch/userdata/saves'
 const systemDirectory = '/home/web_user/retroarch/userdata/system'

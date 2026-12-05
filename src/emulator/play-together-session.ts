@@ -34,13 +34,20 @@ export interface ShareOptions {
   places: number
   /** Has the host play from a seat, counting from 0: the emulator then reads their controls there (see setHostSeat) */
   seatHost?: (emulator: Nostalgist, place: number) => boolean
+  /**
+   * Hosts each guest some other way than with this page's emulator: a linked DS game gives each guest a console of
+   * their own, whose frame makes the connection (see emulator/linked-ds/). The player told is the guest's seat
+   */
+  hostGuest?: (options: HostOptions) => Host
+  /** For a linked DS game, the game in the library: each guest brings their own save of it (see emulator/linked-ds/) */
+  rom?: string
   title: string
 }
 
-type Host = Pick<
-  ReturnType<typeof hostGame>,
-  'accept' | 'close' | 'connection' | 'offer' | 'rebind' | 'setPlayer' | 'tellPause'
->
+/** The host's side of one guest's connection. One made elsewhere (see hostGuest) has no connection here to read */
+type Host = Pick<ReturnType<typeof hostGame>, 'accept' | 'close' | 'offer' | 'rebind' | 'setPlayer' | 'tellPause'> & {
+  connection?: RTCPeerConnection
+}
 
 /** What sharing is made of, given apart so it can be tried without a network or an emulator */
 export interface SharingParts {
@@ -112,8 +119,10 @@ export function createSharing(parts: SharingParts) {
     controls,
     core,
     emulator: first,
+    hostGuest = parts.hostGame,
     places,
     platform,
+    rom,
     seatHost = setHostSeat,
     title,
   }: ShareOptions) {
@@ -165,7 +174,7 @@ export function createSharing(parts: SharingParts) {
       if (stopped) {
         return
       }
-      connections = joined.map(({ host }) => host.connection)
+      connections = joined.flatMap(({ host }) => (host.connection ? [host.connection] : []))
       const guests = joined
         .map(({ guest, player }) => ({ guest, player }))
         .toSorted((one, other) => one.player - other.player)
@@ -315,61 +324,73 @@ export function createSharing(parts: SharingParts) {
       }
       inviting = true
       let guest: string | undefined
-      const host = parts.hostGame({
-        canvas: emulator.getCanvas(),
-        // The seats the host closed, by their place among the emulator's controllers, which the guest isn't given
-        closedPlaces: () => new Set([...closed].map((seat) => seat - 1)),
-        emulator,
-        iceServers: waysIn.iceServers,
-        onAsk(ask) {
-          if (!stopped) {
-            for (const listener of askListeners) {
-              listener(ask, guest)
+      let host: Host
+      try {
+        host = hostGuest({
+          canvas: emulator.getCanvas(),
+          // The seats the host closed, by their place among the emulator's controllers, which the guest isn't given
+          closedPlaces: () => new Set([...closed].map((seat) => seat - 1)),
+          emulator,
+          iceServers: waysIn.iceServers,
+          onAsk(ask) {
+            if (!stopped) {
+              for (const listener of askListeners) {
+                listener(ask, guest)
+              }
             }
-          }
-        },
-        onGuest(connected, player) {
-          if (stopped) {
-            return
-          }
-          if (connected && player) {
-            pendingHost = undefined
-            joined.push({ guest, host, player })
-            // A guest joining a paused game sees it so
-            host.tellPause(pause)
-            unlist()
+          },
+          onGuest(connected, player) {
+            if (stopped) {
+              return
+            }
+            if (connected && player) {
+              pendingHost = undefined
+              joined.push({ guest, host, player })
+              // A guest joining a paused game sees it so
+              host.tellPause(pause)
+              unlist()
+              show()
+              // oxlint-disable-next-line typescript/no-floating-promises -- it answers for its own failures
+              inviteAnother()
+              return
+            }
+            letGo(host)
+            const index = joined.findIndex((each) => each.host === host)
+            if (index === -1) {
+              // The guest answered but their device couldn't reach this one, or there's no controller left for them
+              unlist()
+              if (joined.length === 0) {
+                fail()
+                return
+              }
+              if (connected) {
+                room = joined.length
+              }
+            } else {
+              // A guest who leaves gives up their place, and the game is listed again. The last to leave ends the sharing
+              joined.splice(index, 1)
+              if (joined.length === 0) {
+                stopSharing()
+                return
+              }
+            }
             show()
             // oxlint-disable-next-line typescript/no-floating-promises -- it answers for its own failures
             inviteAnother()
-            return
-          }
-          letGo(host)
-          const index = joined.findIndex((each) => each.host === host)
-          if (index === -1) {
-            // The guest answered but their device couldn't reach this one, or there's no controller left for them
-            unlist()
-            if (joined.length === 0) {
-              fail()
-              return
-            }
-            if (connected) {
-              room = joined.length
-            }
-          } else {
-            // A guest who leaves gives up their place, and the game is listed again. The last to leave ends the sharing
-            joined.splice(index, 1)
-            if (joined.length === 0) {
-              stopSharing()
-              return
-            }
-          }
+          },
+          places: room,
+          reachableAt: waysIn.address,
+        })
+      } catch {
+        // No guest can be hosted now, as in a linked game with no console left: nothing is listed
+        inviting = false
+        if (joined.length === 0) {
+          fail()
+        } else {
           show()
-          // oxlint-disable-next-line typescript/no-floating-promises -- it answers for its own failures
-          inviteAnother()
-        },
-        places: room,
-        reachableAt: waysIn.address,
-      })
+        }
+        return
+      }
       hosts.add(host)
       pendingHost = host
       try {
@@ -377,7 +398,7 @@ export function createSharing(parts: SharingParts) {
         if (stopped) {
           return
         }
-        const made = await parts.invite({ controls, core, offer, platform, title })
+        const made = await parts.invite({ controls, core, offer, platform, rom, title })
         listing = made
         if (stopped) {
           await made.withdraw()

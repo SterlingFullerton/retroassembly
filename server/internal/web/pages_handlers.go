@@ -76,7 +76,12 @@ func (s *Server) commonPageData(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	data := obj("authMode", s.authMode, "cdnCache", s.config.CDNCache)
+	// Where linked DS consoles run, each in a frame on one of these origins; none leaves linked play off
+	consoleOrigins := s.config.ConsoleOrigins
+	if consoleOrigins == nil {
+		consoleOrigins = []string{}
+	}
+	data := obj("authMode", s.authMode, "cdnCache", s.config.CDNCache, "consoleOrigins", consoleOrigins)
 	if current.user != nil {
 		data = append(data, library.Field{Key: "currentUser", Value: current.user})
 	}

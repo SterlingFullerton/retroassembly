@@ -100,6 +100,11 @@
       "displayName": "melonDS",
       "url": "/cores/retroarch-1.22.2/melonds_libretro.zip"
     },
+    "melondsds": {
+      "bundled": true,
+      "displayName": "melonDS DS",
+      "url": "/cores/retroarch-1.22.2/melondsds_libretro.zip"
+    },
     "mgba": {
       "bundled": false,
       "displayName": "mGBA",

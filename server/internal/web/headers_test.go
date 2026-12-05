@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -64,6 +65,34 @@ func TestFrameAncestors(t *testing.T) {
 		header := recorder.Header()
 		if header.Get("Content-Security-Policy") != test.csp || header.Get("X-Frame-Options") != test.frameOptions {
 			t.Errorf("%q: %q, %q", test.setting, header.Get("Content-Security-Policy"), header.Get("X-Frame-Options"))
+		}
+	}
+}
+
+// A linked console's page asks for a process of its own, and may be shown only by the site its origin is a subdomain of
+func TestConsoleFrame(t *testing.T) {
+	for _, test := range []struct{ setting, address, forwardedProto, csp string }{
+		{"", "http://ds1.games.example/console-frame", "https",
+			"frame-ancestors https://games.example https://*.games.example"},
+		{"", "http://c1.localhost:8010/console-frame", "", "frame-ancestors http://localhost:8010 http://*.localhost:8010"},
+		{"", "http://192.168.2.16:8000/console-frame", "", "frame-ancestors 'self'"},
+		{"", "http://localhost:8000/console-frame", "", "frame-ancestors 'self'"},
+		{"https://play.example", "http://ds1.games.example/console-frame", "", "frame-ancestors https://play.example"},
+	} {
+		s := &Server{}
+		s.config.ConsoleFrameAncestors = test.setting
+		request := httptest.NewRequest(http.MethodGet, test.address, nil)
+		if test.forwardedProto != "" {
+			request.Header.Set("X-Forwarded-Proto", test.forwardedProto)
+		}
+		recorder := httptest.NewRecorder()
+		s.consoleFrame(recorder, request)
+		header := recorder.Header()
+		if header.Get("Origin-Agent-Cluster") != "?1" || header.Get("Content-Security-Policy") != test.csp {
+			t.Errorf("%s: %q, %q", test.address, header.Get("Origin-Agent-Cluster"), header.Get("Content-Security-Policy"))
+		}
+		if !strings.Contains(recorder.Body.String(), "console-frame:ready") {
+			t.Errorf("%s: not the console's page", test.address)
 		}
 	}
 }

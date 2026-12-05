@@ -8,6 +8,7 @@ import { goesFullscreen } from '#@/constants/preference.ts'
 import { followVolume } from '#@/emulator/audio.ts'
 import { getPictureLayout, type PictureArea } from '#@/emulator/game-picture.ts'
 import { guestLookStyle } from '#@/emulator/guest-look.ts'
+import { bringOwnSave } from '#@/emulator/linked-ds/own-save.ts'
 import { failureWordsFor, isGameGone, isNASCode, stopNASGame } from '#@/emulator/nas-games.ts'
 import { connectGuestOnScreenGamepad } from '#@/emulator/on-screen-gamepad.ts'
 import { findInvitation, getWaysIn, listOpenGames, type OpenGame } from '#@/emulator/play-together-signal.ts'
@@ -228,6 +229,20 @@ export default function JoinPage() {
 
   // For what outlives a render: the loop that sends the controller, and the listeners
   const latest = useRef({ menuOpen, onNAS, players: 0 })
+  // A console of a linked DS game: the friend's own save of the game goes to it, and its save comes back to their
+  // account (see emulator/linked-ds/own-save.ts)
+  const ownSave = useRef<ReturnType<typeof bringOwnSave> | undefined>(undefined)
+  const startOwnSave = useEffectEvent((connection: RTCPeerConnection, save: { rom?: string }) => {
+    const bringing = bringOwnSave(connection, { ownCore: preference.emulator.platform.nds?.core, rom: save.rom })
+    ownSave.current = bringing
+    // oxlint-disable-next-line typescript/no-floating-promises -- it can't fail
+    sayIfNotKept(bringing.kept)
+  })
+  async function sayIfNotKept(kept: Promise<boolean>) {
+    if (!(await kept)) {
+      notify(t('join.saveNotKept'), { tone: 'info' })
+    }
+  }
   const gamepadMappings = useRef(preference.input.gamepadMappings)
   useEffect(() => {
     latest.current = { menuOpen, onNAS, players: nasNumbers?.players ?? 0 }
@@ -507,6 +522,9 @@ export default function JoinPage() {
       }
       sendCommand.current = session.sendCommand
       ask.current = session.ask
+      if (joining.invitation.save) {
+        startOwnSave(session.connection, joining.invitation.save)
+      }
       const { connection } = session
       connection.addEventListener('connectionstatechange', () => {
         if (closed) {
@@ -599,6 +617,7 @@ export default function JoinPage() {
       setStartBlocked(false)
       sendCommand.current = undefined
       sendNow.current = undefined
+      ownSave.current = undefined
       setConnection(undefined)
       setNASNumbers(undefined)
       setTrouble(false)
@@ -895,6 +914,8 @@ export default function JoinPage() {
 
   // Leaving with the menu open lets the game go on for the others first
   async function leave() {
+    // A linked DS console's last save comes to this account first
+    await ownSave.current?.finish()
     if (onNAS && menuOpen) {
       sendCommand.current?.('resume')
       await delay(100)

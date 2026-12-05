@@ -1,5 +1,5 @@
 diff --git a/dist/nostalgist.js b/dist/nostalgist.js
-index b5b7d3d8d52d95e3beb1234f8202dec2b5985412..13d434ef2394068f60f79a8cefe3522938f087e7 100644
+index b5b7d3d8d52d95e3beb1234f8202dec2b5985412..b11f2ccc118fc7d878ed1d1f76914fe8624fc2b0 100644
 --- a/dist/nostalgist.js
 +++ b/dist/nostalgist.js
 @@ -951,6 +951,9 @@ var ResolvableFile = class ResolvableFile {
@@ -31,7 +31,16 @@ index b5b7d3d8d52d95e3beb1234f8202dec2b5985412..13d434ef2394068f60f79a8cefe35229
  	}
  };
  //#endregion
-@@ -2270,7 +2277,30 @@ function isEsmScript(js) {
+@@ -1690,6 +1697,8 @@ const coreInfoMap = {
+ 		savestate: true
+ 	},
+ 	melonds: { corename: "melonDS" },
++	// melonDS DS, built for this fork for linked games: RetroArch keeps its saves under its own name
++	melondsds: { corename: "melonDS DS" },
+ 	mesen: {
+ 		cheats: true,
+ 		corename: "Mesen",
+@@ -2270,7 +2279,50 @@ function isEsmScript(js) {
  async function patchCoreJs({ js, name }) {
  	let jsContent = await js.getText();
  	name = name.replaceAll("-", "_");
@@ -53,16 +62,36 @@ index b5b7d3d8d52d95e3beb1234f8202dec2b5985412..13d434ef2394068f60f79a8cefe35229
 +        // than a frame, as after a pause, starts the count again rather than running frames back to back to catch up
 +        const __nostalgistFrameTime = 1000 / 60;
 +        let __nostalgistFrameDue = 0;
-+        const requestAnimationFrame = (callback) => globalThis.requestAnimationFrame(function __nostalgistPaced(now) {
-+          if (now - __nostalgistFrameDue > __nostalgistFrameTime) __nostalgistFrameDue = now;
-+          if (now + 2 < __nostalgistFrameDue) return globalThis.requestAnimationFrame(__nostalgistPaced);
-+          __nostalgistFrameDue += __nostalgistFrameTime;
-+          callback(now);
-+        });
++        // Requests made while one is waiting share it, so a frame is run, and counted, once. An emulator built with
++        // Asyncify (melonDS DS for linked DS games) asks again each time it wakes from a wait, and each request counted
++        // alone put the next frame a further 1/60 s off, until the game stopped
++        let __nostalgistWaiting = null;
++        const __nostalgistRun = (now) => {
++          const callbacks = __nostalgistWaiting;
++          __nostalgistWaiting = null;
++          for (const each of callbacks) each(now);
++        };
++        const requestAnimationFrame = (callback) => {
++          if (__nostalgistWaiting) {
++            __nostalgistWaiting.push(callback);
++            return 0;
++          }
++          __nostalgistWaiting = [callback];
++          // Free-running (Module.framePacing 'free'): the next frame runs as soon as it can. For a linked DS console other
++          // than the host's, whose frames wait for the host's packets, so the host's console sets the pace. Module is only
++          // in reach here for an emulator built as a plain script; a page with one emulator may say so for any, globally
++          if ((typeof Module === 'object' && Module?.framePacing === 'free') || globalThis.nostalgistFramePacing === 'free') return setTimeout(() => __nostalgistRun(performance.now()), 0);
++          return globalThis.requestAnimationFrame(function __nostalgistPaced(now) {
++            if (now - __nostalgistFrameDue > __nostalgistFrameTime) __nostalgistFrameDue = now;
++            if (now + 2 < __nostalgistFrameDue) return globalThis.requestAnimationFrame(__nostalgistPaced);
++            __nostalgistFrameDue += __nostalgistFrameTime;
++            __nostalgistRun(now);
++          });
++        };
          ${jsContent};
          Module.FS = FS;
          Module.PATH = PATH;
-@@ -2280,20 +2310,53 @@ async function patchCoreJs({ js, name }) {
+@@ -2280,20 +2332,73 @@ async function patchCoreJs({ js, name }) {
            Browser: typeof Browser === 'undefined' ? null: Browser,
            JSEvents,
            Module,
@@ -90,12 +119,32 @@ index b5b7d3d8d52d95e3beb1234f8202dec2b5985412..13d434ef2394068f60f79a8cefe35229
 +        // than a frame, as after a pause, starts the count again rather than running frames back to back to catch up
 +        const __nostalgistFrameTime = 1000 / 60;
 +        let __nostalgistFrameDue = 0;
-+        const requestAnimationFrame = (callback) => globalThis.requestAnimationFrame(function __nostalgistPaced(now) {
-+          if (now - __nostalgistFrameDue > __nostalgistFrameTime) __nostalgistFrameDue = now;
-+          if (now + 2 < __nostalgistFrameDue) return globalThis.requestAnimationFrame(__nostalgistPaced);
-+          __nostalgistFrameDue += __nostalgistFrameTime;
-+          callback(now);
-+        });
++        // Requests made while one is waiting share it, so a frame is run, and counted, once. An emulator built with
++        // Asyncify (melonDS DS for linked DS games) asks again each time it wakes from a wait, and each request counted
++        // alone put the next frame a further 1/60 s off, until the game stopped
++        let __nostalgistWaiting = null;
++        const __nostalgistRun = (now) => {
++          const callbacks = __nostalgistWaiting;
++          __nostalgistWaiting = null;
++          for (const each of callbacks) each(now);
++        };
++        const requestAnimationFrame = (callback) => {
++          if (__nostalgistWaiting) {
++            __nostalgistWaiting.push(callback);
++            return 0;
++          }
++          __nostalgistWaiting = [callback];
++          // Free-running (Module.framePacing 'free'): the next frame runs as soon as it can. For a linked DS console other
++          // than the host's, whose frames wait for the host's packets, so the host's console sets the pace. Module is only
++          // in reach here for an emulator built as a plain script; a page with one emulator may say so for any, globally
++          if ((typeof Module === 'object' && Module?.framePacing === 'free') || globalThis.nostalgistFramePacing === 'free') return setTimeout(() => __nostalgistRun(performance.now()), 0);
++          return globalThis.requestAnimationFrame(function __nostalgistPaced(now) {
++            if (now - __nostalgistFrameDue > __nostalgistFrameTime) __nostalgistFrameDue = now;
++            if (now + 2 < __nostalgistFrameDue) return globalThis.requestAnimationFrame(__nostalgistPaced);
++            __nostalgistFrameDue += __nostalgistFrameTime;
++            __nostalgistRun(now);
++          });
++        };
 +        ${jsContent.replace("var setImmediate", "").replace("readyPromiseResolve(Module)", `readyPromiseResolve({
            AL: typeof AL === 'undefined' ? null: AL,
            Browser: typeof Browser === 'undefined' ? null: Browser,
@@ -119,7 +168,7 @@ index b5b7d3d8d52d95e3beb1234f8202dec2b5985412..13d434ef2394068f60f79a8cefe35229
            ...Module,
          }));`)};
      export function getEmscripten({ Module }) {
-@@ -2416,6 +2479,13 @@ var EmulatorFileSystem = class EmulatorFileSystem {
+@@ -2416,6 +2521,13 @@ var EmulatorFileSystem = class EmulatorFileSystem {
  		const directory = path$1.dirname(filePath);
  		const fileName = path$1.basename(filePath);
  		const buffer = await (await ResolvableFile.create(fileContent)).getUint8Array();
@@ -133,7 +182,7 @@ index b5b7d3d8d52d95e3beb1234f8202dec2b5985412..13d434ef2394068f60f79a8cefe35229
  		FS.createDataFile("/", fileName, buffer, true, false);
  		const encoding = "binary";
  		const data = this.readFile(fileName, encoding);
-@@ -2526,8 +2596,14 @@ var Emulator = class {
+@@ -2526,8 +2638,14 @@ var Emulator = class {
  		this.options.cheats.push(normalizeCheat(cheat));
  		return this.syncCheats();
  	}
@@ -150,7 +199,7 @@ index b5b7d3d8d52d95e3beb1234f8202dec2b5985412..13d434ef2394068f60f79a8cefe35229
  		Module[command]?.();
  	}
  	clearCheats() {
-@@ -2540,10 +2616,31 @@ var Emulator = class {
+@@ -2540,10 +2658,31 @@ var Emulator = class {
  		return this.setCheatsEnabled(target, true);
  	}
  	exit(statusCode = 0) {
@@ -183,7 +232,7 @@ index b5b7d3d8d52d95e3beb1234f8202dec2b5985412..13d434ef2394068f60f79a8cefe35229
  		JSEvents.removeAllEventListeners();
  		this.removeGlobalDOMEventListeners();
  		if (this.blobUrlWasm !== void 0) {
-@@ -2556,6 +2653,12 @@ var Emulator = class {
+@@ -2556,6 +2695,12 @@ var Emulator = class {
  		}
  		uninstallSetImmediatePolyfill();
  		this.gameStatus = "terminated";
@@ -196,7 +245,7 @@ index b5b7d3d8d52d95e3beb1234f8202dec2b5985412..13d434ef2394068f60f79a8cefe35229
  	}
  	getCheats() {
  		return this.options.cheats.map((cheat) => ({ ...cheat }));
-@@ -2794,20 +2897,20 @@ var Emulator = class {
+@@ -2794,20 +2939,20 @@ var Emulator = class {
  		this.updateKeyboardEventHandlers();
  		if (this.enabledCheats.length > 0) this.syncCheats();
  	}

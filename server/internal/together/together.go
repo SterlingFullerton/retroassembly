@@ -57,6 +57,16 @@ type Invitation struct {
 	// A game on the server that the player looking it up started, so they get its starter's menu however they came back
 	// to it. Never taken from a person's own invitation
 	StartedHere bool `json:"startedHere,omitempty"`
+	// The game of a console of a linked DS game, as the host's library has it: the guest's own save of it is the one
+	// the console plays with (see the web package). Not sent as it is
+	Game *Game `json:"-"`
+}
+
+// Game is a game in a library, by its file: what a guest's own copy of it is found by
+type Game struct {
+	FileID   string
+	FileName string
+	Platform string
 }
 
 // Listing is a game shown to everyone signed in: what it is, whose, and the code that joins it

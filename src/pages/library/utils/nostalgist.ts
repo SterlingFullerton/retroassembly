@@ -53,6 +53,11 @@ async function extractCore(core: string) {
   return result as { js: Blob; wasm: Blob }
 }
 
+/** An emulator's files, as the player is given them: a linked DS game sends them on to its other consoles */
+export async function getCoreFiles(core: string) {
+  return await extractCoreWithCache(core)
+}
+
 async function extractCoreWithCache(core: string) {
   if (extractCache.has(core)) {
     return extractCache.get(core) as ReturnType<typeof extractCore>

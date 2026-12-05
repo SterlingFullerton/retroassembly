@@ -1,12 +1,13 @@
 import { clsx } from 'clsx'
 import { attemptAsync, delay } from 'es-toolkit'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import { resolveConsole } from '#@/consoles/registry.ts'
 import { defaultPreference } from '#@/constants/preference.ts'
 import { watchCoreFrameSize } from '#@/emulator/core-frame-size.ts'
 import { type PictureArea, watchGamePicture } from '#@/emulator/game-picture.ts'
 import { guestLookStyle, pictureSize } from '#@/emulator/guest-look.ts'
+import { getLinkedPlaces, hostLinkedGuest, isLinked, subscribeLinked } from '#@/emulator/linked-ds/linked-consoles.ts'
 import {
   closeSeat,
   moveHost,
@@ -224,12 +225,14 @@ export function GameOverlayPlayTogether() {
   }
   const { core, emulator } = useSession()
   const rom = useRom()
+  // A linked DS game gives each friend a console of their own, which they stay on (see emulator/linked-ds/)
+  const linked = useSyncExternalStore(subscribeLinked, isLinked, () => false)
   if (!emulator || !rom) {
     return null
   }
 
   const { controls, players } = resolveConsole(rom.platform, core)
-  const places = players - 1
+  const places = linked ? getLinkedPlaces() : players - 1
 
   async function share() {
     if (emulator && rom) {
@@ -240,6 +243,7 @@ export function GameOverlayPlayTogether() {
         places,
         platform: rom.platform,
         title: getRomGoodcodes(rom).rom,
+        ...(linked ? { hostGuest: hostLinkedGuest, rom: rom.id, seatHost: () => false } : {}),
       })
     }
   }
@@ -293,7 +297,8 @@ export function GameOverlayPlayTogether() {
                     {name}
                   </span>
                   {/* The same two places on every row, so the buttons line up whether or not a seat has them */}
-                  {taken ? (
+                  {taken && linked ? <span aria-hidden className='size-9 shrink-0' /> : null}
+                  {taken && !linked ? (
                     <button
                       aria-expanded={moving}
                       aria-label={t('playTogether.changeSeat', { name })}
@@ -306,7 +311,8 @@ export function GameOverlayPlayTogether() {
                     >
                       <span className='icon-[mdi--swap-vertical] size-5' />
                     </button>
-                  ) : (
+                  ) : null}
+                  {taken ? null : (
                     // An empty seat can be closed, so no one joining is given it, and opened again
                     <button
                       aria-label={

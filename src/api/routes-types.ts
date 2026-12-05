@@ -113,6 +113,8 @@ export interface ApiRoutes {
             /** For a game on the server, the place the answer is for */
             place?: string
             platform?: string
+            /** For a console of a linked DS game, the guest's own copy of its game, whose save they bring, if any */
+            save?: { rom?: string }
             title: string
           }
         >
@@ -133,7 +135,7 @@ export interface ApiRoutes {
         }[]
       >
       $post: Endpoint<
-        { json: { controls: string; core?: string; offer: string; platform?: string; title: string } },
+        { json: { controls: string; core?: string; offer: string; platform?: string; rom?: string; title: string } },
         { code: string }
       >
     }

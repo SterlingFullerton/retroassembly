@@ -6,6 +6,7 @@ import (
 	"log"
 	"math"
 	"net/netip"
+	"net/url"
 	"os"
 	"path"
 	"path/filepath"
@@ -170,6 +171,14 @@ type Config struct {
 	// The sites that may show the app in a frame, as Content-Security-Policy's frame-ancestors lists them
 	// (FRAME_ANCESTORS, 'self' by default)
 	FrameAncestors string
+	// The origins linked DS consoles run on, one for each console after the host's own (CONSOLE_ORIGINS, none by
+	// default, which leaves linked play off). Each console is a frame on its own origin, so the browser gives it a
+	// process of its own; each origin is another name for this server
+	ConsoleOrigins []string
+	// The sites that may show a console's frame, as frame-ancestors lists them (CONSOLE_FRAME_ANCESTORS). Unset, the
+	// site a console's origin is a subdomain of and that site's other subdomains: ds1.games.example's frame may be shown
+	// by games.example
+	ConsoleFrameAncestors string
 	// The reverse proxies in front of the app, by address or range (TRUSTED_PROXIES, none by default). Only a request
 	// from one of them is taken to come from the address its X-Forwarded-For names; from anywhere else, that header is
 	// whatever the sender wrote, and the connection's own address is used
@@ -312,16 +321,34 @@ func Load() Config {
 			Scopes:               setOr("OIDC_SCOPES", "openid profile email"),
 			SessionMaxAge:        sessionMaxAge(env("OIDC_SESSION_MAX_AGE", "28800000")),
 		},
-		FrameAncestors: setOr("FRAME_ANCESTORS", "'self'"),
-		NASGames:       NASGames{Key: Get("NAS_GAMES_KEY"), URL: strings.TrimSuffix(Get("NAS_GAMES_URL"), "/")},
-		OpenSignup:     Get("OPEN_SIGNUP") == "true",
-		Port:           port,
-		SavesQuota:     savesQuota(Get("SAVES_QUOTA_GB")),
-		SignInAttempts: signInAttempts(Get("SIGN_IN_ATTEMPTS")),
-		StorageHost:    Get("STORAGE_HOST"),
-		TrustedProxies: trustedProxies(Get("TRUSTED_PROXIES")),
-		TURN:           TURN{Secret: Get("TURN_SECRET"), URLs: list(Get("TURN_URLS"))},
+		FrameAncestors:        setOr("FRAME_ANCESTORS", "'self'"),
+		ConsoleOrigins:        consoleOrigins(Get("CONSOLE_ORIGINS")),
+		ConsoleFrameAncestors: Get("CONSOLE_FRAME_ANCESTORS"),
+		NASGames:              NASGames{Key: Get("NAS_GAMES_KEY"), URL: strings.TrimSuffix(Get("NAS_GAMES_URL"), "/")},
+		OpenSignup:            Get("OPEN_SIGNUP") == "true",
+		Port:                  port,
+		SavesQuota:            savesQuota(Get("SAVES_QUOTA_GB")),
+		SignInAttempts:        signInAttempts(Get("SIGN_IN_ATTEMPTS")),
+		StorageHost:           Get("STORAGE_HOST"),
+		TrustedProxies:        trustedProxies(Get("TRUSTED_PROXIES")),
+		TURN:                  TURN{Secret: Get("TURN_SECRET"), URLs: list(Get("TURN_URLS"))},
 	}
+}
+
+// consoleOrigins reads CONSOLE_ORIGINS: origins (https://ds1.games.example) separated by commas or spaces. One that isn't
+// an http or https origin, with nothing after its host and port, is left out, and said so
+func consoleOrigins(value string) []string {
+	var origins []string
+	for _, entry := range strings.FieldsFunc(value, func(r rune) bool { return r == ',' || r == ' ' || r == '\t' }) {
+		parsed, err := url.Parse(entry)
+		if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" ||
+			parsed.User != nil || (parsed.Path != "" && parsed.Path != "/") || parsed.RawQuery != "" || parsed.Fragment != "" {
+			log.Printf("CONSOLE_ORIGINS: %q isn't an origin, so it's left out", entry)
+			continue
+		}
+		origins = append(origins, parsed.Scheme+"://"+strings.ToLower(parsed.Host))
+	}
+	return origins
 }
 
 // The items of a comma-separated setting, without spaces or empty items

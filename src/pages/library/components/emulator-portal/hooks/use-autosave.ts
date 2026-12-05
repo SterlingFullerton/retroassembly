@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { isLinked, subscribeLinked } from '#@/emulator/linked-ds/linked-consoles.ts'
 import { useShowGameOverlayContent, useEmulatorLaunched } from '#@/pages/library/atoms.ts'
 import { useSession } from '#@/pages/library/components/emulator-portal/emulator-session-provider.tsx'
 import { usePreference } from '#@/pages/library/hooks/use-preference.ts'
@@ -19,7 +20,9 @@ export function useAutosave() {
   const pausedAtRef = useRef<number | null>(null)
   const nextSaveAtRef = useRef<number | null>(null)
   const intervalSeconds = preference.emulator.autoSaveInterval
-  const isDisabled = intervalSeconds === 0
+  // A linked game has no snapshots: every console would have to be saved and loaded at once
+  const linked = useSyncExternalStore(subscribeLinked, isLinked, () => false)
+  const isDisabled = intervalSeconds === 0 || linked
   // The timer outlives the render that set it, so it reads the game and the save as they are when it fires
   const latest = useRef({ active: false, emulator, intervalSeconds, saveAutoState })
   useEffect(() => {

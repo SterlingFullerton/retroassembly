@@ -16,6 +16,7 @@ import {
   installSystemFiles,
   nudge,
   readGameSave,
+  readLinkedGameSave,
   readGameSaveFolder,
   replaceAutoState,
   restoreGameSave,
@@ -40,8 +41,18 @@ import {
   readStoredGame,
 } from '#@/emulator/game-storage.ts'
 import { keepLastFrame } from '#@/emulator/keep-last-frame.ts'
+import {
+  finishLinkedConsoles,
+  getConsoleNickname,
+  getHostModuleOptions,
+  hostLinkedGuest,
+  linkedCoreOptions,
+  startLinkedConsoles,
+  stopLinkedConsoles,
+} from '#@/emulator/linked-ds/linked-consoles.ts'
+import { keepLinkedSave, type LinkedSave, loadLinkedSave } from '#@/emulator/linked-ds/own-save.ts'
 import { connectOnScreenGamepad, disconnectOnScreenGamepad } from '#@/emulator/on-screen-gamepad.ts'
-import { rebindSharing } from '#@/emulator/play-together-session.ts'
+import { rebindSharing, startSharing } from '#@/emulator/play-together-session.ts'
 import { defaultRetroarchConfig } from '#@/emulator/retroarch-defaults.ts'
 import { type SaveFiles, unzipSaveFiles } from '#@/emulator/save-folder.ts'
 import { saveQueue } from '#@/emulator/save-queue.ts'
@@ -65,14 +76,16 @@ import { bundledSystemFiles } from '#@/pages/library/utils/bundled-cores.ts'
 import { DownloadError, type DownloadKind, downloadWithProgress } from '#@/pages/library/utils/download.ts'
 import { getFileUrl } from '#@/pages/library/utils/file.ts'
 import { type Download, getLoadingProgress } from '#@/pages/library/utils/loading-progress.ts'
-import { onCoreDownloadProgress } from '#@/pages/library/utils/nostalgist.ts'
+import { getCoreFiles, onCoreDownloadProgress } from '#@/pages/library/utils/nostalgist.ts'
 import { focus, offCancel, onCancel } from '#@/pages/library/utils/spatial-navigation.ts'
 import type { clientLoader as loader } from '#@/pages/routes/library-platform-rom.tsx'
+import { getRomGoodcodes } from '#@/utils/client/library.ts'
 import { createDiscList } from '#@/utils/isomorphic/discs.ts'
 import { getGlobalCSSVars } from '#@/utils/isomorphic/misc.ts'
 import { usePreference } from '../../../hooks/use-preference.ts'
 import { takeDeferredShaders } from '../deferred-shaders.ts'
 import type { useEmulatorGamepadMapping } from '../emulator-session-provider.tsx'
+import { useLinkedPlan } from './use-linked-plan.ts'
 
 type NostalgistOption = Parameters<typeof Nostalgist.prepare>[0]
 
@@ -170,6 +183,9 @@ export interface ChosenState {
  * Runs one game: prepares it, launches and starts it, saves and exits it. Used once per game, by the session provider
  * around it; components read it with useSession()
  */
+// What a linked game's save the page knows came from: the player's own, read for the linked game (see getGameSave)
+const linkedSaveFrom = 'linked'
+
 export function useEmulatorSessionController({
   emulatorGamepadMapping,
 }: {
@@ -190,6 +206,8 @@ export function useEmulatorSessionController({
   // save it came from, so a newer one from another device is fetched instead. The session is one game's, with one
   // emulator (see EmulatorSessionProvider), so it's never another game's save
   const knownGameSave = useRef<{ content?: Uint8Array; from?: string }>({})
+  // A linked game's player's DeSmuME save, which their linked save is kept like as well (see getGameSave)
+  const linkedLike = useRef<LinkedSave['like']>(undefined)
   const { preference } = usePreference()
   // The gamepad in use, which may have buttons of its own for this console
   const gamepadId = useGamepads().gamepad?.id
@@ -280,7 +298,12 @@ export function useEmulatorSessionController({
       },
     [download, keepGameFile, platform],
   )
-  const { core } = preference.emulator.platform[rom.platform] || {}
+  // A linked DS game is played with melonDS DS, whatever the console's emulator is (see emulator/linked-ds/)
+  // Asked for by Play with friends, which then starts the game (see startWithFriends)
+  const [withFriends, setWithFriends] = useState(false)
+  const linkedPlan = useLinkedPlan(rom.platform, withFriends)
+  const { core: chosenCore } = preference.emulator.platform[rom.platform] || {}
+  const core = linkedPlan ? 'melondsds' : chosenCore
   // How this emulator is started and run, from the console registry
   const {
     launch: launchProfile,
@@ -378,15 +401,24 @@ export function useEmulatorSessionController({
         video_smooth: preference.emulator.videoSmooth,
         // A larger audio buffer keeps sound from crackling when a frame takes too long
         ...(launchProfile.audioLatency ? { audio_latency: launchProfile.audioLatency } : {}),
+        // Each linked console's name to the others, which its wireless address is made from
+        ...(linkedPlan ? { netplay_nickname: getConsoleNickname(0), rewind_enable: false } : {}),
       },
-      retroarchCoreConfig: { ...preference.emulator.core[core], ...tuned.coreOptions },
+      retroarchCoreConfig: {
+        ...preference.emulator.core[core],
+        ...tuned.coreOptions,
+        ...(linkedPlan ? linkedCoreOptions : {}),
+      },
+      ...(linkedPlan ? { emscriptenModule: getHostModuleOptions() } : {}),
       rom: romObject,
       shader,
       // The game's own save is named as this emulator names it, and put in place at launch. Nostalgist's types only list
       // srm and sav, but it takes any extension
       sramType: saveFileType as 'srm',
       // A game on several discs is continued once started, after its disc is put in
-      state: state?.fileId && !multiDisc ? download('state', 'files', getFileUrl(state.fileId)) : undefined,
+      // A linked game always starts afresh: the other consoles have no snapshot to continue from
+      state:
+        state?.fileId && !multiDisc && !linkedPlan ? download('state', 'files', getFileUrl(state.fileId)) : undefined,
     }),
     [
       romObject,
@@ -403,6 +435,7 @@ export function useEmulatorSessionController({
       saveFileType,
       download,
       tuned,
+      linkedPlan,
     ],
   )
 
@@ -410,10 +443,11 @@ export function useEmulatorSessionController({
   // snapshot it continues from. The rest of the options, such as the keys and the controller, are read when it's got
   // ready. Nothing is got ready because these change: only reaching for Start or Continue does that (see warmUp)
   const biosFiles = JSON.stringify(bioses.map(({ fileId }) => fileId))
-  const preparedState = state?.fileId && !multiDisc ? state.fileId : ''
+  const preparedState = state?.fileId && !multiDisc && !linkedPlan ? state.fileId : ''
+  const linkedCount = linkedPlan?.count ?? 1
   const key = useMemo(
-    () => ['emulator', rom.id, core, shader, discFiles, biosFiles, preparedState],
-    [rom.id, core, shader, discFiles, biosFiles, preparedState],
+    () => ['emulator', rom.id, core, shader, discFiles, biosFiles, preparedState, linkedCount],
+    [rom.id, core, shader, discFiles, biosFiles, preparedState, linkedCount],
   )
   const preparedKey = unstable_serialize(key)
   const optionsRef = useRef(options)
@@ -722,6 +756,19 @@ export function useEmulatorSessionController({
   /** The game's own save to put back: the latest this page knows, or the server's when it has a newer one */
   async function getGameSave() {
     const known = knownGameSave.current
+    // A linked game is played with melonDS DS, whose save is melonDS's: the player's melonDS save, or their DeSmuME
+    // save made plain when that's newer (see emulator/linked-ds/own-save.ts)
+    if (linkedPlan) {
+      if (known.from !== linkedSaveFrom) {
+        const [error, found] = await attemptAsync(() => loadLinkedSave(rom.id, chosenCore))
+        if (!found) {
+          throw new DownloadError('files', error)
+        }
+        linkedLike.current = found.like
+        knownGameSave.current = { content: found.content, from: linkedSaveFrom }
+      }
+      return knownGameSave.current.content
+    }
     if (gameSave && gameSave.id !== known.from) {
       // The game has a save, so it isn't started without it: begun empty, its next save would replace the real one as
       // the newest. The launch fails instead, and can be tried again
@@ -755,6 +802,9 @@ export function useEmulatorSessionController({
     if (!emulator || !rom || !core || !['paused', 'running'].includes(emulator.getStatus())) {
       return Promise.resolve()
     }
+    if (linkedPlan) {
+      return keepLinkedGameSave(emulator)
+    }
     const content = saveFolder ? readGameSaveFolder(emulator, saveFolder) : readGameSave(emulator)
     if (!content || isBlank(content) || isSame(content, knownGameSave.current.content)) {
       return Promise.resolve()
@@ -763,6 +813,16 @@ export function useEmulatorSessionController({
     return attemptAsync(() =>
       saveQueue.save({ core, file: new Blob([content]), fileType: saveFileType, rom: rom.id, type: 'game' }),
     ).then(noop)
+  }
+
+  /** Keeps a linked game's save, as melonDS's (see emulator/linked-ds/own-save.ts) */
+  function keepLinkedGameSave(running: Nostalgist) {
+    const content = readLinkedGameSave(running)
+    if (!content || isBlank(content) || isSame(content, knownGameSave.current.content)) {
+      return Promise.resolve()
+    }
+    knownGameSave.current = { ...knownGameSave.current, content }
+    return attemptAsync(() => keepLinkedSave(rom.id, content, linkedLike.current)).then(noop)
   }
 
   /**
@@ -841,6 +901,7 @@ export function useEmulatorSessionController({
 
   /** Puts away a game that was launched but couldn't start, as exit does one that ran */
   async function abandon(failed: Nostalgist, error: unknown) {
+    stopLinkedConsoles()
     try {
       failed.exit()
     } catch {}
@@ -902,6 +963,11 @@ export function useEmulatorSessionController({
       await nudge(emulator)
     }
 
+    if (linkedPlan) {
+      await startLinked(emulator, linkedPlan)
+      return
+    }
+
     // A game on several discs is continued once started, after its disc is put in
     const chosen = chosenStateRef.current
     chosenStateRef.current = undefined
@@ -916,6 +982,84 @@ export function useEmulatorSessionController({
       )
     }
   }
+
+  /**
+   * Starts the other consoles of a linked game, each in its frame with the same emulator, game and BIOS files as the
+   * host's, now that the host's has started
+   */
+  async function startLinked(
+    host: Nostalgist,
+    { count, friends, origins }: { count: number; friends: boolean; origins: string[] },
+  ) {
+    const [coreFiles, game, ...biosFiles] = await Promise.all([
+      getCoreFiles(core),
+      downloadGame(rom.fileId, romFileName)(),
+      ...bioses.map(({ fileId, fileName }) => download(`bios:${fileName}`, 'files', getFileUrl(fileId))()),
+    ])
+    startLinkedConsoles({
+      count,
+      game: {
+        bios: bioses.map(({ fileName }, index) => ({ content: new Blob([biosFiles[index]]), fileName })),
+        core: coreFiles,
+        rom: { content: new Blob([game]), fileName: romFileName },
+      },
+      host,
+      origins,
+      // The host's controller settings, which a friend's controller is read with on their console
+      retroarchConfig: { ...optionsRef.current.retroarchConfig, rewind_enable: false },
+      upfront: !friends,
+    })
+    // Listed in Join a game: each friend who joins gets the next console, with the picture, sound and controls of their
+    // own (see hostLinkedGuest)
+    if (friends) {
+      await startSharing({
+        controls: resolveConsole(rom.platform, core).controls,
+        core,
+        emulator: host,
+        hostGuest: hostLinkedGuest,
+        places: count - 1,
+        platform: rom.platform,
+        rom: rom.id,
+        // Everyone stays on their console
+        seatHost: () => false,
+        title: getRomGoodcodes(rom).rom,
+      })
+    }
+  }
+
+  const launchWithFriends = useRef<{ reject: (error: unknown) => void; resolve: (emulator?: Nostalgist) => void }>(
+    undefined,
+  )
+  /**
+   * Starts the game linked, for friends to join through Play together: Play with friends. Done as launch() is, once the
+   * linked game's settings are in place
+   */
+  function startWithFriends() {
+    if (launching.current || launched) {
+      return Promise.resolve(undefined)
+    }
+    setWithFriends(true)
+    return new Promise<Nostalgist | undefined>((resolve, reject) => {
+      launchWithFriends.current = { reject, resolve }
+    })
+  }
+  async function launchLinked(waiting: { reject: (error: unknown) => void; resolve: (emulator?: Nostalgist) => void }) {
+    try {
+      waiting.resolve(await launch())
+    } catch (error) {
+      // The next Start is the usual one
+      setWithFriends(false)
+      waiting.reject(error)
+    }
+  }
+  useEffect(() => {
+    const waiting = launchWithFriends.current
+    if (waiting && linkedPlan?.friends) {
+      launchWithFriends.current = undefined
+      // oxlint-disable-next-line typescript/no-floating-promises -- it answers for its own failures
+      launchLinked(waiting)
+    }
+  })
 
   /** Puts disc `number` of a game on several discs in the drive */
   async function switchToDisc(number: number, from = currentDisc) {
@@ -935,6 +1079,9 @@ export function useEmulatorSessionController({
     }
     exitingRef.current = true
     setExiting(true)
+    // Each friend's console sends them its last save before it's shut down
+    await finishLinkedConsoles()
+    setWithFriends(false)
     // Read before the emulator shuts down; uploaded while the rest of the exit goes on
     keepShaders()
     const keeping = keepGameSave()
@@ -1040,6 +1187,7 @@ export function useEmulatorSessionController({
     restartInPlace,
     setLaunched,
     start,
+    startWithFriends,
     switchToDisc,
     toggleFullscreen,
     warmUp,

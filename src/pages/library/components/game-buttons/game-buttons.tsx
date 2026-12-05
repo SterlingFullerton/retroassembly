@@ -23,6 +23,7 @@ import { EmulatorPortal } from '../emulator-portal/emulator-portal.tsx'
 import { EmulatorSessionProvider } from '../emulator-portal/emulator-session-provider.tsx'
 import { BioseMissingMessage } from './biose-missing-message.tsx'
 import { OnDeviceLine } from './on-device-line.tsx'
+import { useCanHostLinked } from './use-can-host-linked.ts'
 import { useServerStart } from './use-server-start.ts'
 
 const isAppleMobile = /iphone|ipad|ipod/iu.test(navigator.userAgent)
@@ -63,7 +64,17 @@ function GameButtonsContent({
 }: Readonly<{ beforeSaves?: ReactNode; compact: boolean; saves: boolean; stretch: boolean }>) {
   const { discs, rom, startFromSave, state } = useLoaderData()
   const { i18n, t } = useTranslation()
-  const { error: prepareError, isDownloading, isPreparing, launch, loadingProgress, prepare, warmUp } = useSession()
+  const {
+    error: prepareError,
+    isDownloading,
+    isPreparing,
+    launch,
+    loadingProgress,
+    prepare,
+    startWithFriends,
+    warmUp,
+  } = useSession()
+  const linkable = useCanHostLinked(rom.platform)
   // Which button was pressed, while its game loads, and whether it's taken long enough to show how far it's got.
   // Loads under half a second show nothing, so a small game doesn't flash anything up
   const [pressed, setPressed] = useState<'continue' | 'start'>()
@@ -200,6 +211,8 @@ function GameButtonsContent({
       await server.start()
     } else if (way === 'play-with-friend') {
       await server.start({ linked: true })
+    } else if (way === 'play-with-friends') {
+      await playWithFriends()
     } else if (way === 'play-continue') {
       await continueFromMenu()
     } else {
@@ -219,6 +232,25 @@ function GameButtonsContent({
     }
     pressButton(mainButton.current)
     await launchFrom('continue', true)
+  }
+
+  // Play with friends, from the menu: the game starts linked on this device, with its progress on the button, and is
+  // listed in Join a game for friends to join, each on a console of their own
+  async function playWithFriends() {
+    if (isPreparing) {
+      return
+    }
+    pressButton(mainButton.current)
+    setPressed('start')
+    setLaunchError(undefined)
+    try {
+      await startWithFriends()
+    } catch (error) {
+      setLaunchError(error)
+    } finally {
+      setPressed(undefined)
+      setProgressShown(false)
+    }
   }
 
   // Start fresh, from the menu beside Continue: the game starts as Start starts it, with its progress on Continue
@@ -499,6 +531,16 @@ function GameButtonsContent({
             icon: 'icon-[mdi--server]',
             label: t('nasGames.startOnServer'),
             testId: 'play-on-server',
+          },
+        ]
+      : []),
+    ...(linkable
+      ? [
+          {
+            detail: t('gameButtons.playWithFriendsNote'),
+            icon: 'icon-[mdi--account-multiple-plus]',
+            label: t('gameButtons.playWithFriends'),
+            testId: 'play-with-friends',
           },
         ]
       : []),
