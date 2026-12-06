@@ -6,7 +6,7 @@ import { metadata } from '#@/constants/metadata.ts'
 import { cdnHost, isCDNCacheEnabled, libretroThumbnailsHost } from '#@/utils/isomorphic/cdn.ts'
 import { getFontFaces } from '#@/utils/isomorphic/fonts.ts'
 
-export function Head() {
+export function Head({ themeColor = metadata.themeColor }: Readonly<{ themeColor?: string }>) {
   const { t } = useTranslation()
   const target = useSyncExternalStore(
     () => noop,
@@ -18,7 +18,7 @@ export function Head() {
     <head>
       <meta charSet='utf-8' />
       <meta content='width=device-width,initial-scale=1,viewport-fit=cover,shrink-to-fit=yes' name='viewport' />
-      <meta content={metadata.themeColor} name='theme-color' />
+      <meta content={themeColor} name='theme-color' />
       <meta content='telephone=no' name='format-detection' />
       <meta content={metadata.title} name='apple-mobile-web-app-title' />
       <meta content='black-translucent' name='apple-mobile-web-app-status-bar-style' />

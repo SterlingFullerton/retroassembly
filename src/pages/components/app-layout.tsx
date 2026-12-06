@@ -6,7 +6,7 @@ import { I18nextProvider } from 'react-i18next'
 import { Scripts, ScrollRestoration, useRouteLoaderData } from 'react-router'
 import type { clientLoader as loader } from '#@/pages/root.tsx'
 import { i18n } from '#@/utils/isomorphic/i18n.ts'
-import { getGlobalCSSVars } from '#@/utils/isomorphic/misc.ts'
+import { getGlobalCSSVars, getThemeColor } from '#@/utils/isomorphic/misc.ts'
 import { preferenceAtom } from '../atoms.ts'
 import { Head } from './head.tsx'
 import { RadixTheme } from './radix-theme.tsx'
@@ -19,7 +19,7 @@ export function AppLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <html lang={data?.language} prefix='og: https://ogp.me/ns#' suppressHydrationWarning>
       <I18nextProvider i18n={i18n}>
-        <Head />
+        <Head themeColor={getThemeColor(data?.preference)} />
       </I18nextProvider>
       <body className='bg-(--primary) 2xl:bg-none' style={getGlobalCSSVars(data?.preference)}>
         <I18nextProvider i18n={i18n}>

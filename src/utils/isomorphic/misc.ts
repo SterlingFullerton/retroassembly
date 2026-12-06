@@ -33,6 +33,61 @@ export async function getFileMd5(file: Blob) {
   return sparkMd5.ArrayBuffer.hash(buffer)
 }
 
+/** A colour as #rrggbb with its saturation scaled to `percent` of what it was, as the page's own colours are (--primary) */
+export function desaturate(hex: string, percent: number) {
+  const match = /^#(?<red>[\da-f]{2})(?<green>[\da-f]{2})(?<blue>[\da-f]{2})$/iu.exec(hex)
+  if (!match?.groups || !(percent >= 0 && percent < 100)) {
+    return hex
+  }
+  const [red, green, blue] = [match.groups.red, match.groups.green, match.groups.blue].map(
+    (part) => Number.parseInt(part, 16) / 255,
+  )
+  const max = Math.max(red, green, blue)
+  const min = Math.min(red, green, blue)
+  const lightness = (max + min) / 2
+  const spread = max - min
+  if (spread === 0) {
+    return hex
+  }
+  const saturation = spread / (1 - Math.abs(2 * lightness - 1))
+  let hue: number
+  if (max === red) {
+    hue = ((green - blue) / spread) % 6
+  } else if (max === green) {
+    hue = (blue - red) / spread + 2
+  } else {
+    hue = (red - green) / spread + 4
+  }
+  const chroma = (1 - Math.abs(2 * lightness - 1)) * saturation * (percent / 100)
+  const second = chroma * (1 - Math.abs((((hue % 6) + 6) % 2) - 1))
+  const sector = Math.floor(((hue % 6) + 6) % 6)
+  const mixes = [
+    [chroma, second, 0],
+    [second, chroma, 0],
+    [0, chroma, second],
+    [0, second, chroma],
+    [second, 0, chroma],
+    [chroma, 0, second],
+  ]
+  const base = lightness - chroma / 2
+  return `#${mixes[sector]
+    .map((part) =>
+      Math.round((part + base) * 255)
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`
+}
+
+/**
+ * The colour a phone paints its own strips with, above and below the page (by the clock, and at the bottom): the app's
+ * colour, with the saturation the player set, as the page beside them has it
+ */
+export function getThemeColor(preference?: ResolvedPreference) {
+  const saturation = preference?.ui?.saturation
+  return isNil(saturation) ? metadata.themeColor : desaturate(metadata.themeColor, saturation)
+}
+
 export function getGlobalCSSVars(preference?: ResolvedPreference) {
   const uiPreference = preference?.ui
   return {

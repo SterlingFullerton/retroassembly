@@ -3,7 +3,7 @@ import { range } from 'es-toolkit'
 import { useTranslation } from 'react-i18next'
 import type { ResolvedPreference } from '#@/constants/preference.ts'
 import { usePreference } from '#@/pages/library/hooks/use-preference.ts'
-import { getGlobalCSSVars } from '#@/utils/isomorphic/misc.ts'
+import { getGlobalCSSVars, getThemeColor } from '#@/utils/isomorphic/misc.ts'
 import { SettingsTitle } from '../settings-title.tsx'
 
 const saturationOptions = range(100, -1, -10)
@@ -11,6 +11,8 @@ function updateGlobalSaturation(resolvedPreference: ResolvedPreference) {
   for (const [key, value] of Object.entries(getGlobalCSSVars(resolvedPreference))) {
     document.body.style.setProperty(key, value)
   }
+  // The phone's own strips above and below the page follow
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', getThemeColor(resolvedPreference))
 }
 
 export function AccessibilitySettings() {
