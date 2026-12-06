@@ -4,6 +4,7 @@ import { localeNames } from '#@/locales/names.ts'
 import { useGlobalLoaderData } from '#@/pages/hooks/use-global-loader-data.ts'
 import { usePreference } from '#@/pages/library/hooks/use-preference.ts'
 import { dateFormatMap, dateFormats, setLanguage } from '#@/utils/isomorphic/i18n.ts'
+import { usesTwelveHours } from '#@/utils/isomorphic/misc.ts'
 import { SettingsTitle } from '../settings-title.tsx'
 
 export function LanguageSettings() {
@@ -62,6 +63,27 @@ export function LanguageSettings() {
                     {format}
                   </Select.Item>
                 ))}
+              </Select.Content>
+            </Select.Root>
+          </label>
+
+          <label className='flex items-center justify-between gap-2'>
+            <SettingsTitle className='mb-0 min-w-0 text-base font-normal'>{t('settings.timeFormat')}</SettingsTitle>
+            <Select.Root
+              onValueChange={async (value) => {
+                await update({ ui: { timeFormat: value } })
+              }}
+              size='2'
+              value={['12', '24'].includes(preference.ui.timeFormat) ? preference.ui.timeFormat : 'auto'}
+            >
+              <Select.Trigger disabled={isLoading} />
+              <Select.Content>
+                <Select.Item value='auto'>
+                  {t('common.auto')} (
+                  {usesTwelveHours('auto', i18n.language) ? t('settings.timeFormat12') : t('settings.timeFormat24')})
+                </Select.Item>
+                <Select.Item value='12'>{t('settings.timeFormat12')}</Select.Item>
+                <Select.Item value='24'>{t('settings.timeFormat24')}</Select.Item>
               </Select.Content>
             </Select.Root>
           </label>

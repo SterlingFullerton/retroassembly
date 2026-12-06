@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { GameInputMessageItem } from '#@/pages/library/components/emulator-portal/game-overlay/game-input-message-item.tsx'
 import { useGamepads } from '#@/pages/library/hooks/use-gamepads.ts'
 import { useKeyboardMapping } from '#@/pages/library/hooks/use-keyboard-mapping.ts'
+import { useTouchControls } from '#@/pages/library/hooks/use-touch-controls.ts'
 
 // The pause menu, the same for a game played on this device and one played on the server: a panel down the left with
 // the game beside it, or a sheet from the bottom on an upright screen. A short list, with the rest a step away in
@@ -177,6 +178,9 @@ export function PauseMenu({
   where,
 }: Readonly<PauseMenuProps>) {
   const { t } = useTranslation()
+  const touchControls = useTouchControls()
+  const { connected: controllerConnected } = useGamepads()
+  const touchOnly = touchControls && !controllerConnected
   const [saving, setSaving] = useState<Saving>('idle')
   // The exit item that's under way, such as a save before exiting, which can take a few seconds. The others wait for it
   const [exiting, setExiting] = useState<string>()
@@ -405,13 +409,16 @@ export function PauseMenu({
               ) : null}
               {!snapshots && snapshotsNote ? <p className='px-3 py-1 text-sm text-white/60'>{snapshotsNote}</p> : null}
               <Divider />
-              <PauseMenuItem
-                className='pause-item-controls'
-                end={chevron}
-                icon='icon-[mdi--gamepad-variant]'
-                label={t('pauseMenu.controls')}
-                onClick={() => onOpen('controls')}
-              />
+              {/* Played by touch, with no controller, there are no keys or buttons to show: the game's own are on screen */}
+              {touchOnly ? null : (
+                <PauseMenuItem
+                  className='pause-item-controls'
+                  end={chevron}
+                  icon='icon-[mdi--gamepad-variant]'
+                  label={t('pauseMenu.controls')}
+                  onClick={() => onOpen('controls')}
+                />
+              )}
               {pages.together ? (
                 <PauseMenuItem
                   className='pause-item-together'
@@ -464,7 +471,7 @@ export function PauseMenu({
                 type='button'
               >
                 <span className='icon-[mdi--chevron-left] size-4' />
-                <span className='min-w-0 truncate'>{title}</span>
+                <span className='min-w-0 truncate'>{t('common.back')}</span>
               </button>
               <h2 className='text-lg font-semibold'>{pageTitles[page]}</h2>
             </div>

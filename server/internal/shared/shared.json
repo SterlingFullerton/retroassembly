@@ -2782,7 +2782,8 @@
       "showDistrictOnTitle": false,
       "showFocusIndicators": "auto",
       "showSidebar": true,
-      "showTitle": true
+      "showTitle": true,
+      "timeFormat": "auto"
     }
   },
   "fileExtensions": {

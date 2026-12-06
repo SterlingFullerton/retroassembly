@@ -14,14 +14,28 @@ export function restoreTitleForSorting(title: string) {
   return title
 }
 
-export function humanizeDate(date: string, dateFormat: string) {
+/** Whether a time of day is written by the clock of 12 hours: as set ('12' or '24'), or as `language` writes it */
+export function usesTwelveHours(timeFormat: string | undefined, language: string) {
+  if (timeFormat === '12' || timeFormat === '24') {
+    return timeFormat === '12'
+  }
+  try {
+    const { hourCycle } = new Intl.DateTimeFormat(language, { hour: 'numeric' }).resolvedOptions()
+    return hourCycle === 'h11' || hourCycle === 'h12'
+  } catch {
+    return true
+  }
+}
+
+export function humanizeDate(date: string, dateFormat: string, twelveHours = false) {
   const dateTime = DateTime.fromJSDate(new Date(date))
   const now = DateTime.now()
+  const time = twelveHours ? 'h:mm a' : 'HH:mm'
   if (dateTime.hasSame(now, 'year')) {
     const shortFormat = trim(dateFormat.replace('yyyy', ''), ['-', '/', '.'])
-    return dateTime.toFormat(`${shortFormat} HH:mm`)
+    return dateTime.toFormat(`${shortFormat} ${time}`)
   }
-  return dateTime.toFormat(`${dateFormat} HH:mm`)
+  return dateTime.toFormat(`${dateFormat} ${time}`)
 }
 
 export function encodeRFC3986URIComponent(str: string) {

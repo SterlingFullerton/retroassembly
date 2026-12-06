@@ -116,6 +116,8 @@ export interface Preference {
     showDistrictOnTitle: boolean
     showFocusIndicators: string
     showSidebar: boolean
+    /** How a time of day is written: by the clock of 12 hours or of 24, or 'auto' for the language's own way */
+    timeFormat: string
     showTitle: boolean
   }
 }
@@ -238,6 +240,7 @@ export const defaultPreference: ResolvedPreference = {
     showFocusIndicators: 'auto',
     showSidebar: true,
     showTitle: true,
+    timeFormat: 'auto',
   },
 }
 

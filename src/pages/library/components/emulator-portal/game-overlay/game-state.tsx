@@ -11,7 +11,7 @@ import { useRom } from '#@/pages/library/hooks/use-rom.ts'
 import { getFileUrl } from '#@/pages/library/utils/file.ts'
 import { getRomGoodcodes } from '#@/utils/client/library.ts'
 import { dateFormatMap } from '#@/utils/isomorphic/i18n.ts'
-import { humanizeDate } from '#@/utils/isomorphic/misc.ts'
+import { humanizeDate, usesTwelveHours } from '#@/utils/isomorphic/misc.ts'
 import { useGameOverlay } from '../hooks/use-game-overlay.ts'
 import { GameStateDelete } from './game-state-delete.tsx'
 
@@ -38,7 +38,7 @@ export function GameState({
   const loadable = core === state.core
   const disabled = !loadable || isMutating
   const dateFormat = preference.ui.dateFormat === 'auto' ? dateFormatMap[i18n.language] : preference.ui.dateFormat
-  const date = humanizeDate(state.createdAt, dateFormat)
+  const date = humanizeDate(state.createdAt, dateFormat, usesTwelveHours(preference.ui.timeFormat, i18n.language))
   // Downloaded under the game's name and when the state was made, so several downloads don't overwrite each other
   const fileName = `${rom ? getRomGoodcodes(rom).rom : 'state'} ${DateTime.fromJSDate(new Date(state.createdAt)).toFormat('yyyy-MM-dd HH-mm')}.state`
   const ids = { card: `state-${state.id}`, delete: `state-delete-${state.id}`, download: `state-download-${state.id}` }

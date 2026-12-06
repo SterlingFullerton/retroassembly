@@ -49,8 +49,8 @@ export function getGameShader(emulator: object, preference: Preference, platform
 
 /**
  * The shader, on the pause menu's settings page: the one shown, and where it is in the list by kind,
- * and arrows to the one before and after. It changes on the paused game at once, and the menu fades back while it does,
- * so the game shows. The one picked is kept for the console; Reset has the console use the shader for all consoles again
+ * and arrows to the one before and after. It changes on the paused game at once; a button fades the menu back, so the
+ * game shows, until it's pressed again. The one picked is kept for the console; Reset has the console use the shader for all consoles again
  */
 export function GameOverlayShader() {
   const { t } = useTranslation()
@@ -84,22 +84,19 @@ export function GameOverlayShader() {
   const [inherited, setInherited] = useState(startsInherited)
   const [status, setStatus] = useState<'failed' | 'idle' | 'loading'>('idle')
   const control = useRef<HTMLButtonElement>(null)
-  const peekTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
-
-  // While shaders change, the menu fades back for a moment so the game can be seen
-  function peek() {
+  // The menu faded back so the game can be seen, shaders and all, for as long as the player has it so: all but the
+  // shader's own controls and the button that brings the menu back (see globals.css)
+  const [gameShown, setGameShown] = useState(false)
+  useEffect(() => {
     const overlay = document.querySelector<HTMLElement>('.game-overlay')
-    if (overlay) {
-      overlay.dataset.peek = ''
+    if (!overlay || !gameShown) {
+      return
     }
-    clearTimeout(peekTimer.current)
-    peekTimer.current = setTimeout(() => {
-      if (overlay) {
-        delete overlay.dataset.peek
-      }
-    }, 2500)
-  }
-  useEffect(() => () => clearTimeout(peekTimer.current), [])
+    overlay.dataset.peek = ''
+    return () => {
+      delete overlay.dataset.peek
+    }
+  }, [gameShown])
 
   // The look shown, at once on every press; RetroArch is given only the one the presses stop on
   const indexRef = useRef(index)
@@ -129,7 +126,6 @@ export function GameOverlayShader() {
     }
     shownLooks.set(emulator, { id: looks[lookIndex].id, inherited: inherit })
     setStatus('idle')
-    peek()
     const saved = inherit ? 'inherit' : looks[lookIndex].id
     // Kept on this device at once, but quietly: the settings in the page are what the running game was started with,
     // and changing them would have the page prepare a fresh emulator in its place, leaving the menu's buttons on one
@@ -145,7 +141,6 @@ export function GameOverlayShader() {
     indexRef.current = (indexRef.current + direction + looks.length) % looks.length
     setIndex(indexRef.current)
     setInherited(false)
-    peek()
     clearTimeout(applyTimer.current)
     applyTimer.current = setTimeout(() => apply(indexRef.current, false), 200)
   }
@@ -184,8 +179,22 @@ export function GameOverlayShader() {
   return (
     <section className='flex flex-col gap-2'>
       {/* Reset sits by the heading, so the section takes no more height than the volume's and a short screen fits it */}
-      <div className='flex items-center justify-between gap-3'>
-        <h3 className='text-sm font-semibold tracking-wide text-white/70 uppercase'>{t('settings.shader')}</h3>
+      <div className='game-overlay-shader-head flex items-center gap-2'>
+        <h3 className='mr-auto text-sm font-semibold tracking-wide text-white/70 uppercase'>{t('settings.shader')}</h3>
+        <button
+          aria-pressed={gameShown}
+          className={clsx(
+            'game-overlay-shader-clear flex h-8 items-center gap-1.5 rounded-full border border-solid border-white px-3 text-xs transition-colors',
+            gameShown ? 'bg-white text-black' : 'bg-black/30 text-white hover:bg-white/15',
+          )}
+          data-sn-enabled
+          data-sn-focus-style={JSON.stringify({ backgroundColor: 'rgba(255, 255, 255, 0.2)', borderRadius: '16px' })}
+          onClick={() => setGameShown((shown) => !shown)}
+          type='button'
+        >
+          <span className={clsx('size-3.5', gameShown ? 'icon-[mdi--eye-off]' : 'icon-[mdi--eye]')} />
+          {gameShown ? t('settings.shaderShowMenu') : t('settings.shaderShowGame')}
+        </button>
         <button
           className='game-overlay-shader-reset flex h-8 items-center gap-1.5 rounded-full border border-solid border-white bg-black/30 px-3 text-xs text-white transition-colors hover:bg-white/15 disabled:pointer-events-none disabled:opacity-40'
           data-sn-enabled

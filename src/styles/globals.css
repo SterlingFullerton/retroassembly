@@ -277,7 +277,7 @@ body:fullscreen:not(.overflow-hidden) {
   background-color: var(--gray-a3) !important;
 }
 
-/* While the shader changes in the pause menu, the menu fades back so the game shows, all but the shader: the
+/* While the player has the menu faded back from the shader's controls, the game shows, all but the shader: the
    menu's dark backdrop, the rows around it and the other controls in its row. Separate rules, as one selector a
    browser can't read would drop the rest of its rule */
 .game-overlay[data-peek] {
@@ -290,6 +290,13 @@ body:fullscreen:not(.overflow-hidden) {
   opacity: 0.12;
 }
 .game-overlay[data-peek] :has(> .game-overlay-shader) > :not(.game-overlay-shader) {
+  opacity: 0.12;
+}
+/* The button that fades the menu back stays as it is, to bring the menu back with; the heading and Reset beside it fade */
+.game-overlay[data-peek] :has(> .game-overlay-shader) > .game-overlay-shader-head {
+  opacity: 1;
+}
+.game-overlay[data-peek] .game-overlay-shader-head > :not(.game-overlay-shader-clear) {
   opacity: 0.12;
 }
 /* The pause menu's panel goes clear too, and all of it but the shader fades back */

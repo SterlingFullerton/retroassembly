@@ -22,7 +22,7 @@ import { useNotice } from '#@/pages/library/hooks/use-notice.ts'
 import { usePreference } from '#@/pages/library/hooks/use-preference.ts'
 import { offCancel, onCancel } from '#@/pages/library/utils/spatial-navigation.ts'
 import { dateFormatMap } from '#@/utils/isomorphic/i18n.ts'
-import { humanizeDate } from '#@/utils/isomorphic/misc.ts'
+import { humanizeDate, usesTwelveHours } from '#@/utils/isomorphic/misc.ts'
 
 // The pause menu of a game on the server: the same menu as a game on this device's, which pauses the game for everyone
 // in it while it's open. Its save states are the server's own, kept for whoever started the game: the server's
@@ -140,7 +140,9 @@ function ServerStates({
                 className='aspect-4/3 w-full rounded-md bg-black object-contain'
                 src={getNASStatePicture(code, state.id)}
               />
-              <span className='px-1 text-xs'>{humanizeDate(state.created, dateFormat)}</span>
+              <span className='px-1 text-xs'>
+                {humanizeDate(state.created, dateFormat, usesTwelveHours(preference.ui.timeFormat, i18n.language))}
+              </span>
             </button>
           ))}
         </div>

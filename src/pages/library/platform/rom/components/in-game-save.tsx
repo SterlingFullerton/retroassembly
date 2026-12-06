@@ -16,7 +16,7 @@ import { getFileUrl } from '#@/pages/library/utils/file.ts'
 import type { clientLoader as loader } from '#@/pages/routes/library-platform-rom.tsx'
 import { getRomGoodcodes } from '#@/utils/client/library.ts'
 import { dateFormatMap } from '#@/utils/isomorphic/i18n.ts'
-import { humanizeDate } from '#@/utils/isomorphic/misc.ts'
+import { humanizeDate, usesTwelveHours } from '#@/utils/isomorphic/misc.ts'
 import { aimAtSnapshots } from './snapshots.tsx'
 import { useAgo } from './use-ago.ts'
 
@@ -165,7 +165,7 @@ function InGameSaveDialog({ rom }: Readonly<{ rom: Rom }>) {
               key={version.id}
             >
               <span className='flex-1'>
-                {humanizeDate(version.createdAt, dateFormat)}
+                {humanizeDate(version.createdAt, dateFormat, usesTwelveHours(preference.ui.timeFormat, i18n.language))}
                 <span className='ml-2 text-xs text-(--gray-10)'>{ago(version.createdAt)}</span>
               </span>
               {index === 0 ? (
