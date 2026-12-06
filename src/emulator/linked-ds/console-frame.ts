@@ -29,8 +29,11 @@ let watchSave: ReturnType<typeof setInterval> | undefined
 
 // How long a friend who's connected has to send the save the console starts from: one that doesn't, plays from blank
 const startSaveWithin = 8000
-// How often the console's save is read while a friend plays it, to send when it changed
-const saveEvery = 5000
+// How often the console's save is read while a friend plays it. One that changed is sent once it reads the same twice
+// running: a game writes its save over several frames, and one read part-way through isn't a save to keep
+const saveEvery = 2500
+// The save as last read, sent or not
+let seenSave: Uint8Array | undefined
 
 function reply(message: FrameReply) {
   parent.postMessage(message, '*')
@@ -131,7 +134,13 @@ function sendSave(asked = false) {
     return
   }
   const content = readLinkedGameSave(nostalgist)
-  if (!content || isBlankSave(content) || (!asked && isSameSave(content, sentSave))) {
+  if (!content) {
+    return
+  }
+  // Asked for, as the friend leaves, it's sent as it is; otherwise only once it has settled
+  const settled = isSameSave(content, seenSave)
+  seenSave = content
+  if (isBlankSave(content) || (!asked && (!settled || isSameSave(content, sentSave)))) {
     return
   }
   if (saveLink?.send({ content, kind: 'save' })) {
@@ -264,6 +273,7 @@ function closeGuest() {
   guest = undefined
   keep = false
   sentSave = undefined
+  seenSave = undefined
 }
 
 /** Lets the friend go: with the console's last save first, which their browser keeps */

@@ -7,8 +7,9 @@ import (
 	"net/http"
 	"path"
 	"path/filepath"
+	"strings"
 
-	"retroassembly/server/internal/auth"
+	"retroassembly/server/internal/db"
 	"retroassembly/server/internal/failure"
 	"retroassembly/server/internal/files"
 )
@@ -92,25 +93,52 @@ var ErrSavesQuotaReached = failure.New(http.StatusInsufficientStorage, "Save sto
 // Only what a player uploads from their browser is checked. A restored version of a save, and the save a game on the
 // server keeps, are never refused: they count towards the quota, as everything on disk does, but refusing them would
 // lose the player's progress
-func CheckSavesQuota(storage files.Storage, user *auth.User, quota, size int64) error {
-	if quota <= 0 || user.IsAdmin() {
+func CheckSavesQuota(ctx context.Context, scope *Scope, quota, size int64) error {
+	if quota <= 0 || scope.User.IsAdmin() {
 		return nil
 	}
-	if savesSize(storage, user.ID)+size > quota {
+	if savesSize(scope.Storage, scope.User.ID, deletedGames(ctx, scope))+size > quota {
 		return ErrSavesQuotaReached
 	}
 	return nil
 }
 
-// savesSize is how many bytes an account's save states, their pictures and its game saves take on disk
-func savesSize(storage files.Storage, userID string) int64 {
+// deletedGames are the ids of the library's deleted games. Their saves are kept, for the game being added again, but
+// no player can see or delete them, so they aren't held against anyone's quota. With the list not to be had, none is
+// left out: the quota is then only stricter than it need be
+func deletedGames(ctx context.Context, scope *Scope) map[string]bool {
+	deleted := map[string]bool{}
+	rows, err := scope.Database.QueryContext(ctx, `SELECT id FROM roms WHERE user_id = ? AND status = ?`,
+		scope.LibraryOwnerID, db.StatusDeleted)
+	if err != nil {
+		return deleted
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		if rows.Scan(&id) == nil {
+			deleted[id] = true
+		}
+	}
+	return deleted
+}
+
+// savesSize is how many bytes an account's save states, their pictures and its game saves take on disk, but for those
+// of the games in without. They're kept as <folder>/<user>/<console>/<game>/<file>
+func savesSize(storage files.Storage, userID string, without map[string]bool) int64 {
 	var size int64
 	for _, folder := range []string{"states", "game-saves"} {
 		folderPath, ok := storage.Path(path.Join(folder, userID))
 		if !ok || userID == "" {
 			continue
 		}
-		filepath.WalkDir(folderPath, func(_ string, entry fs.DirEntry, err error) error {
+		filepath.WalkDir(folderPath, func(filePath string, entry fs.DirEntry, err error) error {
+			if err == nil && entry.IsDir() && without[entry.Name()] {
+				if relative, relErr := filepath.Rel(folderPath, filePath); relErr == nil &&
+					len(strings.Split(filepath.ToSlash(relative), "/")) == 2 {
+					return filepath.SkipDir
+				}
+			}
 			if err == nil && entry.Type().IsRegular() {
 				if info, err := entry.Info(); err == nil {
 					size += info.Size()

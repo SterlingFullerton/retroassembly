@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"testing"
@@ -89,5 +90,23 @@ func TestRefusedSignUpKeepsTheCount(t *testing.T) {
 	end(wrongPasswordGiven)
 	if _, err := limit.begin("address", "name"); err == nil {
 		t.Fatal("a sign-up refused in between cleared the count")
+	}
+}
+
+// Only a wrong password counts against a sign-in, and only a right one clears the count: a request given up while its
+// password was being checked, or refused for any other reason, says nothing either way
+func TestOutcomeOfASignIn(t *testing.T) {
+	for _, test := range []struct {
+		err  error
+		want signInOutcome
+	}{
+		{nil, signedIn},
+		{failure.New(http.StatusUnauthorized, "Invalid username or password"), wrongPasswordGiven},
+		{context.Canceled, notChecked},
+		{failure.New(http.StatusInternalServerError, "hashing in a child process: signal: killed"), notChecked},
+	} {
+		if got := outcomeOf(test.err); got != test.want {
+			t.Errorf("%v: %v, want %v", test.err, got, test.want)
+		}
 	}
 }

@@ -73,9 +73,10 @@ func optional(value string) *string {
 	return &value
 }
 
-// Token is the session token a request carries: "Authorization: Bearer <token>", or the token cookie
+// Token is the session token a request carries: "Authorization: Bearer <token>", or the token cookie. A header of any
+// other kind, such as the Basic one a proxy in front adds for its own sign-in, isn't a token: the cookie is read then
 func Token(r *http.Request) string {
-	if token := strings.Replace(r.Header.Get("Authorization"), "Bearer ", "", 1); token != "" {
+	if token, found := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); found && token != "" {
 		return token
 	}
 	if cookie, err := r.Cookie("token"); err == nil {

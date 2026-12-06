@@ -227,6 +227,35 @@ await describe('save queue', async () => {
     assert.equal(waits.length, 4)
   })
 
+  await it('lets go of a save the server would refuse every time, and tries none of them again', async () => {
+    for (const status of [400, 413, 422]) {
+      const { saves, store } = memoryStore()
+      const waits: number[] = []
+      const queue = createSaveQueue(store, () => Promise.reject(new SaveUploadError(status)), {
+        retry: { delaysMs: [5], later: (_run, ms) => waits.push(ms) },
+      })
+      await assert.rejects(queue.save(input('rom-1', 'auto')))
+      assert.equal(saves.size, 0, `${status}`)
+      assert.deepEqual(waits, [], `${status}`)
+    }
+  })
+
+  await it('with storage full, lets a snapshot made by hand go and keeps the newest automatic one to try again', async () => {
+    const { saves, store } = memoryStore()
+    const waits: number[] = []
+    const queue = createSaveQueue(store, () => Promise.reject(new SaveUploadError(507)), {
+      retry: { delaysMs: [5], later: (_run, ms) => waits.push(ms) },
+    })
+    await assert.rejects(queue.save(input('rom-1', 'manual')))
+    await assert.rejects(queue.save(input('rom-1', 'manual')))
+    assert.equal(saves.size, 0)
+    assert.deepEqual(waits, [])
+    await assert.rejects(queue.save(input('rom-1', 'auto')))
+    await assert.rejects(queue.save(input('rom-1', 'auto')))
+    assert.equal(saves.size, 1)
+    assert.deepEqual(waits, [5])
+  })
+
   await it("doesn't try again for a game the server no longer has", async () => {
     const { store } = memoryStore()
     const waits: number[] = []

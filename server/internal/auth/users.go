@@ -292,6 +292,11 @@ func UpdateAccount(ctx context.Context, database *sql.DB, admin *User, id string
 	if id == ownerID && (changes.LibraryMode != nil || changes.Role != nil) {
 		return nil, failure.New(http.StatusUnprocessableEntity, "The owner stays an admin")
 	}
+	// Nor does an admin change their own role: one slip and they've locked themselves out of putting it back, as
+	// they can't delete themselves either. Another admin does it
+	if id == admin.ID && (changes.LibraryMode != nil || changes.Role != nil) {
+		return nil, failure.New(http.StatusUnprocessableEntity, "Another admin changes your role")
+	}
 	var role string
 	if changes.Role != nil {
 		if *changes.Role == "" {

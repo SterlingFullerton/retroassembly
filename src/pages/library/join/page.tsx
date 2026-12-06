@@ -917,6 +917,24 @@ export default function JoinPage() {
     await goBack()
   }
 
+  // A friend on a linked DS console who puts the page away, or closes it, without leaving through the menu: the
+  // console is asked for its save at once, rather than its account going without the last few seconds played
+  useEffect(() => {
+    if (!playing) {
+      return
+    }
+    function askForSave() {
+      if (document.visibilityState === 'hidden') {
+        // oxlint-disable-next-line typescript/no-floating-promises -- it answers for its own failures
+        ownSave.current?.finish()
+      }
+    }
+    const abortController = new AbortController()
+    document.addEventListener('visibilitychange', askForSave, { signal: abortController.signal })
+    globalThis.addEventListener('pagehide', askForSave, { signal: abortController.signal })
+    return () => abortController.abort()
+  }, [playing])
+
   // Leaving with the menu open lets the game go on for the others first
   async function leave() {
     // A linked DS console's last save comes to this account first

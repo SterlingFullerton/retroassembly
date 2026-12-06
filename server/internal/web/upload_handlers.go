@@ -408,6 +408,8 @@ func (s *Server) addRom(ctx context.Context, scope library.Scope, file *upload, 
 			unlock()
 		}
 	}()
+	// Where the file was moved to, when it was: put back if the game can't be added after all
+	moved := ""
 	if compressible && scope.Storage.Exists(psp.CsoFileID(fileID)) {
 		fileID = psp.CsoFileID(fileID)
 	} else if !scope.Storage.Exists(fileID) {
@@ -418,6 +420,7 @@ func (s *Server) addRom(ctx context.Context, scope library.Scope, file *upload, 
 		if err := files.MoveFile(file.path, destination); err != nil {
 			return nil, err
 		}
+		moved = destination
 	}
 
 	discGroup, discNumber := library.DiscFields(s.multiDisc, platform, file.fileName)
@@ -453,6 +456,12 @@ func (s *Server) addRom(ctx context.Context, scope library.Scope, file *upload, 
 	add("user_id", scope.LibraryOwnerID)
 
 	rom, replaced, err := library.SaveUploadedRom(ctx, scope, platform, file.fileName, fields)
+	if err != nil && moved != "" {
+		// Not added: the file goes back where it came from, as a file that can't be added is left where it is, rather
+		// than staying among the games with no game that uses it. Done before the lock is let go, so nothing else has
+		// taken it up meanwhile. Best effort: the failure answered with is the one that stopped the game being added
+		_ = files.MoveFile(moved, file.path)
+	}
 	unlock()
 	unlock = nil
 	if err != nil {

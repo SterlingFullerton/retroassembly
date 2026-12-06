@@ -95,7 +95,7 @@ func (s *Server) createState(w http.ResponseWriter, r *http.Request, scope libra
 		writeMessage(w, http.StatusRequestEntityTooLarge, "Request body too large")
 		return
 	}
-	if err := library.CheckSavesQuota(scope.Storage, scope.User, s.config.SavesQuota, stateUpload.Size+thumbnailUpload.Size); err != nil {
+	if err := library.CheckSavesQuota(r.Context(), &scope, s.config.SavesQuota, stateUpload.Size+thumbnailUpload.Size); err != nil {
 		writeError(w, err)
 		return
 	}
@@ -179,7 +179,7 @@ func (s *Server) createGameSave(w http.ResponseWriter, r *http.Request, scope li
 	if check.Failed(w) || !s.knownCore(w, input.Core) {
 		return
 	}
-	if err := library.CheckSavesQuota(scope.Storage, scope.User, s.config.SavesQuota, upload.Size); err != nil {
+	if err := library.CheckSavesQuota(r.Context(), &scope, s.config.SavesQuota, upload.Size); err != nil {
 		writeError(w, err)
 		return
 	}

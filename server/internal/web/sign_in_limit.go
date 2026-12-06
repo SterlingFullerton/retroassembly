@@ -121,12 +121,17 @@ const (
 	notChecked
 )
 
-// outcomeOf is how a sign-in that ended with err went: only a password that didn't match counts against it
+// outcomeOf is how a sign-in that ended with err went: only a password that didn't match counts against it, and only
+// one that did match clears what's counted. One that ended any other way, such as a request given up while its
+// password was still being checked, says nothing about the password and leaves the count as it was
 func outcomeOf(err error) signInOutcome {
+	if err == nil {
+		return signedIn
+	}
 	if wrongPassword(err) {
 		return wrongPasswordGiven
 	}
-	return signedIn
+	return notChecked
 }
 
 // begin starts a password check for an address and username, or is the error to answer with: too many failures, or

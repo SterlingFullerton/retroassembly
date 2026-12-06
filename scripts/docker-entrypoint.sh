@@ -38,7 +38,10 @@ echo "$folders" | while IFS= read -r folder; do
     *) folder="/app/$folder" ;;
   esac
   if [ -d "$folder" ]; then
-    find "$folder" -user 0 -exec chown "$uid:$gid" {} +
+    # Best effort: a folder that won't have its owner changed (a network share, one mounted read-only) is said and
+    # left as it is, rather than stopping the server from starting. The server says for itself what it can't write to
+    find "$folder" -user 0 -exec chown "$uid:$gid" {} + ||
+      echo "Couldn't hand every file in $folder to $uid:$gid; carrying on" >&2
   fi
 done
 

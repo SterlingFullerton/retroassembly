@@ -71,16 +71,21 @@ func TestFrameAncestors(t *testing.T) {
 
 // A linked console's page asks for a process of its own, and may be shown only by the site its origin is a subdomain of
 func TestConsoleFrame(t *testing.T) {
-	for _, test := range []struct{ setting, address, forwardedProto, csp string }{
-		{"", "http://ds1.games.example/console-frame", "https",
+	for _, test := range []struct{ setting, origin, address, forwardedProto, csp string }{
+		{"", "https://ds1.games.example", "http://ds1.games.example/console-frame", "https",
 			"frame-ancestors https://games.example https://*.games.example"},
-		{"", "http://c1.localhost:8010/console-frame", "", "frame-ancestors http://localhost:8010 http://*.localhost:8010"},
-		{"", "http://192.168.2.16:8000/console-frame", "", "frame-ancestors 'self'"},
-		{"", "http://localhost:8000/console-frame", "", "frame-ancestors 'self'"},
-		{"https://play.example", "http://ds1.games.example/console-frame", "", "frame-ancestors https://play.example"},
+		{"", "http://c1.localhost:8010", "http://c1.localhost:8010/console-frame", "",
+			"frame-ancestors http://localhost:8010 http://*.localhost:8010"},
+		{"", "http://192.168.2.16:8000", "http://192.168.2.16:8000/console-frame", "", "frame-ancestors 'self'"},
+		{"", "http://localhost:8000", "http://localhost:8000/console-frame", "", "frame-ancestors 'self'"},
+		// A whole top-level domain is no site to share with
+		{"", "http://ds1.com", "http://ds1.com/console-frame", "", "frame-ancestors 'self'"},
+		{"https://play.example", "http://ds1.games.example", "http://ds1.games.example/console-frame", "",
+			"frame-ancestors https://play.example"},
 	} {
 		s := &Server{}
 		s.config.ConsoleFrameAncestors = test.setting
+		s.config.ConsoleOrigins = []string{"https://other.example", test.origin}
 		request := httptest.NewRequest(http.MethodGet, test.address, nil)
 		if test.forwardedProto != "" {
 			request.Header.Set("X-Forwarded-Proto", test.forwardedProto)
@@ -93,6 +98,18 @@ func TestConsoleFrame(t *testing.T) {
 		}
 		if !strings.Contains(recorder.Body.String(), "console-frame:ready") {
 			t.Errorf("%s: not the console's page", test.address)
+		}
+	}
+	// Anywhere but a console's origin, the app's own address included, there's no such page
+	for _, address := range []string{"http://games.example/console-frame", "http://ds2.games.example/console-frame"} {
+		s := &Server{}
+		s.config.ConsoleOrigins = []string{"https://ds1.games.example"}
+		request := httptest.NewRequest(http.MethodGet, address, nil)
+		request.Header.Set("X-Forwarded-Proto", "https")
+		recorder := httptest.NewRecorder()
+		s.consoleFrame(recorder, request)
+		if recorder.Code != http.StatusNotFound || strings.Contains(recorder.Body.String(), "console-frame:ready") {
+			t.Errorf("%s: answered %d", address, recorder.Code)
 		}
 	}
 }

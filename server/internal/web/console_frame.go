@@ -10,7 +10,9 @@ import (
 
 // The page a linked DS console runs in, in a frame of the game's page on one of CONSOLE_ORIGINS (see
 // src/emulator/linked-ds/). It needs no user: the game's page sends it everything, so it's answered before the session
-// is looked up, and on a console's origin no session cookie is sent anyway. The dev server answers it from this file too
+// is looked up, and on a console's origin no session cookie is sent anyway. It's answered on those origins only: the
+// page runs whatever script the page that frames it names, which on the app's own address would run signed in. The
+// dev server answers it from this file too
 //
 //go:embed console_frame.html
 var consoleFrameHTML []byte
@@ -18,6 +20,10 @@ var consoleFrameHTML []byte
 // consoleFrame answers the console's page. Origin-Agent-Cluster asks the browser for an agent cluster, and so a process,
 // of its own for each console's origin, though they're all one site
 func (s *Server) consoleFrame(w http.ResponseWriter, r *http.Request) {
+	if !s.isConsoleOrigin(publicOrigin(r)) {
+		http.NotFound(w, r)
+		return
+	}
 	header := w.Header()
 	header.Set("Cache-Control", "no-cache")
 	header.Set("Content-Type", "text/html; charset=UTF-8")
@@ -31,10 +37,31 @@ func (s *Server) consoleFrame(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// isConsoleOrigin is whether origin is one of CONSOLE_ORIGINS, by its host: a proxy that doesn't say the request came
+// by https would otherwise have every console's page refused
+func (s *Server) isConsoleOrigin(origin string) bool {
+	for _, console := range s.config.ConsoleOrigins {
+		if hostOf(console) != "" && hostOf(console) == hostOf(origin) {
+			return true
+		}
+	}
+	return false
+}
+
+// hostOf is an origin's host, in lower case and without the port its scheme would use anyway
+func hostOf(origin string) string {
+	parsed, err := url.Parse(origin)
+	if err != nil {
+		return ""
+	}
+	return strings.ToLower(withoutDefaultPort(parsed.Scheme, parsed.Host))
+}
+
 // consoleFrameAncestors is CONSOLE_FRAME_ANCESTORS when it's set, and otherwise the site the console's origin is a
 // subdomain of and that site's other subdomains, by the same scheme and port: https://ds1.games.example may be shown by
-// https://games.example and https://*.games.example. An origin that's no subdomain (an address, a single name) may only
-// be shown by itself
+// https://games.example and https://*.games.example. An origin that's no subdomain (an address, a single name), or
+// whose parent is a whole top-level domain such as "com", which would let any site at all show it, may only be shown
+// by itself
 func consoleFrameAncestors(setting, origin string) string {
 	if setting != "" {
 		return setting
@@ -45,7 +72,7 @@ func consoleFrameAncestors(setting, origin string) string {
 	}
 	hostname := parsed.Hostname()
 	parent, ok := strings.CutPrefix(hostname, strings.SplitN(hostname, ".", 2)[0]+".")
-	if !ok || parent == "" || net.ParseIP(hostname) != nil {
+	if !ok || parent == "" || net.ParseIP(hostname) != nil || (!strings.Contains(parent, ".") && parent != "localhost") {
 		return "'self'"
 	}
 	port := ""

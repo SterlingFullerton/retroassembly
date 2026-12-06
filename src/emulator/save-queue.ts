@@ -169,9 +169,23 @@ export async function uploadSaveToServer(save: QueuedSave) {
   }
 }
 
-// A save for a game the server no longer has: it would be refused every time
-function isForDeletedGame(error: unknown) {
-  return error instanceof SaveUploadError && error.status === 404
+// The answers that would be the same however often the save was sent: a game the server no longer has, a save it
+// can't read or one too large for it
+const finalRefusals = new Set([400, 404, 413, 422])
+// Storage full, which the player can change by deleting saves
+const storageFull = 507
+
+/**
+ * Whether the server would refuse this save every time, so it isn't kept to be sent again. With the player's storage
+ * full, a snapshot they made by hand is let go too: they're told it failed and can make another once there's room,
+ * where keeping each one would pile them up in the browser, all sent again every minute. The newest automatic
+ * snapshot and the game's own save are kept, one of each, to go up once there's room
+ */
+function isRefusedForGood(error: unknown, save: QueuedSave) {
+  if (!(error instanceof SaveUploadError)) {
+    return false
+  }
+  return finalRefusals.has(error.status) || (error.status === storageFull && save.type === 'manual')
 }
 
 /** How a queue tries again to upload the saves it kept, while the page is open */
@@ -219,7 +233,7 @@ export function createSaveQueue(
     try {
       await upload(queued)
     } catch (error) {
-      if (isForDeletedGame(error)) {
+      if (isRefusedForGood(error, queued)) {
         await remove(queued)
       }
       throw error
@@ -255,7 +269,7 @@ export function createSaveQueue(
     try {
       await uploadOrDrop(queued)
     } catch (error) {
-      if (!isForDeletedGame(error)) {
+      if (!isRefusedForGood(error, queued)) {
         retryLater()
       }
       throw error
@@ -279,7 +293,7 @@ export function createSaveQueue(
         await uploadOrDrop(queued)
         uploaded += 1
       } catch (error) {
-        if (!isForDeletedGame(error)) {
+        if (!isRefusedForGood(error, queued)) {
           left += 1
         }
       }

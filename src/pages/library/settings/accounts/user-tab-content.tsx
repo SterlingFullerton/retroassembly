@@ -128,7 +128,7 @@ export function UserTabContent({
         </Text>
       ) : null}
 
-      {account ? <AccountAdminControls user={account} /> : null}
+      {account ? <AccountAdminControls own={isCurrentUser} user={account} /> : null}
 
       {/* What an admin does to someone else's account: a new password, and deleting it */}
       {canDelete ? (

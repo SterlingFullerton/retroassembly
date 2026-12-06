@@ -12,9 +12,9 @@ function messageOf(error: unknown, fallback: string) {
 
 /**
  * What an admin changes about an account: its name and its role. The library's owner stays an admin, so only their
- * name is offered
+ * name is offered; nor is an admin's own role, which one click would take away with no way for them to put it back
  */
-export function AccountAdminControls({ user }: Readonly<{ user: Account }>) {
+export function AccountAdminControls({ own = false, user }: Readonly<{ own?: boolean; user: Account }>) {
   const { t } = useTranslation()
   const { mutate } = useSWRConfig()
   const [busy, setBusy] = useState(false)
@@ -70,7 +70,7 @@ export function AccountAdminControls({ user }: Readonly<{ user: Account }>) {
       </form>
 
       {/* The owner stays an admin */}
-      {user.isSuper ? null : (
+      {user.isSuper || own ? null : (
         <RolePicker disabled={busy} onValueChange={(role) => change({ role })} value={user.role} />
       )}
 
