@@ -537,7 +537,10 @@ function GameButtonsContent({
     ...(linkable
       ? [
           {
-            detail: t('gameButtons.playWithFriendsNote'),
+            detail:
+              rom.platform === 'nds'
+                ? t('gameButtons.playWithFriendsNote')
+                : t('gameButtons.playWithFriendsNoteGameBoy'),
             icon: 'icon-[mdi--account-multiple-plus]',
             label: t('gameButtons.playWithFriends'),
             testId: 'play-with-friends',

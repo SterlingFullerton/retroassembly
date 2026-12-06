@@ -19,6 +19,10 @@ export const emulators = {
   fceumm: { displayName: 'FCEUmm', source: 'retroarch' },
   freechaf: { displayName: 'FreeChaF', launch: { attachVirtualGamepad: true }, source: 'retroarch' },
   gambatte: { displayName: 'Gambatte', source: 'retroarch' },
+  // Gambatte built for this fork, for Game Boy games linked as by a link cable: both players' Game Boys run on the
+  // host's computer, their cable's bytes passed through the page (see src/assets/cores/readme.md). Not offered for
+  // playing alone
+  gambattelink: { displayName: 'Gambatte', source: 'bundled' },
   gearboy: { displayName: 'Gearboy', source: 'retroarch' },
   gearcoleco: {
     displayName: 'Gearcoleco',

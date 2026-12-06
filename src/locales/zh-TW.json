@@ -288,6 +288,7 @@
   "gameButtons.continueOlder": "從較早的快照",
   "gameButtons.playWithFriends": "與好友一起玩",
   "gameButtons.playWithFriendsNote": "每人一台連線的 DS，在這台電腦上執行",
+  "gameButtons.playWithFriendsNoteGameBoy": "每人一台連線的 Game Boy，在這台電腦上執行",
   "pauseMenu.onThisDevice": "在此裝置上",
   "pauseMenu.onTheServer": "在伺服器上",
   "pauseMenu.players_other": "{{count}} 名玩家",

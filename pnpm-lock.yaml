@@ -192,7 +192,7 @@ overrides:
 
 patchedDependencies:
   goodcodes-parser@2.5.0: 0d6b63ddf0231e5a7643df8e6fce96b8eb7f167de7fe13b28159cf77c2a13873
-  nostalgist@0.23.0: e34bc995224fc56db21ddb7bfe0a9d350b238f96bbee5894bd81a8952e897b5e
+  nostalgist@0.23.0: 3fc8d74d8ff754f272c9f82cd3b2e848ad651a8a20b80d079e8cac2c7834cf7f
   selector-set@1.1.5: d9e1ae2c2c305d4a342bb379999ee53e69dbcff1fa8c729ad499740862b311a7
   spatial-navigation-ts@1.0.8: 20e67dd661a3c61ae62b2ac903799529fec664c7b46c0d1b1ec966364973cf86
 
@@ -346,7 +346,7 @@ importers:
         version: 0.12.0
       nostalgist:
         specifier: 0.23.0
-        version: 0.23.0(patch_hash=e34bc995224fc56db21ddb7bfe0a9d350b238f96bbee5894bd81a8952e897b5e)
+        version: 0.23.0(patch_hash=3fc8d74d8ff754f272c9f82cd3b2e848ad651a8a20b80d079e8cac2c7834cf7f)
       react:
         specifier: 19.3.0
         version: 19.3.0
@@ -6416,7 +6416,7 @@ snapshots:
 
   nosleep.js@0.12.0: {}
 
-  nostalgist@0.23.0(patch_hash=e34bc995224fc56db21ddb7bfe0a9d350b238f96bbee5894bd81a8952e897b5e):
+  nostalgist@0.23.0(patch_hash=3fc8d74d8ff754f272c9f82cd3b2e848ad651a8a20b80d079e8cac2c7834cf7f):
     dependencies:
       '@types/emscripten': 1.41.6
       '@types/ini': 4.1.1

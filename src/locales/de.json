@@ -292,6 +292,7 @@
   "gameButtons.continueOlder": "Vom älteren Schnappschuss",
   "gameButtons.playWithFriends": "Mit Freunden spielen",
   "gameButtons.playWithFriendsNote": "Jeder auf einem verbundenen DS, auf diesem Computer",
+  "gameButtons.playWithFriendsNoteGameBoy": "Jeder auf einem verbundenen Game Boy, auf diesem Computer",
   "pauseMenu.onThisDevice": "Auf diesem Gerät",
   "pauseMenu.onTheServer": "Auf dem Server",
   "pauseMenu.players_one": "{{count}} Spieler",

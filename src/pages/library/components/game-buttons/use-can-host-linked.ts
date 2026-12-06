@@ -1,5 +1,6 @@
 import { noop } from 'es-toolkit'
 import { useSyncExternalStore } from 'react'
+import { getLinkedKind } from '#@/emulator/linked-ds/kinds.ts'
 import { canHostLinked } from '#@/emulator/linked-ds/origins.ts'
 import { useGlobalLoaderData } from '#@/pages/hooks/use-global-loader-data.ts'
 import { useConsoleOrigins } from '../emulator-portal/hooks/use-linked-plan.ts'
@@ -18,7 +19,7 @@ function getFinePointer() {
 }
 
 /**
- * Whether Play with friends is offered for a game of `platform`: a DS game, where the server has origins for the
+ * Whether Play with friends is offered for a game of `platform`: a DS or Game Boy game, where the server has origins for the
  * other consoles and this device is a computer that can run them all
  */
 export function useCanHostLinked(platform: string) {
@@ -27,6 +28,8 @@ export function useCanHostLinked(platform: string) {
   const processors = useSyncExternalStore(subscribeNever, getProcessors, () => 0)
   const finePointer = useSyncExternalStore(subscribeNever, getFinePointer, () => false)
   return (
-    platform === 'nds' && origins.length > 0 && canHostLinked({ finePointer, mobile: !isLikelyDesktop, processors })
+    Boolean(getLinkedKind(platform)) &&
+    origins.length > 0 &&
+    canHostLinked({ finePointer, mobile: !isLikelyDesktop, processors })
   )
 }

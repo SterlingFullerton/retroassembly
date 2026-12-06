@@ -35,6 +35,11 @@
       "displayName": "Gambatte",
       "url": "/cores/retroarch-1.22.2/gambatte_libretro.zip"
     },
+    "gambattelink": {
+      "bundled": true,
+      "displayName": "Gambatte",
+      "url": "/cores/retroarch-1.22.2/gambattelink_libretro.zip"
+    },
     "gearboy": {
       "bundled": false,
       "displayName": "Gearboy",

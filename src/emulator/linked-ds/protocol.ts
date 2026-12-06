@@ -20,6 +20,8 @@ export type ConsoleFrameMessage =
   | {
       bios: { content: Blob; fileName: string }[]
       core: { js: Blob; wasm: Blob }
+      /** The emulator's name (see kinds.ts) */
+      coreName: string
       /** The console's id: 1 to 3, the host's own being 0 */
       id: number
       retroarchConfig: Record<string, unknown>
@@ -45,10 +47,12 @@ export type FrameReply =
 
 type ModuleOptions = NonNullable<Extract<Parameters<typeof Nostalgist.prepare>[0], object>['emscriptenModule']>
 
-/** What the frontend gives melonDS DS's browser build, besides what Nostalgist knows of, as its Emscripten module's */
+/** What the frontend gives a linked emulator's browser build, besides what Nostalgist knows of, as its Emscripten module's */
 export type LinkedModuleOptions = ModuleOptions & {
   /** Free-running frames, for a console after the host's (see the Nostalgist patch) */
   framePacing?: 'free'
+  /** A packet is handed to the emulator as it arrives, not at its next frame (see kinds.ts) */
+  netpacketEager?: boolean
   netpacketQueue: { data: Uint8Array; from: number }[]
   onNetpacket: (bytes: Uint8Array, to: number) => void
 }
@@ -59,7 +63,7 @@ function call(module: object, name: string, ...args: number[]) {
 }
 
 /**
- * The link of a console's emulator, melonDS DS built for the browser, by what its Emscripten module exports (see
+ * The link of a console's emulator, melonDS DS or Gambatte built for the browser, by what its Emscripten module exports (see
  * retroassembly-custom-cores' readme): starting it as console `id` (0 the host), telling the host another console
  * joined or left, and handing it a packet from another console
  */

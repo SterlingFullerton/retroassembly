@@ -292,6 +292,7 @@
   "gameButtons.continueOlder": "From the older snapshot",
   "gameButtons.playWithFriends": "Play with friends",
   "gameButtons.playWithFriendsNote": "Each on a linked DS, run on this computer",
+  "gameButtons.playWithFriendsNoteGameBoy": "Each on a linked Game Boy, run on this computer",
   "pauseMenu.onThisDevice": "On this device",
   "pauseMenu.onTheServer": "On the server",
   "pauseMenu.players_one": "{{count}} player",

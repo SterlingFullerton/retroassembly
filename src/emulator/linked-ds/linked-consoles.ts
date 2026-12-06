@@ -4,10 +4,12 @@ import type { HostOptions, SharedPause } from '../play-together.ts'
 // eslint-disable-next-line import/default -- Vite's address of the built script, not the module's own export
 import consoleFrameScript from './console-frame.ts?worker&url'
 import { createLinkHub, type Deliver, hostId, type LinkHub } from './hub.ts'
+import type { LinkedKind } from './kinds.ts'
 import { type ConsoleFrameMessage, type FrameReply, getNetpacket, type LinkedModuleOptions } from './protocol.ts'
 import { pickConsole } from './seats.ts'
 
-// A linked DS game on this page: the host's own console runs here as any game does, with melonDS DS, and each other
+// A linked game on this page, a DS's or a Game Boy's (see kinds.ts): the host's own console runs here as any game does,
+// with the console's linked emulator, and each other
 // console in a frame on an origin of its own (see origins.ts), out of sight. Their packets pass through a hub here (see
 // hub.ts). A console is started when a friend is invited to it and shut down when they leave, so no console runs
 // unplayed. Pausing, resuming and exiting the host's game do the same to every console
@@ -16,9 +18,6 @@ import { pickConsole } from './seats.ts'
 export function getConsoleNickname(id: number) {
   return `Player${id + 1}`
 }
-
-/** What a console's emulator needs to be linked, besides its nickname, the host's included */
-export const linkedCoreOptions = { melonds_mac_address_mode: 'from-username' }
 
 interface LinkedGame {
   bios: { content: Blob; fileName: string }[]
@@ -102,8 +101,9 @@ export function subscribeLinked(listener: () => void) {
  * then. Given before the game starts, when there's no hub yet; packets sent before there is are dropped, as a DS
  * dropping them would
  */
-export function getHostModuleOptions() {
+export function getHostModuleOptions(kind: LinkedKind) {
   const options: LinkedModuleOptions = {
+    netpacketEager: kind.eager,
     netpacketQueue: [],
     onNetpacket(bytes, to) {
       session?.hub.route(hostId, bytes, to)
@@ -114,10 +114,6 @@ export function getHostModuleOptions() {
 
 // How long a friend being let go has for their console's last save to reach them
 const letGoWithin = 3000
-
-// A DS's two screens, one above the other
-const dsWidth = 256
-const dsHeight = 384
 
 // The other consoles are on the page, in view, so the browser keeps them running at full speed, but aren't seen: each is
 // its friend's screen, and shown they'd cover the host's own
@@ -140,6 +136,7 @@ export function startLinkedConsoles({
   count,
   game,
   host,
+  kind,
   origins,
   retroarchConfig,
   upfront = false,
@@ -147,6 +144,7 @@ export function startLinkedConsoles({
   count: number
   game: LinkedGame
   host: Nostalgist
+  kind: LinkedKind
   origins: readonly string[]
   /** The settings every console shares, the controllers' among them; each is given its own nickname besides */
   retroarchConfig: Record<string, unknown>
@@ -230,9 +228,10 @@ export function startLinkedConsoles({
       {
         bios: game.bios,
         core: game.core,
+        coreName: kind.core,
         id,
         retroarchConfig: { ...retroarchConfig, netplay_nickname: getConsoleNickname(id) },
-        retroarchCoreConfig: linkedCoreOptions,
+        retroarchCoreConfig: kind.coreOptions,
         rom: game.rom,
         type: 'console-frame:start',
       },
@@ -273,12 +272,13 @@ export function startLinkedConsoles({
     // Nothing in it is for this page's keyboard or pointer: its friend plays it over their connection
     element.inert = true
     element.tabIndex = -1
-    // The frame is the DS's own size in device pixels, as the emulator draws as many pixels as its canvas covers and the
-    // friend is sent what it draws; it's shown at half the DS's size
+    const { height, width } = kind.screen
+    // The frame is the console's own size in device pixels, as the emulator draws as many pixels as its canvas covers and the
+    // friend is sent what it draws; it's shown at half the console's size
     const pixelRatio = globalThis.devicePixelRatio || 1
-    element.style.cssText = `position:absolute;left:0;top:0;width:${dsWidth / pixelRatio}px;height:${dsHeight / pixelRatio}px;border:0;transform-origin:0 0;transform:scale(${pixelRatio / 2})`
+    element.style.cssText = `position:absolute;left:0;top:0;width:${width / pixelRatio}px;height:${height / pixelRatio}px;border:0;transform-origin:0 0;transform:scale(${pixelRatio / 2})`
     const preview = document.createElement('div')
-    preview.style.cssText = `position:relative;overflow:hidden;width:${dsWidth / 2}px;height:${dsHeight / 2}px;border:1px solid #fff4;border-radius:6px;background:#000;box-sizing:content-box`
+    preview.style.cssText = `position:relative;overflow:hidden;width:${width / 2}px;height:${height / 2}px;border:1px solid #fff4;border-radius:6px;background:#000;box-sizing:content-box`
     preview.append(element)
     const started = new Promise<void>((resolve, reject) => {
       starting.set(id, { reject, resolve })

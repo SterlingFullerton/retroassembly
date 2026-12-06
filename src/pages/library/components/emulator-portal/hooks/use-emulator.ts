@@ -50,7 +50,6 @@ import {
   getConsoleNickname,
   getHostModuleOptions,
   hostLinkedGuest,
-  linkedCoreOptions,
   startLinkedConsoles,
   stopLinkedConsoles,
 } from '#@/emulator/linked-ds/linked-consoles.ts'
@@ -236,7 +235,7 @@ export function useEmulatorSessionController({
   // save it came from, so a newer one from another device is fetched instead. The session is one game's, with one
   // emulator (see EmulatorSessionProvider), so it's never another game's save
   const knownGameSave = useRef<{ content?: Uint8Array; from?: string }>({})
-  // A linked game's player's DeSmuME save, which their linked save is kept like as well (see getGameSave)
+  // A linked game's player's save with their own emulator, which their linked save is kept like as well (see getGameSave)
   const linkedLike = useRef<LinkedSave['like']>(undefined)
   const { preference } = usePreference()
   // The gamepad in use, which may have buttons of its own for this console
@@ -328,12 +327,12 @@ export function useEmulatorSessionController({
       },
     [download, keepGameFile, platform],
   )
-  // A linked DS game is played with melonDS DS, whatever the console's emulator is (see emulator/linked-ds/)
+  // A linked game is played with its console's linked emulator, whatever the player's is (see emulator/linked-ds/)
   // Asked for by Play with friends, which then starts the game (see startWithFriends)
   const [withFriends, setWithFriends] = useState(false)
   const linkedPlan = useLinkedPlan(rom.platform, withFriends)
   const { core: chosenCore } = preference.emulator.platform[rom.platform] || {}
-  const core = linkedPlan ? 'melondsds' : chosenCore
+  const core = linkedPlan ? linkedPlan.kind.core : chosenCore
   // How this emulator is started and run, from the console registry
   const {
     launch: launchProfile,
@@ -441,6 +440,8 @@ export function useEmulatorSessionController({
               input_toggle_fast_forward: 'nul',
               netplay_nickname: getConsoleNickname(0),
               rewind_enable: false,
+              // Nor run ahead, which runs each frame twice from a snapshot: what a console sent would be sent again
+              run_ahead_enabled: false,
             }
           : {}),
       },
@@ -451,9 +452,9 @@ export function useEmulatorSessionController({
         // the last game on this page was given, so a game started after one on another machine would run on that one
         ...getMachineOptions(core, { ...preference.emulator.core[core], ...tuned.coreOptions }),
         ...forcedMachine,
-        ...(linkedPlan ? linkedCoreOptions : {}),
+        ...linkedPlan?.kind.coreOptions,
       },
-      ...(linkedPlan ? { emscriptenModule: getHostModuleOptions() } : {}),
+      ...(linkedPlan ? { emscriptenModule: getHostModuleOptions(linkedPlan.kind) } : {}),
       rom: romObject,
       shader,
       // The game's own save is named as this emulator names it, and put in place at launch. Nostalgist's types only list
@@ -882,11 +883,11 @@ export function useEmulatorSessionController({
   /** The game's own save to put back: the latest this page knows, or the server's when it has a newer one */
   async function getGameSave() {
     const known = knownGameSave.current
-    // A linked game is played with melonDS DS, whose save is melonDS's: the player's melonDS save, or their DeSmuME
-    // save made plain when that's newer (see emulator/linked-ds/own-save.ts)
+    // A linked game's save is its linked emulator's: the player's save with it, or their own emulator's made plain
+    // when that's newer (see emulator/linked-ds/own-save.ts)
     if (linkedPlan) {
       if (known.from !== linkedSaveFrom) {
-        const [error, found] = await attemptAsync(() => loadLinkedSave(rom.id, chosenCore))
+        const [error, found] = await attemptAsync(() => loadLinkedSave(rom.id, linkedPlan.kind.save, chosenCore))
         if (!found) {
           throw new DownloadError('files', error)
         }
@@ -941,14 +942,18 @@ export function useEmulatorSessionController({
     ).then(noop)
   }
 
-  /** Keeps a linked game's save, as melonDS's (see emulator/linked-ds/own-save.ts) */
+  /** Keeps a linked game's save, as its console's linked emulator's (see emulator/linked-ds/own-save.ts) */
   function keepLinkedGameSave(running: Nostalgist) {
     const content = readLinkedGameSave(running)
     if (!content || isBlank(content) || isSame(content, knownGameSave.current.content)) {
       return Promise.resolve()
     }
     knownGameSave.current = { ...knownGameSave.current, content }
-    return attemptAsync(() => keepLinkedSave(rom.id, content, linkedLike.current)).then(noop)
+    const kind = linkedPlan?.kind.save
+    if (!kind) {
+      return Promise.resolve()
+    }
+    return attemptAsync(() => keepLinkedSave(rom.id, content, { kind, like: linkedLike.current })).then(noop)
   }
 
   const { t } = useTranslation()
@@ -1210,10 +1215,7 @@ export function useEmulatorSessionController({
    * Starts the other consoles of a linked game, each in its frame with the same emulator, game and BIOS files as the
    * host's, now that the host's has started
    */
-  async function startLinked(
-    host: Nostalgist,
-    { count, friends, origins }: { count: number; friends: boolean; origins: string[] },
-  ) {
+  async function startLinked(host: Nostalgist, { count, friends, kind, origins }: NonNullable<typeof linkedPlan>) {
     const [coreFiles, game, ...biosFiles] = await Promise.all([
       getCoreFiles(core),
       downloadGame(rom.fileId, romFileName)(),
@@ -1232,6 +1234,7 @@ export function useEmulatorSessionController({
         rom: { content: new Blob([game]), fileName: romFileName },
       },
       host,
+      kind,
       origins,
       // The host's controller settings, which a friend's controller is read with on their console
       retroarchConfig: { ...optionsRef.current.retroarchConfig, rewind_enable: false },

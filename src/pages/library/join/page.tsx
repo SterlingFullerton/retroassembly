@@ -228,7 +228,7 @@ export default function JoinPage() {
 
   // For what outlives a render: the loop that sends the controller, and the listeners
   const latest = useRef({ menuOpen, onNAS, players: 0 })
-  // A console of a linked DS game: the friend's own save of the game goes to it, and its save comes back to their
+  // A console of a linked game: the friend's own save of the game goes to it, and its save comes back to their
   // account (see emulator/linked-ds/own-save.ts)
   const ownSave = useRef<ReturnType<typeof bringOwnSave> | undefined>(undefined)
   async function sayIfNotKept(kept: Promise<boolean>) {
@@ -236,8 +236,9 @@ export default function JoinPage() {
       notify(t('join.saveNotKept'), { tone: 'info' })
     }
   }
-  const startOwnSave = useEffectEvent((connection: RTCPeerConnection, save: { rom?: string }) => {
-    const bringing = bringOwnSave(connection, { ownCore: preference.emulator.platform.nds?.core, rom: save.rom })
+  const startOwnSave = useEffectEvent((connection: RTCPeerConnection, platform: string, save: { rom?: string }) => {
+    const ownCore = (preference.emulator.platform as Partial<Record<string, { core?: string }>>)[platform]?.core
+    const bringing = bringOwnSave(connection, { ownCore, platform, rom: save.rom })
     ownSave.current = bringing
     // oxlint-disable-next-line typescript/no-floating-promises -- it can't fail
     sayIfNotKept(bringing.kept)
@@ -522,7 +523,7 @@ export default function JoinPage() {
       sendCommand.current = session.sendCommand
       ask.current = session.ask
       if (joining.invitation.save) {
-        startOwnSave(session.connection, joining.invitation.save)
+        startOwnSave(session.connection, joining.invitation.platform ?? 'nds', joining.invitation.save)
       }
       const { connection } = session
       connection.addEventListener('connectionstatechange', () => {

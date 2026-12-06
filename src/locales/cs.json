@@ -304,6 +304,7 @@
   "gameButtons.continueOlder": "Ze starší zálohy stavu",
   "gameButtons.playWithFriends": "Hrát s přáteli",
   "gameButtons.playWithFriendsNote": "Každý na propojeném DS, na tomto počítači",
+  "gameButtons.playWithFriendsNoteGameBoy": "Každý na propojeném Game Boyi, na tomto počítači",
   "pauseMenu.onThisDevice": "Na tomto zařízení",
   "pauseMenu.onTheServer": "Na serveru",
   "pauseMenu.players_one": "{{count}} hráč",

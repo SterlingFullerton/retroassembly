@@ -2,10 +2,11 @@ import { Nostalgist } from 'nostalgist'
 // First, so the emulator's sound is tracked as it starts, for a friend's connection to take (see audio.ts)
 import { applyVolume, pauseOutright, readLinkedGameSave, setHostSeat } from '../adapter.ts'
 import { hostGame } from '../play-together.ts'
+import { getLinkedKindOfCore } from './kinds.ts'
 import { type ConsoleFrameMessage, type FrameReply, getNetpacket, type LinkedModuleOptions } from './protocol.ts'
 import { isBlankSave, isSameSave, openSaveLink, type SaveLink, type SaveMessage } from './save-link.ts'
 
-// One console of a linked DS game, after the host's: the script of the page a frame of the game's page shows, on an
+// One console of a linked game (a DS's, or a Game Boy's), after the host's: the script of the page a frame of the game's page shows, on an
 // origin of its own (see server/internal/web/console_frame.html). The game's page sends it everything (the emulator,
 // the game, its settings) and a port its packets go out and come in by; it needs nothing of its own, and no session.
 // A friend playing this console connects to it here, as a guest of Play together: the page passes the connection's
@@ -52,6 +53,7 @@ async function launch(save?: Uint8Array) {
   // Its own frames, run as soon as it can: they wait for the host's packets, so the host sets the pace
   const moduleOptions: LinkedModuleOptions = {
     framePacing: 'free',
+    netpacketEager: getLinkedKindOfCore(message.coreName)?.eager,
     netpacketQueue: queue,
     onNetpacket(bytes, to) {
       port.postMessage({ bytes, to }, [bytes.buffer])
@@ -61,7 +63,7 @@ async function launch(save?: Uint8Array) {
   Reflect.set(globalThis, 'nostalgistFramePacing', 'free')
   const launched = await Nostalgist.launch({
     bios: message.bios.map(({ content, fileName }) => ({ fileContent: content, fileName })),
-    core: 'melondsds',
+    core: message.coreName,
     element: canvas,
     emscriptenModule: moduleOptions,
     resolveCoreJs: () => message.core.js,

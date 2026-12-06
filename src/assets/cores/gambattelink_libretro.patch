@@ -1,0 +1,634 @@
+diff --git a/Makefile.common b/Makefile.common
+index 060acb9..d6323cc 100644
+--- a/Makefile.common
++++ b/Makefile.common
+@@ -53,6 +53,11 @@ ifeq ($(HAVE_NETWORK),1)
+ 		$(CORE_DIR)/../libretro/net_serial.cpp
+ endif
+ 
++ifeq ($(HAVE_WEB_LINK),1)
++	SOURCES_CXX += \
++		$(CORE_DIR)/../libretro/web_serial.cpp
++endif
++
+ ifneq ($(STATIC_LINKING), 1)
+ 	SOURCES_C += \
+ 		$(LIBRETRO_COMM_DIR)/compat/compat_posix_string.c \
+diff --git a/Makefile.libretro b/Makefile.libretro
+index 1842538..b1a034d 100644
+--- a/Makefile.libretro
++++ b/Makefile.libretro
+@@ -689,6 +689,11 @@ ifeq ($(HAVE_NETWORK), 1)
+    DEFINES += -DHAVE_NETWORK
+ endif
+ 
++# The link cable in a browser: the serial code of HAVE_NETWORK, without its sockets
++ifeq ($(HAVE_WEB_LINK), 1)
++   DEFINES += -DHAVE_NETWORK -DHAVE_WEB_LINK
++endif
++
+ CFLAGS   += $(fpic) $(DEFINES)
+ CXXFLAGS += $(fpic) $(DEFINES)
+ 
+diff --git a/libgambatte/libretro/libretro.cpp b/libgambatte/libretro/libretro.cpp
+index 15b042c..3c85336 100644
+--- a/libgambatte/libretro/libretro.cpp
++++ b/libgambatte/libretro/libretro.cpp
+@@ -8,7 +8,9 @@
+ #include "gambatte.h"
+ #include "gbcpalettes.h"
+ #include "bootloader.h"
+-#ifdef HAVE_NETWORK
++#ifdef HAVE_WEB_LINK
++#include "web_serial.h"
++#elif defined(HAVE_NETWORK)
+ #include "net_serial.h"
+ #endif
+ 
+@@ -275,11 +277,41 @@ static void audio_out_buffer_read_blipper(size_t num_samples)
+    audio_out_buffer_pos += num_samples << 1;
+ }
+ 
++#ifdef HAVE_WEB_LINK
++/* In a browser the frontend may sleep while it takes the sound, and the
++ * console may be run on meanwhile (see web_link_slice), which makes more:
++ * what's handed over is a copy, and the buffer is free for that at once */
++static int16_t *web_upload_buffer   = NULL;
++static size_t web_upload_buffer_cap = 0;
++static bool web_in_run              = false;
++#endif
++
+ static void audio_upload_samples(void)
+ {
+    int16_t *audio_out_buffer_ptr = audio_out_buffer;
+    size_t num_samples            = audio_out_buffer_pos >> 1;
+ 
++#ifdef HAVE_WEB_LINK
++   bool was_in_run = web_in_run;
++   if (audio_out_buffer_pos > web_upload_buffer_cap)
++   {
++      int16_t *grown = (int16_t*)realloc(web_upload_buffer, audio_out_buffer_pos * sizeof(int16_t));
++      if (grown)
++      {
++         web_upload_buffer     = grown;
++         web_upload_buffer_cap = audio_out_buffer_pos;
++      }
++   }
++   if (audio_out_buffer_pos <= web_upload_buffer_cap)
++   {
++      memcpy(web_upload_buffer, audio_out_buffer, audio_out_buffer_pos * sizeof(int16_t));
++      audio_out_buffer_ptr = web_upload_buffer;
++      audio_out_buffer_pos = 0;
++      /* The frame is done but for this: the console may be run on */
++      web_in_run           = false;
++   }
++#endif
++
+    while (num_samples > 0)
+    {
+       size_t samples_to_write = (num_samples >
+@@ -297,6 +329,13 @@ static void audio_upload_samples(void)
+       audio_out_buffer_ptr += samples_to_write << 1;
+    }
+ 
++#ifdef HAVE_WEB_LINK
++   if (web_in_run != was_in_run)
++   {
++      web_in_run = was_in_run;
++      return;
++   }
++#endif
+    audio_out_buffer_pos = 0;
+ }
+ 
+@@ -1645,6 +1684,10 @@ enum SerialMode {
+    SERIAL_CLIENT
+ };
+ static NetSerial gb_net_serial;
++#ifdef HAVE_WEB_LINK
++static bool web_link_slice(void);
++static bool web_picture_fresh = false;
++#endif
+ static SerialMode gb_serialMode = SERIAL_NONE;
+ static int gb_NetworkPort = 12345;
+ static std::string gb_NetworkClientAddr;
+@@ -2475,6 +2518,11 @@ static void check_variables(bool startup)
+       gb_NetworkClientAddr += octet;
+    }
+ 
++#ifdef HAVE_WEB_LINK
++   /* In a browser the frontend links the consoles, not these options */
++   gb_serialMode = SERIAL_NONE;
++   gb.setSerialIO(&gb_net_serial);
++#else
+    switch(gb_serialMode)
+    {
+       case SERIAL_SERVER:
+@@ -2490,6 +2538,7 @@ static void check_variables(bool startup)
+          gb.setSerialIO(NULL);
+          break;
+    }
++#endif
+ 
+    /* Show/hide core options */
+    update_option_visibility();
+@@ -2850,6 +2899,11 @@ bool retro_load_game(const struct retro_game_info *info)
+    bool yes = true;
+    environ_cb(RETRO_ENVIRONMENT_SET_SUPPORT_ACHIEVEMENTS, &yes);
+ 
++#ifdef HAVE_WEB_LINK
++   web_serial_register(environ_cb, &gb_net_serial);
++   gb_net_serial.setRunOn(web_link_slice);
++   web_picture_fresh = false;
++#endif
+    rom_loaded = true;
+    return true;
+ }
+@@ -2915,22 +2969,102 @@ size_t retro_get_memory_size(unsigned id)
+    return 0;
+ }
+ 
++#ifdef HAVE_WEB_LINK
++/* The link cable in a browser (see web_serial.h): a console is run on between
++ * its frames, a short way, when a byte from the other console needs it to be:
++ * to take the byte in and have the next ready, or until its game is ready to
++ * take one. The sound it makes meanwhile is kept for the next frame to play,
++ * and a frame it finishes is one a later retro_run shows without running
++ * (the core's own check for frames it owes), so the console doesn't get ahead
++ * of the clock. It's run on only so far ahead: the other console runs by the
++ * clock too, so more than that isn't a cable's doing */
++#define WEB_FRAMES_AHEAD 4
++union web_sound_buf_t
++{
++   gambatte::uint_least32_t u32[SOUND_BUFF_SIZE];
++   int16_t i16[2 * SOUND_BUFF_SIZE];
++};
++static web_sound_buf_t web_sound_buf;
++static bool web_in_slice        = false;
++
++static bool web_link_slice(void)
++{
++   /* A byte the game wasn't ready for is worth up to a frame; one only to be
++    * taken in, the time of a transfer and a little more */
++   unsigned budget;
++
++   if (!rom_loaded || web_in_run || web_in_slice)
++      return false;
++
++   web_in_slice = true;
++   gb_net_serial.setSlice(true);
++   budget = gb_net_serial.asked() ? SOUND_SAMPLES_PER_FRAME : 3072;
++
++   while (budget > 0 && gb_net_serial.wantsRun()
++         && libretro_samples_count / SOUND_SAMPLES_PER_FRAME < libretro_frames_count + WEB_FRAMES_AHEAD)
++   {
++      unsigned samples = budget < 128 ? budget : 128;
++      bool frame_done  = gb.runFor(video_buf, VIDEO_PITCH,
++            web_sound_buf.u32, SOUND_BUFF_SIZE, samples) != -1;
++
++      budget = samples < budget ? budget - samples : 0;
++
++      if (use_cc_resampler)
++         CC_renderaudio((audio_frame_t*)web_sound_buf.u32, samples);
++      else
++      {
++         blipper_renderaudio(web_sound_buf.i16, samples);
++         audio_out_buffer_read_blipper(blipper_read_avail(resampler_l));
++      }
++      libretro_samples_count += samples;
++
++      if (frame_done)
++         web_picture_fresh = true;
++   }
++
++   gb_net_serial.setSlice(false);
++   web_in_slice = false;
++   return true;
++}
++
++struct web_run_scope
++{
++   web_run_scope()  { web_in_run = true; }
++   ~web_run_scope() { web_in_run = false; }
++};
++#endif
++
+ void retro_run()
+ {
+    /* libretro_samples_count and libretro_frames_count are
+     * file-scope so they can be reset in retro_load_game,
+     * retro_reset, and retro_unserialize. */
+ 
++#ifdef HAVE_WEB_LINK
++   web_run_scope web_scope;
++#endif
++
+    input_poll_cb();
+    update_input_state();
+ 
++
+    uint64_t expected_frames = libretro_samples_count / SOUND_SAMPLES_PER_FRAME;
+    if (libretro_frames_count < expected_frames) // Detect frame dupes.
+    {
++#ifdef HAVE_WEB_LINK
++      /* A frame finished between frames is shown now, with its sound */
++      video_cb(web_picture_fresh ? video_buf : NULL, VIDEO_WIDTH, VIDEO_HEIGHT, VIDEO_PITCH * sizeof(gambatte::video_pixel_t));
++      web_picture_fresh = false;
++      audio_upload_samples();
++#else
+       video_cb(NULL, VIDEO_WIDTH, VIDEO_HEIGHT, VIDEO_PITCH * sizeof(gambatte::video_pixel_t));
++#endif
+       libretro_frames_count++;
+       return;
+    }
++#ifdef HAVE_WEB_LINK
++   web_picture_fresh = false;
++#endif
+ 
+    union
+    {
+diff --git a/libgambatte/libretro/web_serial.cpp b/libgambatte/libretro/web_serial.cpp
+new file mode 100644
+index 0000000..c50e17c
+--- /dev/null
++++ b/libgambatte/libretro/web_serial.cpp
+@@ -0,0 +1,235 @@
++#include "web_serial.h"
++
++// How long the console that clocks a transfer waits, from when it sent its byte, for the other's before taking it that
++// nothing is there, as with no cable. The other console answers at once when its game is waiting for a byte, and is run
++// on until it is when it isn't, so this is only reached when its game isn't taking bytes at all, or the console is busy
++static const double reply_wait_ms = 60;
++// A byte that came while the game wasn't waiting is answered only this soon after: later, the sender has given up
++static const double asked_valid_ms = 40;
++
++enum { packet_byte = 1, packet_reply = 2 };
++
++extern "C" {
++// RetroArch's web build (retroarch-netpacket.patch): sleeps until a packet arrives or the time runs out, and a clock
++void   retro_web_netpacket_wait(double ms);
++double retro_web_netpacket_now_ms(void);
++}
++
++// libretro's netpacket interface, which this core's copy of libretro.h is too old to have
++#define WEB_RETRO_ENVIRONMENT_SET_NETPACKET_INTERFACE 78
++#define WEB_RETRO_NETPACKET_RELIABLE   (1 << 0)
++#define WEB_RETRO_NETPACKET_FLUSH_HINT (1 << 2)
++#define WEB_RETRO_NETPACKET_BROADCAST  0xFFFF
++
++typedef void (*web_netpacket_send_t)(int flags, const void* buf, size_t len, uint16_t client_id);
++typedef void (*web_netpacket_poll_receive_t)(void);
++
++struct web_netpacket_callback
++{
++	void (*start)(uint16_t client_id, web_netpacket_send_t send_fn, web_netpacket_poll_receive_t poll_receive_fn);
++	void (*receive)(const void* buf, size_t len, uint16_t client_id);
++	void (*stop)(void);
++	void (*poll)(void);
++	bool (*connected)(uint16_t client_id);
++	void (*disconnected)(uint16_t client_id);
++	const char* protocol_version;
++};
++
++static NetSerial* web_serial;
++
++static void web_start(uint16_t, web_netpacket_send_t send_fn, web_netpacket_poll_receive_t poll_receive_fn)
++{
++	if (web_serial)
++		web_serial->linkStart(send_fn, poll_receive_fn);
++}
++
++static void web_receive(const void* buf, size_t len, uint16_t)
++{
++	if (web_serial)
++		web_serial->receive(static_cast<const unsigned char*>(buf), len);
++}
++
++static void web_stop(void)
++{
++	if (web_serial)
++		web_serial->linkStop();
++}
++
++static bool web_connected(uint16_t) { return true; }
++
++void web_serial_register(bool (*environ_cb)(unsigned, void*), NetSerial* serial)
++{
++	static web_netpacket_callback callback = { web_start, web_receive, web_stop, 0, web_connected, 0, "gb-link-1" };
++	web_serial = serial;
++	environ_cb(WEB_RETRO_ENVIRONMENT_SET_NETPACKET_INTERFACE, &callback);
++}
++
++NetSerial::NetSerial()
++: send_fn_(0), poll_fn_(0), run_on_(0), in_slice_(false)
++, seq_(0), pending_(false), sentAt_(0), replied_(false), reply_(0xFF)
++, armed_(false), out_(0xFF), taken_(false), takenIn_(0xFF), takenFast_(false), busy_(false)
++, asked_(false), askedSeq_(0), askedIn_(0xFF), askedFast_(false), askedAt_(0)
++{
++}
++
++void NetSerial::linkStart(web_netpacket_send_t send_fn, web_netpacket_poll_receive_t poll_fn)
++{
++	send_fn_ = send_fn;
++	poll_fn_ = poll_fn;
++	pending_ = replied_ = armed_ = taken_ = busy_ = asked_ = false;
++}
++
++void NetSerial::linkStop()
++{
++	send_fn_ = 0;
++	poll_fn_ = 0;
++	armed_ = taken_ = busy_ = asked_ = false;
++}
++
++void NetSerial::setSlice(bool in_slice)
++{
++	in_slice_ = in_slice;
++	// A game that hasn't come back for the next byte by the end of its run isn't waited for
++	if (!in_slice)
++		busy_ = false;
++}
++
++void NetSerial::reply(unsigned char seq, unsigned char out)
++{
++	unsigned char const packet[3] = { packet_reply, seq, out };
++	send_fn_(WEB_RETRO_NETPACKET_RELIABLE | WEB_RETRO_NETPACKET_FLUSH_HINT, packet, sizeof packet, WEB_RETRO_NETPACKET_BROADCAST);
++}
++
++// A packet from the other console: the byte of a transfer it clocks, or its byte in return for ours
++void NetSerial::receive(const unsigned char* packet, size_t len)
++{
++	if (!send_fn_ || len < 3)
++		return;
++
++	if (packet[0] == packet_reply)
++	{
++		// One for a transfer already given up on is left
++		if (pending_ && packet[1] == seq_ && !replied_)
++		{
++			replied_ = true;
++			reply_ = packet[2];
++		}
++		return;
++	}
++
++	if (packet[0] != packet_byte || len < 4)
++		return;
++
++	if (armed_ && !taken_)
++	{
++		// The game is waiting for it: answered now, and taken in when the game next looks
++		reply(packet[1], out_);
++		armed_ = false;
++		taken_ = true;
++		takenIn_ = packet[2];
++		takenFast_ = packet[3] != 0;
++	}
++	else
++	{
++		asked_ = true;
++		askedSeq_ = packet[1];
++		askedIn_ = packet[2];
++		askedFast_ = packet[3] != 0;
++		askedAt_ = retro_web_netpacket_now_ms();
++	}
++
++	// Run on now, where that can be done, rather than at the next frame. A game that still isn't waiting for a byte
++	// after that isn't taking any: the other console is told so at once, as a cable with nothing at its end would,
++	// rather than left to wait. Where it can't be run on (it's in a frame), the frame it's in answers if it can
++	if (run_on_ && run_on_() && asked_)
++	{
++		asked_ = false;
++		reply(askedSeq_, 0xFF);
++	}
++}
++
++// The game is waiting for a byte the other console clocks, with `out` to give in return: whether one has come
++bool NetSerial::check(unsigned char out, unsigned char& in, bool& fastCgb)
++{
++	busy_ = false;
++	if (!send_fn_)
++		return false;
++
++	if (taken_)
++	{
++		taken_ = false;
++		busy_ = true;
++		in = takenIn_;
++		fastCgb = takenFast_;
++		return true;
++	}
++
++	if (asked_)
++	{
++		asked_ = false;
++		if (retro_web_netpacket_now_ms() - askedAt_ < asked_valid_ms)
++		{
++			reply(askedSeq_, out);
++			armed_ = false;
++			busy_ = true;
++			in = askedIn_;
++			fastCgb = askedFast_;
++			return true;
++		}
++	}
++
++	armed_ = true;
++	out_ = out;
++	return false;
++}
++
++void NetSerial::idle()
++{
++	armed_ = false;
++}
++
++// The game clocks a transfer of `data`. The byte is sent, and the transfer starts without the other console's: that's
++// taken when the transfer is done (see finish)
++unsigned char NetSerial::send(unsigned char data, bool fastCgb)
++{
++	if (!send_fn_)
++		return 0xFF;
++
++	armed_ = false;
++	pending_ = true;
++	replied_ = false;
++	sentAt_ = retro_web_netpacket_now_ms();
++	unsigned char const packet[4] = { packet_byte, ++seq_, data, fastCgb };
++	send_fn_(WEB_RETRO_NETPACKET_RELIABLE | WEB_RETRO_NETPACKET_FLUSH_HINT, packet, sizeof packet, WEB_RETRO_NETPACKET_BROADCAST);
++	return 0xFF;
++}
++
++// A transfer is done. When this console clocked it, the other console's byte, waited for if it hasn't come: 0xFF with
++// none in time
++bool NetSerial::finish(unsigned char& in)
++{
++	if (!pending_)
++		return false;
++
++	in = 0xFF;
++	if (send_fn_)
++	{
++		double const end = sentAt_ + reply_wait_ms;
++		for (;;)
++		{
++			poll_fn_();
++			if (replied_)
++			{
++				in = reply_;
++				break;
++			}
++			double const left = end - retro_web_netpacket_now_ms();
++			// Between frames there's no waiting: the frontend isn't in a frame to come back to
++			if (left <= 0 || in_slice_)
++				break;
++			retro_web_netpacket_wait(left);
++		}
++	}
++	pending_ = false;
++	return true;
++}
+diff --git a/libgambatte/libretro/web_serial.h b/libgambatte/libretro/web_serial.h
+new file mode 100644
+index 0000000..edcaa20
+--- /dev/null
++++ b/libgambatte/libretro/web_serial.h
+@@ -0,0 +1,87 @@
++#ifndef _WEB_SERIAL_H
++#define _WEB_SERIAL_H
++
++// The link cable in a browser, where there are no sockets: the other Game Boy is another emulator on the same page, or
++// in a frame of it, and the two consoles' bytes travel as packets the frontend passes between them (libretro's
++// netpacket interface; see RetroArch's web build, retroarch-netpacket.patch). In place of net_serial.h, with the same
++// class name, so the rest of the core is unchanged. The frontend starts the link (netpacket_start), not the core's
++// link options.
++//
++// The two emulators each run a frame at a time, at moments of their own, while a cable's bytes come many to a frame
++// and each waits on the other console. So neither waits for the other's next frame:
++// - A console that clocks a transfer sends its byte as the transfer starts and carries on. Only when the transfer is
++//   done, eight bits later, does it wait for the other's byte, if it isn't there yet.
++// - The other console answers the moment the byte arrives, between its frames, with the byte its game has ready. It is
++//   then run on at once, a short way, to take the byte in and have its next ready (see web_link_slice in libretro.cpp).
++//   If its game wasn't ready, it's run on until it is.
++// What a console is run on between frames, its next frame makes up for, so neither gets ahead of the clock
++
++#include <gambatte.h>
++#include <stdint.h>
++#include <stddef.h>
++#include <string>
++
++class NetSerial : public gambatte::SerialIO
++{
++	public:
++		NetSerial();
++
++		// The core's link options don't start this link
++		bool start(bool, int, const std::string&) { return true; }
++		void stop() {}
++
++		virtual bool check(unsigned char out, unsigned char& in, bool& fastCgb);
++		virtual unsigned char send(unsigned char data, bool fastCgb);
++		virtual void idle();
++		virtual bool finish(unsigned char& in);
++
++		// The frontend's side
++		void linkStart(void (*send_fn)(int, const void*, size_t, uint16_t), void (*poll_fn)(void));
++		void linkStop();
++		void receive(const unsigned char* packet, size_t len);
++
++		// Running the console on between frames (see web_link_slice). `run_on` is called when a byte has come that
++		// the console should be run on for: false when it can't be, as it's in a frame
++		void setRunOn(bool (*run_on)(void)) { run_on_ = run_on; }
++		// Whether there's a byte to take in, or to answer, or one being taken in
++		bool wantsRun() const { return !pending_ && (taken_ || asked_ || busy_); }
++		// Whether a byte waits for an answer the game wasn't ready to give
++		bool asked() const { return asked_; }
++		void setSlice(bool in_slice);
++
++	private:
++		void reply(unsigned char seq, unsigned char out);
++
++		void (*send_fn_)(int, const void*, size_t, uint16_t);
++		void (*poll_fn_)(void);
++		bool (*run_on_)(void);
++		bool in_slice_;
++
++		// As the console that clocks the transfer: a byte sent whose answer hasn't been taken (`pending_`), and the
++		// other's byte in return once it has come
++		unsigned char seq_;
++		bool pending_;
++		double sentAt_;
++		bool replied_;
++		unsigned char reply_;
++
++		// As the other console. Waiting for a byte (`armed_`, with the one to give in return); a byte answered the
++		// moment it came and still to be taken in by the game (`taken_`); one being taken in (`busy_`, until the game
++		// waits for the next); or one that came while the game wasn't waiting (`asked_`), answered when it is
++		bool armed_;
++		unsigned char out_;
++		bool taken_;
++		unsigned char takenIn_;
++		bool takenFast_;
++		bool busy_;
++		bool asked_;
++		unsigned char askedSeq_;
++		unsigned char askedIn_;
++		bool askedFast_;
++		double askedAt_;
++};
++
++// Tells the frontend the core takes packets, once, as a game loads
++void web_serial_register(bool (*environ_cb)(unsigned, void*), NetSerial* serial);
++
++#endif
+diff --git a/libgambatte/src/gambatte-memory.cpp b/libgambatte/src/gambatte-memory.cpp
+index c8790fc..951311b 100644
+--- a/libgambatte/src/gambatte-memory.cpp
++++ b/libgambatte/src/gambatte-memory.cpp
+@@ -172,6 +172,8 @@ void Memory::checkSerial(unsigned long const cc) {
+ 		if (serial_io_->check(ioamhram_[0x101], data, fastCgb)) {
+ 			startSerialTransfer(cc, data, fastCgb);
+ 		}
++	} else if (serial_io_ != 0) {
++		serial_io_->idle();
+ 	}
+ }
+ #endif
+@@ -181,6 +183,10 @@ void Memory::updateSerial(unsigned long const cc) {
+ 		if (intreq_.eventTime(intevent_serial) <= cc) {
+ #ifdef HAVE_NETWORK
+ 			bool fire = ((ioamhram_[0x102] & 0x80) == 0x80);
++			unsigned char whole;
++			if (serial_io_ != 0 && serial_io_->finish(whole))
++				ioamhram_[0x101] = whole;
++			else
+ 			ioamhram_[0x101] = ((ioamhram_[0x101] << serialCnt_) |
+ 					    (serialize_value_ >> (8 - serialCnt_))) & 0xFF;
+ #else
+@@ -201,6 +207,11 @@ void Memory::updateSerial(unsigned long const cc) {
+ 			                                    serialize_is_fastcgb_);
+ 			ioamhram_[0x101] = ((ioamhram_[0x101] << (serialCnt_ - targetCnt)) |
+ 					    (serialize_value_ >> (8 - (serialCnt_ - targetCnt)))) & 0xFF;
++#ifdef HAVE_WEB_LINK
++			// The bits taken are gone from what's still to come: a game that looks at the transfer part-way
++			// through would otherwise be given the same first bits again
++			serialize_value_ = (serialize_value_ << (serialCnt_ - targetCnt)) & 0xFF;
++#endif
+ #else
+                                              ioamhram_[0x102] & isCgb() * 2);
+          ioamhram_[0x101] = (((ioamhram_[0x101] + 1) << (serialCnt_ - targetCnt)) - 1) & 0xFF;
+diff --git a/libgambatte/src/serial_io.h b/libgambatte/src/serial_io.h
+index ad94255..0a08f31 100644
+--- a/libgambatte/src/serial_io.h
++++ b/libgambatte/src/serial_io.h
+@@ -28,6 +28,10 @@ class SerialIO
+ 
+ 		virtual bool check(unsigned char out, unsigned char& in, bool& fastCgb) = 0;
+ 		virtual unsigned char send(unsigned char data, bool fastCgb) = 0;
++		// The console isn't waiting for a byte from the other one: check() is only called while it is
++		virtual void idle() {}
++		// A transfer this console clocked is done. True, with the other console's byte, when send() didn't have it yet
++		virtual bool finish(unsigned char&) { return false; }
+ };
+ 
+ }

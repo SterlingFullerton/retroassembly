@@ -288,6 +288,7 @@
   "gameButtons.continueOlder": "이전 스냅샷에서",
   "gameButtons.playWithFriends": "친구와 플레이",
   "gameButtons.playWithFriendsNote": "각자 연결된 DS로, 이 컴퓨터에서 실행",
+  "gameButtons.playWithFriendsNoteGameBoy": "각자 연결된 게임보이로, 이 컴퓨터에서 실행",
   "pauseMenu.onThisDevice": "이 기기에서",
   "pauseMenu.onTheServer": "서버에서",
   "pauseMenu.players_other": "{{count}}명",

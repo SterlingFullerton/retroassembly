@@ -50,9 +50,9 @@ import (
 //	DELETE /users/{user}                 -> the player's games stopped, and all the service keeps for them removed
 //	POST   /games/{id}/players           -> {player, offer}
 //	POST   /games/{id}/players/{n}/answer {answer}
-//	GET    /version                      -> {api: 1, capabilities: ["linked"]}
+//	GET    /version                      -> {api: 2, capabilities: ["linked"]}
 //
-// The app and the service come from the same commit: the app checks /version for api 1, and a service that answers
+// The app and the service come from the same commit: the app checks /version for api 2, and a service that answers
 // 404 there is an older one. "linked" is linked pairs, and POST /games/{id}/save. A save, given or collected, is at
 // most api.MaxSave bytes, the app's MaxSave
 //

@@ -308,6 +308,7 @@
   "gameButtons.continueOlder": "Из более раннего снимка",
   "gameButtons.playWithFriends": "Играть с друзьями",
   "gameButtons.playWithFriendsNote": "Каждый на соединённой DS, на этом компьютере",
+  "gameButtons.playWithFriendsNoteGameBoy": "Каждый на соединённом Game Boy, на этом компьютере",
   "pauseMenu.onThisDevice": "На этом устройстве",
   "pauseMenu.onTheServer": "На сервере",
   "pauseMenu.players_one": "{{count}} игрок",

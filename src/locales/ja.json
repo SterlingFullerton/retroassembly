@@ -288,6 +288,7 @@
   "gameButtons.continueOlder": "古いスナップショットから",
   "gameButtons.playWithFriends": "フレンドと遊ぶ",
   "gameButtons.playWithFriendsNote": "それぞれ接続したDSで。このコンピューターで動かします",
+  "gameButtons.playWithFriendsNoteGameBoy": "それぞれ接続したゲームボーイで。このコンピューターで動かします",
   "pauseMenu.onThisDevice": "このデバイス上",
   "pauseMenu.onTheServer": "サーバー上",
   "pauseMenu.players_other": "{{count}}人",

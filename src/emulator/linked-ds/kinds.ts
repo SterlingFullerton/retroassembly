@@ -1,0 +1,101 @@
+// The consoles whose games can be played linked, each player on a console of their own run on the host's computer (see
+// linked-consoles.ts), and what differs between them: a DS's local wireless, for up to four, or the link cable between
+// two Game Boys
+
+import type { CoreName } from '#@/constants/core.ts'
+import { desmumeCores, dsvFromSave, linkedSaveCore, linkedSaveType, saveFromDsv } from './ds-save.ts'
+
+export interface LinkedKind {
+  /** The emulator every console of the game runs, whatever the player's own for the console is */
+  core: CoreName
+  /** What that emulator needs to be linked, besides each console's nickname */
+  coreOptions: Record<string, string>
+  /**
+   * Whether a console answers a packet the moment it arrives rather than at its next frame (see the bridge in
+   * retroassembly-custom-cores): a link cable's byte, which the console that sent it waits on
+   */
+  eager: boolean
+  /** The most consoles a game has, the host's among them */
+  maxConsoles: number
+  /** How a player's save of the game is kept (see own-save.ts) */
+  save: LinkedSaveKind
+  /** A console's picture, in its own pixels */
+  screen: { height: number; width: number }
+}
+
+/**
+ * A linked game's save: the emulator and file type it's kept as, and the player's own emulators for the console that
+ * keep the same save in a form of their own (`likeCores`). Their newest save with one of those is what the linked
+ * console starts from when it's the newer, made plain (`fromLike`); and the console's save is kept as theirs as well,
+ * made like it (`toLike`, given their last), so their next game alone continues from it
+ */
+export interface LinkedSaveKind {
+  core: string
+  fromLike: (like: Uint8Array) => Uint8Array | undefined
+  likeCores: ReadonlySet<string>
+  likeType: string
+  toLike: (save: Uint8Array, like: Uint8Array) => Uint8Array | undefined
+  type: string
+}
+
+/**
+ * A Game Boy's save is the cartridge's memory, the same in every emulator. Some put the cartridge's clock after it
+ * (mGBA): a linked console's save, which has none, is given the clock of the player's last one
+ */
+function withClockOf(save: Uint8Array, like: Uint8Array) {
+  if (like.length <= save.length) {
+    return save
+  }
+  const kept = new Uint8Array(like.length)
+  kept.set(save)
+  kept.set(like.subarray(save.length), save.length)
+  return kept
+}
+
+const gameBoy: LinkedKind = {
+  core: 'gambattelink',
+  coreOptions: {},
+  eager: true,
+  maxConsoles: 2,
+  save: {
+    core: 'gambatte',
+    fromLike: (like) => like,
+    likeCores: new Set(['gearboy', 'mgba', 'tgbdual']),
+    likeType: 'srm',
+    toLike: withClockOf,
+    type: 'srm',
+  },
+  screen: { height: 144, width: 160 },
+}
+
+const kinds: Partial<Record<string, LinkedKind>> = {
+  gb: gameBoy,
+  gbc: gameBoy,
+  nds: {
+    core: 'melondsds',
+    // A DS's wireless address is made from its console's nickname
+    coreOptions: { melonds_mac_address_mode: 'from-username' },
+    eager: false,
+    maxConsoles: 4,
+    // melonDS DS reads and writes the plain save, kept as melonDS's; DeSmuME keeps the same save as a .dsv
+    save: {
+      core: linkedSaveCore,
+      fromLike: saveFromDsv,
+      likeCores: desmumeCores,
+      likeType: 'dsv',
+      toLike: dsvFromSave,
+      type: linkedSaveType,
+    },
+    screen: { height: 384, width: 256 },
+  },
+}
+
+/** How games of console `platform` are linked, or none when they can't be */
+export function getLinkedKind(platform: string) {
+  return kinds[platform]
+}
+
+/** How the console whose linked games run emulator `core` is linked */
+export function getLinkedKindOfCore(core: string) {
+  return Object.values(kinds).find((kind) => kind?.core === core)
+}
