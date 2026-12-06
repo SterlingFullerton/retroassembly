@@ -305,7 +305,7 @@ function GameButtonsContent({
   if (missingBioses?.length) {
     return (
       <>
-        <BioseMissingMessage bioses={missingBioses} />
+        <BioseMissingMessage bioses={missingBioses} platform={rom.platform} />
         {savesShown}
       </>
     )

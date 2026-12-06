@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import useSWRMutation from 'swr/mutation'
 import { client, type InferRequestType, parseResponse } from '#@/api/client.ts'
+import { ConfirmDialog } from '#@/pages/library/components/confirm-dialog.tsx'
 import { useNotice } from '#@/pages/library/hooks/use-notice.ts'
 import { useRom } from '#@/pages/library/hooks/use-rom.ts'
 import { DialogThumbnail } from './dialog-thumbnail.tsx'
@@ -50,12 +51,11 @@ export function GameMediaImages() {
     }
   }
 
-  async function handleClickDeleteThumbnail(thumbnailId: string) {
-    if (isDeletingThumbnail) {
-      return
-    }
-    const confirmed = confirm(t('game.media.deleteThumbnailConfirm'))
-    if (!confirmed) {
+  // The picture asked about, while it's being asked
+  const [asking, setAsking] = useState<string>()
+  async function deleteAsked() {
+    const thumbnailId = asking
+    if (isDeletingThumbnail || !thumbnailId) {
       return
     }
     try {
@@ -68,13 +68,19 @@ export function GameMediaImages() {
 
   return (
     <div className={clsx('flex flex-wrap items-center gap-2', { 'pointer-events-none opacity-60': isLoading })}>
+      <ConfirmDialog
+        onConfirm={deleteAsked}
+        onOpenChange={(open) => setAsking(open ? asking : undefined)}
+        open={asking !== undefined}
+        title={t('game.media.deleteThumbnailConfirm')}
+      />
       {thumbnailFileIds.map((thumbnailFileId) => (
         <DialogThumbnail
           deleteLabel={t('common.delete')}
           disabled={isLoading}
           fileId={thumbnailFileId}
           key={thumbnailFileId}
-          onDelete={handleClickDeleteThumbnail}
+          onDelete={setAsking}
         />
       ))}
 

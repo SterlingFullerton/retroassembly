@@ -1,6 +1,7 @@
 import { Checkbox, DropdownMenu, IconButton } from '@radix-ui/themes'
 import { clsx } from 'clsx'
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router'
 import { client, parseResponse } from '#@/api/client.ts'
 import { routes } from '#@/pages/routes.ts'
@@ -9,6 +10,7 @@ import { useGameActions } from '../../hooks/use-game-actions.ts'
 import { DeleteDialog } from '../delete-dialog.tsx'
 
 export function GameEntryDropdownMenu({ rom }) {
+  const { t } = useTranslation()
   const { pathname } = useLocation()
   const { actions } = useGameActions()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -72,11 +74,11 @@ export function GameEntryDropdownMenu({ rom }) {
             })}
           >
             <IconButton
-              aria-label='Menu'
+              aria-label={t('common.menu')}
               className='bg-(--gray-1)!'
               data-sn-skip=''
               size='1'
-              title='Menu'
+              title={t('common.menu')}
               variant='ghost'
             >
               <span className='icon-[mdi--more-vert] font-bold text-(--accent-9)' />

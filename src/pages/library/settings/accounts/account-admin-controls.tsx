@@ -55,6 +55,8 @@ export function AccountAdminControls({ own = false, user }: Readonly<{ own?: boo
             maxLength={32}
             minLength={2}
             name='username'
+            // Typing again puts away what was said about the last name tried
+            onChange={() => setError(null)}
             required
             size='2'
           >

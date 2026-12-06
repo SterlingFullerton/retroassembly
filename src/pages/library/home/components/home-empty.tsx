@@ -1,5 +1,6 @@
-import { Trans, useTranslation } from 'react-i18next'
+import { useTranslation } from 'react-i18next'
 import { metadata } from '#@/constants/metadata.ts'
+import { GetStartedLine } from '../../components/get-started-line.tsx'
 import { UploadSelectButton } from '../../platform/components/upload-select-button.tsx'
 
 export function HomeEmpty() {
@@ -13,12 +14,7 @@ export function HomeEmpty() {
         })}
       </div>
       <div className='inline-flex items-center gap-1 text-(--gray-11)'>
-        <Trans
-          components={{
-            1: <UploadSelectButton variant='soft' />,
-          }}
-          i18nKey='empty.uploadRomsToGetStarted'
-        />
+        <GetStartedLine button={<UploadSelectButton variant='soft' />} />
       </div>
     </div>
   )

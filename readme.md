@@ -18,6 +18,7 @@ This is an independent fork, maintained separately from the original project.
 - PlayStation Portable games
 - Games kept on the device for quicker starts, and a page to manage them
 - Shared libraries: other accounts can play the owner's games with their own saves
+- Games run on the server for devices that can't run them, with the optional game service
 
 ## Running it
 
@@ -46,15 +47,15 @@ threads.
 
 ### Running without internet access
 
-By default, the browser loads emulator cores, shaders, fonts, and artwork from public CDNs. To serve them from your own server instead, set:
+Emulators are part of the app and served by it. By default, the browser loads shaders, fonts, and artwork from public CDNs. To serve them from your own server instead, set:
 
-| Variable             | Default | Description                                                                                                                                                                                                                                                                                                                                                                                           |
-| -------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `CDN_CACHE`          | `false` | When `true`, these files are requested through your server, which downloads each one once and keeps it in `data/cache/cdn`                                                                                                                                                                                                                                                                            |
-| `CDN_PREFETCH`       | Unset   | Downloads files into the cache when the server starts, so they are available before first use: a comma-separated list of `cores`, `shaders`, `assets` (fonts and artwork) and `thumbnails` (box art, title screens, screenshots and logos for every ROM in the library). `all` means everything except `thumbnails`, about 65 MB; `thumbnails` can take several GB. Requires `CDN_CACHE` to be `true` |
-| `CDN_OFFLINE`        | `false` | When `true`, the server never downloads from the CDNs while pages are browsed: it serves only what's in the cache, and files are added only by the prefetch when it starts (restart it to fetch art for newly added games). Requires `CDN_CACHE` to be `true`                                                                                                                                         |
-| `CDN_RECHECK_DAYS`   | `30`    | How many days a file found missing upstream is remembered before it's looked for again; `0` never looks again. Requires `CDN_CACHE` to be `true`                                                                                                                                                                                                                                                      |
-| `CDN_KEEP_ORIGINALS` | `true`  | When `false`, downloaded images are kept only as WebP copies, about a seventh of the size, which is what browsers are sent anyway; images already in the cache are converted once in the background. Art put in `ARTWORK_DIR` by hand is left as it is. Requires `CDN_CACHE` to be `true`                                                                                                             |
+| Variable             | Default | Description                                                                                                                                                                                                                                                                                                                                                                                         |
+| -------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CDN_CACHE`          | `false` | When `true`, these files are requested through your server, which downloads each one once and keeps it in `data/cache/cdn`                                                                                                                                                                                                                                                                          |
+| `CDN_PREFETCH`       | Unset   | Downloads files into the cache when the server starts, so they are available before first use: a comma-separated list of `shaders`, `assets` (fonts and artwork) and `thumbnails` (box art, title screens, screenshots and logos for every ROM in the library). `all` means everything except `thumbnails`; `thumbnails` can take several GB. `cores` is ignored. Requires `CDN_CACHE` to be `true` |
+| `CDN_OFFLINE`        | `false` | When `true`, the server never downloads from the CDNs while pages are browsed: it serves only what's in the cache, and files are added only by the prefetch when it starts (restart it to fetch art for newly added games). Requires `CDN_CACHE` to be `true`                                                                                                                                       |
+| `CDN_RECHECK_DAYS`   | `30`    | How many days a file found missing upstream is remembered before it's looked for again; `0` never looks again. Requires `CDN_CACHE` to be `true`                                                                                                                                                                                                                                                    |
+| `CDN_KEEP_ORIGINALS` | `true`  | When `false`, downloaded images are kept only as WebP copies, about a seventh of the size, which is what browsers are sent anyway; images already in the cache are converted once in the background. Art put in `ARTWORK_DIR` by hand is left as it is. Requires `CDN_CACHE` to be `true`                                                                                                           |
 
 Unless `thumbnails` is prefetched, box art and screenshots are cached once someone views them. Box art comes from [libretro's thumbnails](https://thumbnails.libretro.com/), and, for a game libretro has none for, from [LaunchBox's games database](https://gamesdb.launchbox-app.com/) when the CDN cache is on.
 
@@ -80,6 +81,8 @@ Unless `thumbnails` is prefetched, box art and screenshots are cached once someo
 | `FRAME_ANCESTORS`                                     | `'self'`                     | The sites that may show the app in a frame, such as a dashboard, as CSP's `frame-ancestors` lists them; empty for any                                                                                                                                                 |
 | `CONSOLE_ORIGINS`                                     | Unset                        | The origins linked DS consoles after the host's run on, one each (`https://ds1.example.com, https://ds2.example.com`), each another name for this server; unset, linked play isn't offered                                                                            |
 | `CONSOLE_FRAME_ANCESTORS`                             | The parent site              | The sites that may show a linked console's frame, as CSP's `frame-ancestors` lists them; unset, the site a console origin is a subdomain of and its subdomains                                                                                                        |
+| `NAS_GAMES_URL`, `NAS_GAMES_KEY`                      | Unset                        | The game service that runs games on the server for devices that can't run them: its address (`http://localhost:8098`) and its `SERVICE_KEY`; while either is unset, playing on the server isn't offered. See `nas-games/README.md`                                    |
+| `TURN_URLS`, `TURN_SECRET`                            | Unset                        | A TURN relay for play together, used when browsers can't reach each other directly: its addresses, comma-separated (`turn:turn.example.com:3478`), and the secret it shares with this server; while either is unset, there's no relay                                 |
 | `PUID`, `PGID`                                        | `1000`                       | The user and group the server runs as in the Docker image; `PUID=0` runs it as root                                                                                                                                                                                   |
 
 The longer names these settings had before (`RETROASSEMBLY_RUN_TIME_ROMS_DIRECTORY` and so on) still work.
@@ -103,16 +106,18 @@ Emulation is powered by [Nostalgist.js](https://nostalgist.js.org/) and RetroArc
 | Game Boy Advance                        | `mgba`, `vba_next`                                 |
 | Game Boy Color                          | `mgba`, `gearboy`, `gambatte`, `tgbdual`           |
 | Game Gear                               | `genesis_plus_gx`, `gearsystem`                    |
-| Genesis / Mega Drive                    | `genesis_plus_gx`                                  |
+| Genesis / Mega Drive                    | `genesis_plus_gx`, `picodrive`                     |
 | Magnavox - Odyssey2 / Philips Videopac+ | `o2em`                                             |
 | Master System                           | `genesis_plus_gx`, `picodrive`, `gearsystem`       |
 | N64                                     | `mupen64plus_next`                                 |
 | Neo Geo Pocket                          | `mednafen_ngp`                                     |
 | Neo Geo Pocket Color                    | `mednafen_ngp`                                     |
 | NES / Family Computer                   | `fceumm`, `nestopia`, `quicknes`                   |
+| Nintendo DS                             | `desmume2015`, `desmume`, `melonds`                |
 | PC Engine (TurboGrafx 16)               | `mednafen_pce_fast`                                |
 | PlayStation                             | `pcsx_rearmed`                                     |
 | PlayStation Portable                    | `ppsspp`                                           |
+| Sega 32X                                | `picodrive`                                        |
 | Sega SG-1000                            | `gearsystem`                                       |
 | Super NES / Super Famicom               | `snes9x`, `snes9x2002`, `snes9x2005`, `snes9x2010` |
 | Virtual Boy                             | `mednafen_vb`                                      |

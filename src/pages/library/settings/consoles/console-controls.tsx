@@ -179,6 +179,14 @@ export function ConsoleControls({ platform }: Readonly<{ platform: PlatformName 
     return () => observer.disconnect()
   }, [])
 
+  // On a phone the picture is wider than its box and scrolls sideways; a fade on the cut edge says there is more
+  const [more, setMore] = useState(false)
+  function checkMore() {
+    const box = frame.current
+    setMore(box ? box.scrollLeft + box.clientWidth < box.scrollWidth - 8 : false)
+  }
+  useEffect(checkMore, [scale, waitingForGamepad])
+
   return (
     <div>
       <div className='mb-2 flex flex-wrap items-center justify-between gap-2'>
@@ -212,26 +220,38 @@ export function ConsoleControls({ platform }: Readonly<{ platform: PlatformName 
       </div>
 
       {/* Dark in either theme, as the picture is over a game */}
-      <div className='overflow-x-auto rounded-2xl bg-neutral-900 px-4 py-6' data-sn-section='' ref={frame}>
-        {waitingForGamepad ? (
-          <div className='flex items-center justify-center gap-2 py-16 text-white/60'>
-            <span className='icon-[svg-spinners--180-ring] shrink-0 text-2xl' />
-            <span className='text-xl'>{t('gamepad.pressAnyKey')}</span>
+      <div className='relative'>
+        <div
+          className='overflow-x-auto rounded-2xl bg-neutral-900 px-4 py-6'
+          data-sn-section=''
+          onScroll={checkMore}
+          ref={frame}
+        >
+          {waitingForGamepad ? (
+            <div className='flex items-center justify-center gap-2 py-16 text-white/60'>
+              <span className='icon-[svg-spinners--180-ring] shrink-0 text-2xl' />
+              <span className='text-xl'>{t('gamepad.pressAnyKey')}</span>
+            </div>
+          ) : (
+            <div className='mx-auto' style={{ width: padWidth, zoom: scale }}>
+              <PadView
+                edit={{
+                  listening: listening?.input,
+                  onPick: (input, label) => {
+                    setRefused(undefined)
+                    setListening(listening?.input === input ? undefined : { input, label })
+                  },
+                }}
+                pad={pad}
+              />
+            </div>
+          )}
+        </div>
+        {more ? (
+          <div className='pointer-events-none absolute inset-y-0 right-0 flex w-12 items-center justify-end rounded-r-2xl bg-linear-to-r from-transparent to-neutral-900 pr-1 text-white/70'>
+            <span className='icon-[mdi--chevron-right] text-2xl' />
           </div>
-        ) : (
-          <div className='mx-auto' style={{ width: padWidth, zoom: scale }}>
-            <PadView
-              edit={{
-                listening: listening?.input,
-                onPick: (input, label) => {
-                  setRefused(undefined)
-                  setListening(listening?.input === input ? undefined : { input, label })
-                },
-              }}
-              pad={pad}
-            />
-          </div>
-        )}
+        ) : null}
       </div>
 
       {waitingForGamepad ? null : (

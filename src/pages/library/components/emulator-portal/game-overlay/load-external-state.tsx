@@ -1,9 +1,10 @@
 import { Button } from '@radix-ui/themes'
 import { fileOpen } from 'browser-fs-access'
-import { delay, range } from 'es-toolkit'
+import { range } from 'es-toolkit'
 import { useTranslation } from 'react-i18next'
 import useSWRMutation from 'swr/mutation'
 import { useSession } from '#@/pages/library/components/emulator-portal/emulator-session-provider.tsx'
+import { useNotice } from '#@/pages/library/hooks/use-notice.ts'
 import { useGameOverlay } from '../hooks/use-game-overlay.ts'
 import { useGameStates } from '../hooks/use-game-states.ts'
 
@@ -12,19 +13,14 @@ export function LoadExternalState() {
   const { saveManualState } = useGameStates()
   const { hide } = useGameOverlay()
   const { emulator } = useSession()
+  const notify = useNotice()
 
-  async function saveState(state: File) {
-    if (!emulator) {
-      return
-    }
-    const confirmed = confirm(t('dialog.saveExternalStateQuestion'))
-    if (!confirmed) {
-      return
-    }
+  // Kept as a snapshot if the player says so, from the note that it loaded: the game isn't held up for an answer
+  async function keep(state: File) {
     try {
       await saveManualState({ state })
     } catch {
-      alert(t('error.failedToImportState'))
+      notify(t('emulator.snapshotFailed'))
     }
   }
 
@@ -35,10 +31,10 @@ export function LoadExternalState() {
     }
     await emulator?.loadState(state)
     await hide()
-    await delay(500)
-    emulator?.pause()
-    await saveState(state)
-    emulator?.resume()
+    notify(t('emulator.externalStateLoaded'), {
+      action: { label: t('emulator.keepAsSnapshot'), run: () => keep(state) },
+      tone: 'info',
+    })
   })
 
   return (

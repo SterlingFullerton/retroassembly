@@ -1,6 +1,7 @@
 import { Button, Dialog } from '@radix-ui/themes'
 import { fileOpen } from 'browser-fs-access'
 import { clsx } from 'clsx'
+import { useState } from 'react'
 import { useDropzone } from 'react-dropzone'
 import { useTranslation } from 'react-i18next'
 import { platformMap, type PlatformName } from '#@/constants/platform.ts'
@@ -45,27 +46,23 @@ export function UploadDialog({ platform, toggleOpen }: Readonly<{ platform: Plat
     return message
   }
 
-  async function handleClickSelect() {
-    const files = await fileOpen({ extensions: platformMap[platform].fileExtensions, multiple: true })
+  // Why the files picked weren't taken, said in the dialog until others are picked
+  const [problem, setProblem] = useState('')
+
+  async function take(files: File[]) {
     const message = validateFiles(files)
-    if (message) {
-      alert(message)
-      return
+    setProblem(message)
+    if (!message) {
+      await upload(files)
     }
-    await upload(files)
+  }
+
+  async function handleClickSelect() {
+    await take(await fileOpen({ extensions: platformMap[platform].fileExtensions, multiple: true }))
   }
 
   async function onDrop(files: File[]) {
-    if (files.length > maxFiles) {
-      alert(t('upload.maxFilesLimit', { maxFiles }))
-      return
-    }
-    const message = validateFiles(files)
-    if (message) {
-      alert(message)
-      return
-    }
-    await upload(files)
+    await take(files)
   }
 
   function handleClickDone() {
@@ -90,6 +87,12 @@ export function UploadDialog({ platform, toggleOpen }: Readonly<{ platform: Plat
           initial: (
             <>
               <UploadInstruction maxFiles={maxFiles} maxRomCount={maxRomCount} platform={platform} />
+              {problem ? (
+                <p className='mt-3 flex gap-2 text-sm whitespace-pre-line text-(--red-11)' role='alert'>
+                  <span className='icon-[mdi--alert-circle-outline] mt-0.5 shrink-0' />
+                  {problem}
+                </p>
+              ) : null}
 
               <div
                 {...getRootProps()}

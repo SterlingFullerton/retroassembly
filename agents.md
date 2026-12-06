@@ -2,8 +2,8 @@
 
 ## Overview
 
-Self-hosted, browser-based retro gaming platform: a Go server with SQLite and files on local disk, and a React app in
-the browser.
+Self-hosted, browser-based retro gaming platform: a Go server with SQLite and files on local disk, a React app in
+the browser, and an optional game service (Go and C) that runs games on the server.
 
 **Tech Stack**: React, React Router (SPA mode), Radix Themes, Tailwind CSS, SWR, i18next | Go (`net/http`,
 modernc.org/sqlite), Drizzle for the schema and its migrations
@@ -15,6 +15,8 @@ modernc.org/sqlite), Drizzle for the schema and its migrations
 - `src/api/client.ts` - Typed API client; `src/api/routes-types.ts` lists each route and `src/api/types.ts` what it sends
 - `src/pages/routes.ts` - React Router config
 - `scripts/go-shared-data.ts` - What the Go server needs from the TypeScript definitions (consoles, settings, messages)
+- `nas-games/` - The game service (see `nas-games/README.md`); `nas-games/api` is shared with the Go server
+- `tests/unit/` - Unit tests (`*.test.ts`); `tests/e2e/tests/` - Playwright specs (`*.spec.ts`)
 
 ## Commands
 
@@ -24,12 +26,14 @@ is in use. Go changes need `pnpm dev` restarted.
 **Build**: `pnpm build` (the browser app, then the Go server to `dist/retroassembly`)
 **Lint**: `pnpm vp check --fix`. _DO NOT_ ignore warnings, treat them as errors.
 **Type check**: It's already included in linting, so no separate command needed. _DO NOT_ run `pnpm tsc`.
+**Unit tests**: `npm run test:unit` (Node's test runner, `tests/unit`)
 **Go**: `node --run=test:go` (`go vet` and `go test`); format with `gofmt -w server`
+**Game service**: `docker build --target test nas-games` (`gofmt`, `go vet` and `go test`; it builds only on Linux)
 
 **E2E Testing** (Playwright):
 
 - Run all: `pnpm test`
-- Run single file: `pnpm test tests/e2e/account.test.ts`
+- Run single file: `pnpm test tests/e2e/tests/account.spec.ts`
 - Run by name: `pnpm test -- --grep "log in"`
 - Dev mode with UI: `pnpm dev:test -- --headed --ui`
 

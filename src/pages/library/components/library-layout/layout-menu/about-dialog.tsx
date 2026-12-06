@@ -35,7 +35,7 @@ export function AboutDialog({ onOpenChange, ...props }: Readonly<Dialog.RootProp
 
         <div className='absolute top-6 right-6'>
           <Dialog.Close>
-            <Button variant='ghost'>
+            <Button aria-label={t('common.close')} title={t('common.close')} variant='ghost'>
               <span className='icon-[mdi--close] size-5' />
             </Button>
           </Dialog.Close>

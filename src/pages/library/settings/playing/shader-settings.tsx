@@ -38,12 +38,8 @@ export function ShaderSettings() {
                 checked={preference.emulator.videoSmooth}
                 disabled={isLoading}
                 onCheckedChange={(checked) =>
-                  update({
-                    emulator: {
-                      shader: '',
-                      videoSmooth: checked,
-                    },
-                  })
+                  // Filtering and a shader can't run together, so turning it on drops the shader
+                  update({ emulator: checked ? { shader: '', videoSmooth: true } : { videoSmooth: false } })
                 }
               />
             </label>

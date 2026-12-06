@@ -17,7 +17,9 @@ part was ported from: `git show ee0408ee^:<path>` shows it as it was just before
 - Save states: `GET` and `POST /api/v1/states`, `DELETE /api/v1/states/{id}`, `GET /api/v1/roms/{id}/states`
 - In-game saves: `GET` and `POST /api/v1/game_saves`, `POST /api/v1/game_saves/{id}/restore`
 - Games: `GET /api/v1/roms/by_files`, `GET /api/v1/roms/{id}/content`, `GET /api/v1/roms/search_counts`
-- Accounts, for the admin: `GET` and `POST /api/v1/users`, `PATCH` and `DELETE /api/v1/users/{id}`
+- Accounts, for the admin: `GET` and `POST /api/v1/users`, `PATCH` and `DELETE /api/v1/users/{id}`,
+  `PUT /api/v1/users/{id}/password`
+- One's own account: `POST /api/v1/users/current/delete`, `GET /api/v1/sessions`, `DELETE /api/v1/sessions/others`
 - Adding games: `POST /api/v1/roms`, streamed to disk, looked up in the game info database
   (`GAME_INFO_DB`, or `game-info/game-info.sqlite`; without it, games are added by their
   file names), and PSP discs compressed to CSO afterwards
@@ -26,6 +28,15 @@ part was ported from: `git show ee0408ee^:<path>` shows it as it was just before
   `DELETE /api/v1/roms/{id}/thumbnail/{thumbnailId}`
 - Lists of games: `GET /api/v1/launch_records`, `GET /api/v1/roms/search`, `GET /api/v1/roms/rediscover`,
   `GET /api/v1/roms/on_this_day`, `GET /api/v1/roms/play_together`
+- Play together: `POST` and `GET /api/v1/play_together/invitations`, `GET` and
+  `DELETE /api/v1/play_together/invitations/{code}`, `POST` and `GET /api/v1/play_together/invitations/{code}/answer`,
+  `GET /api/v1/play_together/address`. With `TURN_URLS` and `TURN_SECRET` set, browsers that can't reach each other
+  directly are given short-lived logins to that relay
+- Games on the server, with `NAS_GAMES_URL` and `NAS_GAMES_KEY` set (the game service in `nas-games/`, and its
+  `SERVICE_KEY`): `POST /api/v1/nas_games`, `DELETE /api/v1/nas_games/{code}`, `GET /api/v1/nas_games/cores`, `GET` and
+  `POST /api/v1/nas_games/{code}/states`, `POST /api/v1/nas_games/{code}/states/{state}/load`,
+  `GET /api/v1/nas_games/{code}/states/{state}/picture`
+- A linked DS console's page, on one of `CONSOLE_ORIGINS`: `/console-frame`
 - The pages' data: `GET /api/v1/pages/common` and `/api/v1/pages/login`, and the library's pages
   (`/api/v1/pages/library`, `.../home`, `/roms`, `/consoles`, `/favorites`, `/history`, `/platform`, `/rom`)
 - The CDN cache, with `CDN_CACHE=true`: `/cdn/*`, which downloads jsDelivr's, libretro's and LaunchBox's

@@ -14,9 +14,10 @@ export function MainBackground({
       )}
     >
       <img alt={alt || ''} className='absolute size-full object-cover object-center' loading='lazy' src={src} />
-      <div className='*:absolute *:top-0 *:size-full *:from-(--color-background)/30 *:to-(--color-background)'>
+      {/* A pixel taller than the picture: where its bottom edge falls between screen pixels it showed as a thin line */}
+      <div className='*:absolute *:top-0 *:h-[calc(100%+1px)] *:w-full *:from-(--color-background)/30 *:to-(--color-background)'>
         <div className='bg-linear-to-l' />
-        <div className='bg-linear-to-b' />
+        <div className='bg-linear-to-b to-90%' />
       </div>
     </div>
   ) : null

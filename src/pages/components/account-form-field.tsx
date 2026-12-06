@@ -41,8 +41,8 @@ export function AccountFormField({
           <TextField.Slot>
             <IconButton
               onClick={handleClickIconButton}
+              aria-label={textFieldType === 'password' ? t('auth.showPassword') : t('auth.hidePassword')}
               size='1'
-              tabIndex={-1}
               title={textFieldType === 'password' ? t('auth.showPassword') : t('auth.hidePassword')}
               type='button'
               variant='ghost'

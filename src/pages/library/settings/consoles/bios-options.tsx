@@ -53,16 +53,12 @@ export function BIOSOptions({ platform }: { readonly platform: PlatformName }) {
     const file = await fileOpen({ extensions })
     const expectedBios = expectedBioses?.find((bios) => bios.name === file.name)
     if (!expectedBios) {
-      alert(t('bios.fileNameNotExpected'))
+      notify(t('bios.fileNameNotExpected'))
       return
     }
     const md5 = await getFileMd5(file)
     if (expectedBios.md5 && expectedBios.md5 !== md5) {
-      const message = t(
-        `The uploaded file is corrupted (MD5 mismatch).\n\nExpected MD5: {{expected}}\nActual MD5: {{actual}}`,
-        { actual: md5, expected: expectedBios.md5 },
-      )
-      alert(message)
+      notify(t('bios.md5Mismatch', { actual: md5, expected: expectedBios.md5 }))
       return
     }
     await upload({ file, platform })

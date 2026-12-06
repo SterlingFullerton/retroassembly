@@ -23,7 +23,8 @@ still hold. Save states are kept in `SAVE_DIR/<player>/states/<game>/<emulator>`
 an idle game) in `auto` there. Stopped (SIGTERM), the service stops every game, each keeping its save, in under 20
 seconds.
 
-Tests: `docker build --target test .`, as CI runs them: the service builds only on Linux, with its libraries.
+Tests: run `docker build --target test .` in this folder (`gofmt`, `go vet` and `go test -race`). The service builds
+only on Linux, with its libraries, so they run in Docker.
 
 Emulators: every one the app uses, in `/cores`, from libretro's build server, but two built here:
 

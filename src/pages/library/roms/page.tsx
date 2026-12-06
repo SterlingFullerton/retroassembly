@@ -13,7 +13,7 @@ export default function LibraryROMsPage() {
   const platformLabel = t('common.platform', { count: platformCount })
 
   if (pagination.current > 1 && roms.length === 0) {
-    return <>404</>
+    return <>{t('error.notFoundCode')}</>
   }
 
   return (

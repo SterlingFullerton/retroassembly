@@ -6,8 +6,7 @@ nothing to press. Settings, Test this device runs each for a few seconds and sta
 microcode, no art or sound from any game.
 
 Each console's folder builds its test with `./build.sh`, in Docker where the toolchain needs it, into
-`out/<console>.<extension>`, and `./build.sh` here builds them all. The app serves the built tests from
-`public/stress-tests/`, which `copy.sh` fills.
+`out/<console>.<extension>`. The app serves the built tests from `public/stress-tests/`, which `copy.sh` fills.
 
 What a test does, as far as its console allows:
 

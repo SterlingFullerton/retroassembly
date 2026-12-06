@@ -19,7 +19,7 @@ const sections: SettingsSection[] = [
   { iconClass: 'icon-[mdi--gamepad-classic]', label: 'nav.consoles', name: 'consoles' },
   { iconClass: 'icon-[mdi--account]', label: 'common.account', name: 'account' },
   // Everyone's accounts
-  { adminOnly: true, iconClass: 'icon-[mdi--server]', label: 'settings.server', name: 'server' },
+  { adminOnly: true, iconClass: 'icon-[mdi--account-multiple]', label: 'common.accounts', name: 'server' },
 ]
 
 /** A section's address, or that of a console's own settings */

@@ -113,7 +113,9 @@ export default function SettingsPage() {
             <span className='icon-[mdi--alert-circle-outline] shrink-0' />
             {t('settings.saveFailed')}
           </div>
-        ) : (
+        ) : null}
+        {/* Not under the accounts, where a change is made with its own button and nothing is kept as it's typed */}
+        {saveFailed || (!console && (shown.name === 'account' || shown.name === 'server')) ? null : (
           <div className='mt-8 flex items-center gap-2 text-xs text-(--gray-11)'>
             <span className='icon-[mdi--content-save-check-outline] shrink-0' />
             {t('settings.immediateEffect')}

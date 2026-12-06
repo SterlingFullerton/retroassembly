@@ -67,7 +67,7 @@ export function GameEntry({ label, rom }: Readonly<{ label?: GameEntryLabel; rom
         data-sn-focus-parent
         data-sn-focus-style={focusStyle}
         onClick={handleClick}
-        title={selecting ? `Select ${rom.fileName}` : rom.fileName}
+        title={selecting ? `${t('common.select')} ${rom.fileName}` : rom.fileName}
         to={url}
       >
         {({ isPending }) => (

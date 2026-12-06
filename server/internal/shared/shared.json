@@ -3059,7 +3059,7 @@
       "code": "en",
       "messages": {
         "auth.login": "Log in",
-        "auth.oidc_callback_failed": "Single sign-on failed. Please try again or contact your administrator.",
+        "auth.oidc_callback_failed": "Single sign-on failed. Try again or contact your admin.",
         "auth.oidc_invalid_state": "The sign-in request expired or was invalid. Please try again.",
         "common.games": "Games",
         "error.exceedMaxRomCount": "Adding these ROMs would exceed the maximum allowed ROM count of {{maxRomCount}}.",
@@ -3107,7 +3107,7 @@
       "code": "en-CA",
       "messages": {
         "auth.login": "Log in",
-        "auth.oidc_callback_failed": "Single sign-on failed. Please try again or contact your administrator.",
+        "auth.oidc_callback_failed": "Single sign-on failed. Try again or contact your admin.",
         "auth.oidc_invalid_state": "The sign-in request expired or was invalid. Please try again.",
         "common.games": "Games",
         "error.exceedMaxRomCount": "Adding these ROMs would exceed the maximum allowed ROM count of {{maxRomCount}}.",

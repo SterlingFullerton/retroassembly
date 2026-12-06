@@ -4,15 +4,8 @@ import { useGlobalLoaderData } from '#@/pages/hooks/use-global-loader-data.ts'
 import { usePreference } from '#@/pages/library/hooks/use-preference.ts'
 import { SettingsTitle } from '../settings-title.tsx'
 
-const INTERVAL_OPTIONS = [
-  { label: 'Disabled', value: 0 },
-  { label: 10, value: 10 },
-  { label: 20, value: 20 },
-  { label: 30, value: 30 },
-  { label: 40, value: 40 },
-  { label: 50, value: 50 },
-  { label: 60, value: 60 },
-] as const
+/** Seconds between automatic snapshots; 0 turns them off */
+const INTERVAL_OPTIONS = [0, 10, 20, 30, 40, 50, 60] as const
 
 export function AutosaveSettings() {
   const { env } = useGlobalLoaderData()
@@ -33,7 +26,7 @@ export function AutosaveSettings() {
 
   return (
     <div>
-      <SettingsTitle>{t('emulator.saveState')}</SettingsTitle>
+      <SettingsTitle>{t('emulator.snapshots')}</SettingsTitle>
       <div>
         <div className='flex flex-col divide-y divide-(--gray-a4) *:py-2.5'>
           <div>
@@ -42,7 +35,7 @@ export function AutosaveSettings() {
               <Select.Root onValueChange={handleIntervalChange} value={String(interval)}>
                 <Select.Trigger disabled={isLoading} />
                 <Select.Content>
-                  {INTERVAL_OPTIONS.map(({ label: _label, value }) => (
+                  {INTERVAL_OPTIONS.map((value) => (
                     <Select.Item key={value} value={String(value)}>
                       {value === 0 ? t('common.disabled') : `${value} ${t('common.seconds')}`}
                     </Select.Item>

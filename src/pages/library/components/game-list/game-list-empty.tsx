@@ -6,6 +6,7 @@ import { getPlatformIcon } from '#@/utils/client/library.ts'
 import { usePlatform } from '../../hooks/use-platform.ts'
 import { UploadButton } from '../../platform/components/upload-button.tsx'
 import { UploadSelectButton } from '../../platform/components/upload-select-button.tsx'
+import { GetStartedLine } from '../get-started-line.tsx'
 import { HomeLinkButton } from './home-link-button.tsx'
 import { useGameListActions } from './use-game-list-actions.ts'
 
@@ -40,12 +41,7 @@ export function GameListEmpty() {
             })}
           </div>
           <div className='inline-flex items-center gap-1 text-(--gray-11)'>
-            <Trans
-              components={{
-                1: <UploadSelectButton variant='soft' />,
-              }}
-              i18nKey='empty.uploadRomsToGetStarted'
-            />
+            <GetStartedLine button={<UploadSelectButton variant='soft' />} />
           </div>
         </>
       ) : null}
@@ -83,12 +79,7 @@ export function GameListEmpty() {
           </div>
           {favorite ? null : (
             <div className='flex items-center gap-1 text-(--gray-11)'>
-              <Trans
-                components={{
-                  1: <UploadButton platform={platform?.name} variant='soft' />,
-                }}
-                i18nKey='empty.uploadRomsToGetStarted'
-              />
+              <GetStartedLine button={<UploadButton platform={platform?.name} variant='soft' />} />
             </div>
           )}
         </>

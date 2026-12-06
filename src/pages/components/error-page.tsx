@@ -65,17 +65,6 @@ export function ErrorPage({ error }: Readonly<Route.ErrorBoundaryProps>) {
               <Link
                 className='border-2! bg-(--color-background)! shadow-none! in-[.dark]:border-(--gray-4)!'
                 reloadDocument
-                to='/'
-              >
-                <span className='icon-[mdi--home]' />
-                {t('nav.home')}
-              </Link>
-            </Button>
-
-            <Button asChild radius='small' size='2' type='button' variant='outline'>
-              <Link
-                className='border-2! bg-(--color-background)! shadow-none! in-[.dark]:border-(--gray-4)!'
-                reloadDocument
                 to={routes.libraryHome}
               >
                 <span className='icon-[mdi--bookshelf]' />

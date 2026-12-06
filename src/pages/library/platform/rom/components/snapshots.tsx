@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { useLoaderData } from 'react-router'
 import useSWRMutation from 'swr/mutation'
 import { client } from '#@/api/client.ts'
+import { ConfirmDialog } from '#@/pages/library/components/confirm-dialog.tsx'
 import { DialogRoot } from '#@/pages/library/components/dialog-root.tsx'
 import { useLibraryRefresh } from '#@/pages/library/hooks/use-library-refresh.ts'
 import { useNotice } from '#@/pages/library/hooks/use-notice.ts'
@@ -172,10 +173,8 @@ function SnapshotCard({
     },
   )
 
+  const [asking, setAsking] = useState(false)
   async function handleDelete() {
-    if (!confirm(`${t('dialog.confirmDeleteTitle')}?`)) {
-      return
-    }
     try {
       await remove()
     } catch {
@@ -185,6 +184,13 @@ function SnapshotCard({
 
   return (
     <div className='group relative text-xs text-(--gray-11)'>
+      <ConfirmDialog
+        description={t('dialog.cannotBeBroughtBack')}
+        onConfirm={handleDelete}
+        onOpenChange={setAsking}
+        open={asking}
+        title={t('dialog.deleteSnapshot')}
+      />
       <button
         aria-label={t('emulator.continueFrom', { time })}
         className='block w-full text-left disabled:opacity-60'
@@ -220,7 +226,7 @@ function SnapshotCard({
         <IconButton
           aria-label={t('common.delete')}
           loading={isDeleting}
-          onClick={handleDelete}
+          onClick={() => setAsking(true)}
           size='1'
           title={t('common.delete')}
         >
