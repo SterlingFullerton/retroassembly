@@ -1,3 +1,4 @@
+import { clsx } from 'clsx'
 import { useAtom } from 'jotai'
 import { useEffect } from 'react'
 import { noticeAtom } from '#@/pages/atoms.ts'
@@ -9,7 +10,8 @@ const shownWithActionFor = 8000
 
 /**
  * The message about something that just failed (a favorite, a delete, an upload): a line at the bottom of the screen,
- * over any dialog and the pause menu, gone after a few seconds
+ * or at the top when it's said over a game being played, whose buttons are at the bottom; over any dialog and the pause
+ * menu, gone after a few seconds
  */
 export function Notice() {
   const [notice, setNotice] = useAtom(noticeAtom)
@@ -28,7 +30,14 @@ export function Notice() {
 
   return (
     <RadixThemePortal>
-      <div className='pointer-events-none fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-50 flex justify-center'>
+      <div
+        className={clsx(
+          'pointer-events-none fixed inset-x-4 z-50 flex justify-center',
+          notice.at === 'top'
+            ? 'top-[calc(1rem+env(safe-area-inset-top))]'
+            : 'bottom-[calc(5rem+env(safe-area-inset-bottom))]',
+        )}
+      >
         <p
           className='flex max-w-md items-center gap-2 rounded-lg bg-neutral-900 px-4 py-2.5 text-sm text-white shadow-lg ring-1 ring-white/15'
           key={notice.id}

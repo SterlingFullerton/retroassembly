@@ -314,3 +314,12 @@ body:fullscreen:not(.overflow-hidden) {
 .game-overlay-layer[data-paused] > :not(.game-overlay) {
   visibility: hidden;
 }
+
+/* A finger held on a button or on a game brings up no callout on an iPhone (see utils/client/global.ts) */
+button,
+[role='button'],
+canvas,
+video,
+[data-virtual-gamepad-button-id] {
+  -webkit-touch-callout: none;
+}

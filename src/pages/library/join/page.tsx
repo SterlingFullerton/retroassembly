@@ -891,11 +891,6 @@ export default function JoinPage() {
     }
   }, [menuOpen, playing, onNAS])
 
-  function restart() {
-    sendCommand.current?.('restart')
-    setMenuOpen(false)
-  }
-
   // Back to where the game was joined or started from, as exiting a game on this device goes back to its page
   async function goBack() {
     leaveFullscreen()
@@ -1106,7 +1101,6 @@ export default function JoinPage() {
           onClose={() => setMenuOpen(false)}
           onEnd={endGame}
           onLeave={leave}
-          onRestart={restart}
           pad={padKeys}
           players={nasNumbers?.players}
           startedHere={startedHere}

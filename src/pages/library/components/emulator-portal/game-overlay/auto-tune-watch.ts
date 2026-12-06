@@ -7,7 +7,13 @@ import { useEmulatorLaunched } from '#@/pages/library/atoms.ts'
 import { useSession } from '#@/pages/library/components/emulator-portal/emulator-session-provider.tsx'
 import { useGameOverlay } from '#@/pages/library/components/emulator-portal/hooks/use-game-overlay.ts'
 import { useDeviceSettings } from '#@/pages/library/hooks/device-settings.ts'
-import { setPlayingTuning, usePlayingTuning, useTuneStore } from '#@/pages/library/hooks/use-auto-tune.ts'
+import {
+  holdTuningForNow,
+  isTuningHeldForNow,
+  setPlayingTuning,
+  usePlayingTuning,
+  useTuneStore,
+} from '#@/pages/library/hooks/use-auto-tune.ts'
 import { useNotice } from '#@/pages/library/hooks/use-notice.ts'
 import { usePreference } from '#@/pages/library/hooks/use-preference.ts'
 import { useRom } from '#@/pages/library/hooks/use-rom.ts'
@@ -47,7 +53,7 @@ export function AutoTuneWatch() {
   const steps = getTuneSteps(core, device.core[core], shader || '')
 
   const judge = useEffectEvent(async (summary: ReturnType<typeof summarizeFrames>) => {
-    if (!rom || restarting || menuOpen) {
+    if (!rom || restarting || menuOpen || isTuningHeldForNow(core, rom.id)) {
       return
     }
     const next = nextTuning(tuning, judgePlay(summary), { now: Date.now(), stepCount: steps.length })
@@ -68,13 +74,17 @@ export function AutoTuneWatch() {
       action: {
         label: t('common.undo'),
         async run() {
-          // Back as it was, and no more steps for this game: the player would rather have it so
+          // Back as it was, and nothing else: no more steps while it's played this time, as the same one would be
+          // taken again a moment later, but the game is tuned as ever the next time it starts
           await restart.current(() => {
-            setPlayingTuning(core, rom.id, { ...before, held: true, probing: false, roomy: false })
+            holdTuningForNow(core, rom.id)
+            setPlayingTuning(core, rom.id, { ...before, probing: false, roomy: false })
             return Promise.resolve()
           })
         },
       },
+      // Clear of the game's on-screen buttons
+      at: 'top',
       tone: 'info',
     })
   })

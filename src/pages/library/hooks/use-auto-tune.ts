@@ -18,6 +18,9 @@ function load(): TuneStore {
 let store = load()
 // The game playing now, and its tuning: what its emulator is started with
 let playing: { key: string; tuning: GameTuning } | undefined
+// The game whose last step the player took back: no more are taken while it's played this time, or the same step would
+// be taken again a moment later. Nothing of it is kept: the next time the game starts, it's tuned as ever
+let undone: string | undefined
 const listeners = new Set<() => void>()
 
 function save(next: TuneStore) {
@@ -101,6 +104,17 @@ export function setPlayingTuning(core: string, romId: string, tuning: GameTuning
 /** Lets go of the game playing now: the next time it starts, its tuning is worked out afresh */
 export function endTuning() {
   playing = undefined
+  undone = undefined
+}
+
+/** Takes no more steps for the game while it's played this time: the player took the last one back */
+export function holdTuningForNow(core: string, romId: string) {
+  undone = tuneKey(core, romId)
+}
+
+/** Whether the player took a step back for the game, this time it's played */
+export function isTuningHeldForNow(core: string, romId: string) {
+  return undone === tuneKey(core, romId)
 }
 
 /** Auto-tuning's memory, as it changes */

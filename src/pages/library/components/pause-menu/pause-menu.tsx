@@ -429,14 +429,28 @@ export function PauseMenu({
                 onClick={() => onOpen('settings')}
               />
               <Divider />
-              <PauseMenuItem
-                className='pause-item-exit'
-                end={chevron}
-                icon='icon-[mdi--exit-to-app]'
-                label={t('common.exit')}
-                onClick={() => onOpen('exit')}
-                testId='pause-exit'
-              />
+              {/* One way out is taken from here; with a choice of them, Exit opens the choice */}
+              {exitActions.length === 1 ? (
+                <>
+                  {exitNote ? <p className='mb-1 px-3 text-sm text-[#ffc46b]'>{exitNote}</p> : null}
+                  <PauseMenuItem
+                    className='pause-item-exit'
+                    icon={exiting === undefined ? exitActions[0].icon : 'icon-[svg-spinners--180-ring]'}
+                    label={exitActions[0].label}
+                    onClick={() => runExit(exitActions[0])}
+                    testId={exitActions[0].testId}
+                  />
+                </>
+              ) : (
+                <PauseMenuItem
+                  className='pause-item-exit'
+                  end={chevron}
+                  icon='icon-[mdi--exit-to-app]'
+                  label={t('common.exit')}
+                  onClick={() => onOpen('exit')}
+                  testId='pause-exit'
+                />
+              )}
             </div>
           </>
         ) : (

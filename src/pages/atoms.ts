@@ -10,6 +10,8 @@ export const preferenceSaveFailedAtom = atom(false)
 export const noticeAtom = atom<{
   /** A button beside the message, such as Undo */
   action?: { label: string; run: () => unknown }
+  /** Where on the screen: the bottom (the default), or the top, clear of a game's on-screen buttons */
+  at?: 'bottom' | 'top'
   id: number
   message: string
   /** What it says: that something failed (the default), or simply what happened */

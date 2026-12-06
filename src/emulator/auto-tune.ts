@@ -106,12 +106,13 @@ export type PlayVerdict = 'fine' | 'roomy' | 'slow'
  */
 export function judgePlay(summary: FrameSummary): PlayVerdict {
   const dropped = summary.frames > 0 ? summary.dropped / summary.frames : 0
-  const short = summary.fps < summary.target * 0.92 || dropped > 0.08
+  // A game a few frames a second short already feels it, on a phone most of all
+  const short = summary.fps < summary.target * 0.96 || dropped > 0.04
   // The usual frame on time while many aren't: frames missed for want of speed, as a game that draws at half speed by
   // design misses none it means to show. Some emulators do part of their work out of sight of the load measured
   // (the N64's, the PSP's), so this tells slow play from a game's own pace when the load reads low
   const usuallyOnTime = summary.interval.p50 > 0 && summary.interval.p50 < (1000 / summary.target) * 1.25
-  if (short && (summary.loadAverage >= 0.85 || usuallyOnTime)) {
+  if (short && (summary.loadAverage >= 0.8 || usuallyOnTime)) {
     return 'slow'
   }
   if (summary.fps >= summary.target * 0.98 && dropped < 0.01 && summary.loadAverage < 0.5) {

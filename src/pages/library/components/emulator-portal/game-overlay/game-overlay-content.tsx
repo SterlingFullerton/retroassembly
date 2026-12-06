@@ -19,6 +19,7 @@ import {
 } from '#@/pages/library/components/pause-menu/pause-menu.tsx'
 import { useNotice } from '#@/pages/library/hooks/use-notice.ts'
 import { useSharing } from '#@/pages/library/hooks/use-play-together.ts'
+import { usePreference } from '#@/pages/library/hooks/use-preference.ts'
 import { useRomCover } from '#@/pages/library/hooks/use-rom-cover.ts'
 import { useRom } from '#@/pages/library/hooks/use-rom.ts'
 import { offCancel, onCancel } from '#@/pages/library/utils/spatial-navigation.ts'
@@ -55,6 +56,7 @@ function GameOverlayControls() {
 /** The pause menu of a game played on this device */
 export function GameOverlayContent() {
   const { t } = useTranslation()
+  const { preference } = usePreference()
   const notify = useNotice()
   const rom = useRom()
   if (!rom) {
@@ -139,46 +141,27 @@ export function GameOverlayContent() {
     }
   }
 
-  async function restart() {
-    // Restarted, the game runs at once: there's nothing left to count down to
-    emulator?.restart()
-    await hide({ countdown: false })
+  // The ways out. A snapshot is kept on the way: with snapshots taken as the game is played (Settings), that's the one
+  // way, as leaving without one would still leave those. With them off, the player chooses. A linked game has no
+  // snapshots (every console would have to be saved and loaded at once), and only its own save is kept
+  const saveAndExitAction: PauseMenuAction = {
+    icon: 'icon-[mdi--content-save-move]',
+    label: t('pauseMenu.saveAndExit'),
+    onClick: saveAndExit,
+    testId: 'pause-save-exit',
   }
-
-  const exitActions: PauseMenuAction[] = [
-    // A linked game has no snapshots: every console would have to be saved and loaded at once. Nor is one left on
-    // the way out once sharing has stopped: the game page lists the snapshots of the emulator a game starts with alone,
-    // and wouldn't offer it
-    ...(linkable
-      ? []
-      : [
-          {
-            icon: 'icon-[mdi--content-save-move]',
-            label: t('pauseMenu.saveAndExit'),
-            onClick: saveAndExit,
-            testId: 'pause-save-exit',
-          },
-        ]),
-    {
-      icon: 'icon-[mdi--exit-to-app]',
-      // A linked game has no snapshot to leave unsaved: its own save is kept all the same
-      label: linkable ? t('common.exit') : t('pauseMenu.exitWithoutSaving'),
-      onClick: exitGame,
-      testId: 'pause-exit-now',
-    },
-    // Nor a restart: the other consoles would go on where they are
-    ...(linked
-      ? []
-      : [
-          {
-            apart: true,
-            icon: 'icon-[mdi--restart]',
-            label: t('pauseMenu.restart'),
-            onClick: restart,
-            testId: 'pause-restart',
-          },
-        ]),
-  ]
+  const exitAction: PauseMenuAction = {
+    icon: 'icon-[mdi--exit-to-app]',
+    label: linkable ? t('common.exit') : t('pauseMenu.exitWithoutSaving'),
+    onClick: exitGame,
+    testId: 'pause-exit-now',
+  }
+  let exitActions = [saveAndExitAction, exitAction]
+  if (linkable) {
+    exitActions = [exitAction]
+  } else if (preference.emulator.autoSaveInterval > 0) {
+    exitActions = [saveAndExitAction]
+  }
 
   return (
     <AnimatePresence>

@@ -98,7 +98,8 @@ export default function SettingsPage() {
             {console ? (
               <img alt='' className='mr-2 size-8 shrink-0 object-contain lg:size-10' src={getPlatformIcon(console)} />
             ) : null}
-            <h1 className='truncate text-3xl font-semibold lg:text-5xl'>
+            {/* Room under the letters: cut short to one line, a tight line would cut off the tails of g and y */}
+            <h1 className='truncate text-3xl leading-tight font-semibold lg:text-5xl lg:leading-tight'>
               {console ? t(platformMap[console].displayNameI18nKey) : t(shown.label)}
             </h1>
           </div>

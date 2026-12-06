@@ -155,7 +155,6 @@ export function ServerPauseMenu({
   onClose,
   onEnd,
   onLeave,
-  onRestart,
   pad,
   players,
   startedHere,
@@ -168,7 +167,6 @@ export function ServerPauseMenu({
   /** Ends the game for everyone in it */
   onEnd: () => Promise<void>
   onLeave: () => Promise<void>
-  onRestart: () => void
   /** The console's controller with the keys that play it, drawn in Controls on a computer */
   pad?: PadKeys
   players?: number
@@ -293,24 +291,8 @@ export function ServerPauseMenu({
           onClick: end,
           testId: 'pause-exit-now',
         },
-        {
-          apart: true,
-          icon: 'icon-[mdi--restart]',
-          label: t('pauseMenu.restart'),
-          onClick: onRestart,
-          testId: 'pause-restart',
-        },
       ]
-    : [
-        { icon: 'icon-[mdi--exit-to-app]', label: t('pauseMenu.leave'), onClick: onLeave, testId: 'pause-leave' },
-        {
-          apart: true,
-          icon: 'icon-[mdi--restart]',
-          label: t('pauseMenu.restart'),
-          onClick: onRestart,
-          testId: 'pause-restart',
-        },
-      ]
+    : [{ icon: 'icon-[mdi--exit-to-app]', label: t('pauseMenu.leave'), onClick: onLeave, testId: 'pause-leave' }]
 
   return (
     <div className='game-overlay absolute inset-0'>

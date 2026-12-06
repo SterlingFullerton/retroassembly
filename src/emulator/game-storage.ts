@@ -10,12 +10,68 @@ import {
 // Games kept in the browser's storage, on the device's disk, instead of in the page's memory: the emulator reads the
 // part of the disc it needs as it plays. A cache: the NAS keeps the real copy, and the browser may clear it any time
 
-/** The most the stored games may take together; the least recently played go to make room */
-export const storageLimit = 4 * 1000 ** 3
-/** How long a game stays stored without being played */
-export const storageDays = 30
-const expireAfter = storageDays * 86_400_000
+const gigabyte = 1000 ** 3
+
+/**
+ * How games are kept on this device, as the player set it: whether they are at all, the most they may take together
+ * (the least recently played go to make room), and how many days one stays without being played (0 for as long as
+ * there's room)
+ */
+export interface StorageSettings {
+  days: number
+  enabled: boolean
+  limit: number
+}
+
+const defaultStorageSettings: StorageSettings = { days: 30, enabled: true, limit: 4 * gigabyte }
+/** The limits and the days to choose from */
+export const storageLimits = [1, 2, 4, 8, 16, 32].map((size) => size * gigabyte)
+export const storageDayChoices = [7, 30, 90, 0]
+
+const settingsKey = 'retroassembly:stored-games-settings'
 const indexKey = 'retroassembly:stored-games'
+
+/** The settings as they're kept, a string that only changes when they do, for useSyncExternalStore */
+export function getStorageSettingsSnapshot() {
+  try {
+    return localStorage.getItem(settingsKey) || ''
+  } catch {
+    return ''
+  }
+}
+
+export function parseStorageSettings(kept: string): StorageSettings {
+  try {
+    const { days, enabled, limit } = JSON.parse(kept || '{}') as Partial<StorageSettings>
+    return {
+      days: typeof days === 'number' && storageDayChoices.includes(days) ? days : defaultStorageSettings.days,
+      enabled: typeof enabled === 'boolean' ? enabled : defaultStorageSettings.enabled,
+      limit: typeof limit === 'number' && storageLimits.includes(limit) ? limit : defaultStorageSettings.limit,
+    }
+  } catch {
+    return defaultStorageSettings
+  }
+}
+
+export function getStorageSettings() {
+  return parseStorageSettings(getStorageSettingsSnapshot())
+}
+
+/**
+ * Changes how games are kept on this device. Turned off, the games kept are removed; with a lower limit or fewer days,
+ * those that no longer fit are
+ */
+export async function setStorageSettings(change: Partial<StorageSettings>) {
+  const next = { ...getStorageSettings(), ...change }
+  try {
+    localStorage.setItem(settingsKey, JSON.stringify(next))
+  } catch {}
+  changes.dispatchEvent(new Event('change'))
+  if (typeof navigator.storage?.getDirectory !== 'function') {
+    return
+  }
+  await attemptAsync(() => (next.enabled ? makeRoom('') : removeAllStoredGames()))
+}
 // The most read at once through shared memory; larger reads take several turns
 const readChunk = 4 * 1024 * 1024
 
@@ -46,7 +102,8 @@ export function canKeepGames() {
   return (
     typeof navigator !== 'undefined' &&
     typeof navigator.storage?.getDirectory === 'function' &&
-    typeof Worker === 'function'
+    typeof Worker === 'function' &&
+    getStorageSettings().enabled
   )
 }
 
@@ -55,7 +112,8 @@ export function canStoreGames() {
   return (
     globalThis.crossOriginIsolated &&
     typeof navigator !== 'undefined' &&
-    typeof navigator.storage?.getDirectory === 'function'
+    typeof navigator.storage?.getDirectory === 'function' &&
+    getStorageSettings().enabled
   )
 }
 
@@ -87,10 +145,10 @@ function writeIndex(index: Record<string, StoredGame>) {
   changes.dispatchEvent(new Event('change'))
 }
 
-/** For useSyncExternalStore: calls back when the stored games change */
+/** For useSyncExternalStore: calls back when the stored games change, or how they're kept does */
 export function subscribeStoredGames(callback: () => void) {
   function onStorage(event: StorageEvent) {
-    if (event.key === indexKey) {
+    if (event.key === indexKey || event.key === settingsKey) {
       callback()
     }
   }
@@ -204,10 +262,14 @@ function forget(name: string) {
   writeIndex(index)
 }
 
-/** Removes the games not played for `storageDays`, never `keep` */
+/** Removes the games not played for as many days as the player set, never `keep` */
 export async function removeExpiredGames(keep?: string) {
+  const { days } = getStorageSettings()
+  if (days === 0) {
+    return
+  }
   const index = readIndex()
-  const oldest = Date.now() - expireAfter
+  const oldest = Date.now() - days * 86_400_000
   const expired = Object.keys(index).filter((name) => name !== keep && index[name].lastPlayed < oldest)
   if (expired.length === 0) {
     return
@@ -228,9 +290,10 @@ async function makeRoom(keep: string, needed = 0) {
   const others = Object.entries(index)
     .filter(([name]) => name !== keep)
     .toSorted(([, a], [, b]) => a.lastPlayed - b.lastPlayed)
+  const { limit } = getStorageSettings()
   let total = sumBy(Object.values(index), ({ size }) => size) + needed
   for (const [name, { size }] of others) {
-    if (total <= storageLimit) {
+    if (total <= limit) {
       break
     }
     await attemptAsync(() => directory.removeEntry(name))

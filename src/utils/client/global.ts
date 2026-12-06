@@ -13,6 +13,9 @@ if (isBrowser()) {
 const pressable =
   "a[href], button, [role='button'], [role='tab'], [role='combobox'], [role='menuitem'], [role='option'], summary"
 
+const heldWithoutMenu =
+  "button, [role='button'], [role='tab'], [role='combobox'], [role='menuitem'], [role='option'], summary, canvas, video, [data-virtual-gamepad-button-id]"
+
 let pressed: HTMLElement | undefined
 
 function release() {
@@ -35,6 +38,27 @@ if (isBrowser()) {
       }
     },
     { capture: true, passive: true },
+  )
+  // A finger held on a button, or on a game's picture or its on-screen buttons, opens no menu, which a phone marks
+  // with a buzz as it would a right click: holding is how they're played. Links and text boxes keep theirs, and so
+  // does a mouse's right click
+  let byTouch = false
+  document.addEventListener(
+    'pointerdown',
+    (event) => {
+      byTouch = event.pointerType === 'touch'
+    },
+    { capture: true, passive: true },
+  )
+  document.addEventListener(
+    'contextmenu',
+    (event) => {
+      const target = event.target instanceof Element ? event.target : null
+      if (byTouch && target?.closest(heldWithoutMenu) && !target.closest('a[href], input, textarea')) {
+        event.preventDefault()
+      }
+    },
+    { capture: true },
   )
   for (const type of ['pointerup', 'pointercancel', 'dragstart', 'scroll'] as const) {
     document.addEventListener(type, release, { capture: true, passive: true })

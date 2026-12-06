@@ -10,12 +10,11 @@ import {
   removeAllStoredGames,
   removeStoredGame,
   type StoredGame,
-  storageDays,
-  storageLimit,
 } from '#@/emulator/game-storage.ts'
 import { formatBytes } from '#@/utils/client/format-bytes.ts'
 import { getPlatformIcon, getRomGoodcodes } from '#@/utils/client/library.ts'
 import { DialogRoot } from '../../dialog-root.tsx'
+import { StorageOptions, useStorageSettings } from '../../storage-options.tsx'
 
 type Listed = StoredGame & { name: string }
 
@@ -63,6 +62,7 @@ export function DeviceStorageDialog({ onOpenChange, ...props }: Readonly<Dialog.
   // Read each time it opens
   const { data, mutate } = useSWR(props.open ? 'device-storage' : null, loadStorage, { revalidateOnFocus: false })
   const games = data?.games
+  const { enabled, limit } = useStorageSettings()
   const available = data?.available
 
   async function handleRemove(name: string) {
@@ -104,15 +104,16 @@ export function DeviceStorageDialog({ onOpenChange, ...props }: Readonly<Dialog.
         </Dialog.Title>
 
         <div className='device-storage-scroll'>
-          {games?.length === 0 ? (
+          <div className='mb-3 text-sm'>
+            <StorageOptions onChange={() => mutate()} />
+          </div>
+          {enabled && games?.length === 0 ? (
             <div className='py-6 text-center text-sm text-(--gray-11)'>{t('storage.empty')}</div>
           ) : null}
           {games?.length ? (
             <>
               <div className='flex flex-wrap items-baseline justify-between gap-x-4 text-sm'>
-                <span className='font-semibold'>
-                  {t('storage.used', { limit: bytes(storageLimit), used: bytes(used) })}
-                </span>
+                <span className='font-semibold'>{t('storage.used', { limit: bytes(limit), used: bytes(used) })}</span>
                 {available === undefined ? null : (
                   <span className='text-xs text-(--gray-11) max-sm:order-last max-sm:w-full'>
                     {t('storage.available', { size: bytes(available) })}
@@ -121,11 +122,11 @@ export function DeviceStorageDialog({ onOpenChange, ...props }: Readonly<Dialog.
                 <div className='mt-1.5 mb-1 h-2 w-full overflow-hidden rounded-full bg-(--gray-4)'>
                   <div
                     className='h-full rounded-full bg-(--accent-9)'
-                    style={{ width: `${Math.min(100, (used / storageLimit) * 100)}%` }}
+                    style={{ width: `${Math.min(100, (used / limit) * 100)}%` }}
                   />
                 </div>
               </div>
-              <div className='mt-1 mb-3 text-xs text-(--gray-11)'>{t('storage.note', { days: storageDays })}</div>
+              <div className='mb-3' />
 
               <ul>
                 {games.map((game) => (

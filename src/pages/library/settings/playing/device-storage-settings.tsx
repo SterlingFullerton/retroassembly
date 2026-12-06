@@ -1,7 +1,7 @@
 import { Button } from '@radix-ui/themes'
 import { lazy, Suspense, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { storageDays } from '#@/emulator/game-storage.ts'
+import { StorageOptions } from '#@/pages/library/components/storage-options.tsx'
 import { SettingsTitle } from '../settings-title.tsx'
 
 const DeviceStorageDialog = lazy(async () => {
@@ -10,7 +10,7 @@ const DeviceStorageDialog = lazy(async () => {
   return { default: DeviceStorageDialog }
 })
 
-/** The games kept on this device, in the same dialog as the menu's */
+/** The games kept on this device: how they're kept, and the same dialog as the menu's to see and remove them */
 export function DeviceStorageSettings() {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
@@ -27,7 +27,10 @@ export function DeviceStorageSettings() {
           {t('storage.manage')}
         </Button>
       </div>
-      <div className='text-xs text-(--gray-11)'>{t('storage.note', { days: storageDays })}</div>
+      <div className='text-xs text-(--gray-11)'>{t('storage.settingsNote')}</div>
+      <div className='mt-1'>
+        <StorageOptions />
+      </div>
       {opened ? (
         <Suspense fallback={null}>
           <DeviceStorageDialog onOpenChange={setOpen} open={open} />

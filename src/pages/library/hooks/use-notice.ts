@@ -12,9 +12,13 @@ export function useNotice() {
 
   return function notify(
     message: string,
-    { action, tone }: { action?: { label: string; run: () => unknown }; tone?: 'error' | 'info' } = {},
+    {
+      action,
+      at,
+      tone,
+    }: { action?: { label: string; run: () => unknown }; at?: 'bottom' | 'top'; tone?: 'error' | 'info' } = {},
   ) {
     lastId += 1
-    setNotice({ action, id: lastId, message, tone })
+    setNotice({ action, at, id: lastId, message, tone })
   }
 }
