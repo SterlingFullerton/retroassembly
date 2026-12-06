@@ -104,6 +104,8 @@ type NostalgistOption = Parameters<typeof Nostalgist.prepare>[0]
 // Start button, a finger touches it, or it's pressed. Browsing past games downloads none of them, and nor does anything
 // else: a controller connecting, or a setting changing, never starts a download
 const preparations = new Map<string, Promise<Nostalgist | undefined>>()
+// Each game being got ready, by what it's got ready from (see getReadyOnce)
+const gettingReady = new Map<string, Promise<Nostalgist | undefined>>()
 
 /** Shuts down an emulator that was got ready and never launched, so its memory is let go */
 // The machine each emulator got ready emulates (see machine-options.ts), which its snapshots are kept with
@@ -445,6 +447,9 @@ export function useEmulatorSessionController({
       retroarchCoreConfig: {
         ...preference.emulator.core[core],
         ...tuned.coreOptions,
+        // Each option that decides the machine is given outright, its default included: one left out keeps the value
+        // the last game on this page was given, so a game started after one on another machine would run on that one
+        ...getMachineOptions(core, { ...preference.emulator.core[core], ...tuned.coreOptions }),
         ...forcedMachine,
         ...(linkedPlan ? linkedCoreOptions : {}),
       },
@@ -505,52 +510,71 @@ export function useEmulatorSessionController({
     error,
     isValidating,
     mutate: prepare,
-  } = useSWRImmutable(
-    key,
-    async () => {
-      // An emulator with threads can only start on an isolated page (a PSP game's own). Anywhere else nothing is
-      // prepared, whatever asks: such a page sends the player to the game's page to play it
-      if (launchProfile.threads && !globalThis.crossOriginIsolated) {
-        return
-      }
-      // A game reached for just as the page's data changed, as the button is when a game is saved and left, is got ready
-      // once the options for it are noted, and not with the last ones: those continue from the snapshot before the newest
-      for (let waited = 0; optionsKeyRef.current !== preparedKey && waited < 2000; waited += 20) {
-        await delay(20)
-      }
-      if (optionsKeyRef.current !== preparedKey) {
-        return
-      }
-      const options = optionsRef.current
-      // RetroArch is woken at every refresh of the screen, and the emulator's frames are paced by the clock to 60 a
-      // second whatever its refresh rate (see the Nostalgist patch): waiting for every nth refresh only suits rates
-      // that are a multiple of 60
-      const contentLoad = watchContentLoad()
-      const prepared = await Nostalgist.prepare({
-        ...options,
-        onLog: contentLoad.onLog,
-        retroarchConfig: {
-          ...options.retroarchConfig,
-          // Only what RetroArch and the emulator call errors is logged, which is how a game that can't be opened is heard
-          frontend_log_level: 3,
-          libretro_log_level: 3,
-          log_verbosity: true,
-          video_swap_interval: 1,
-        },
-      })
-      contentLoad.attach(prepared)
-      machines.set(prepared, getMachineOptions(core, options.retroarchCoreConfig))
-      setLaunchedShader(prepared, options.shader || '')
-      // Ready only after the player left the game, or its settings changed: let go, rather than kept for as long as the
-      // tab is open
-      if (currentKey.current !== preparedKey) {
-        discard(prepared)
-        return
-      }
-      return prepared
-    },
-    { revalidateOnMount: false },
-  )
+  } = useSWRImmutable(key, getReadyOnce, { revalidateOnMount: false })
+
+  /**
+   * Gets the game ready, joining a time it's already being got ready: the page's data changing can start one just
+   * as Start or Continue asks for one, and two would download the game and its snapshot twice and leave an emulator
+   * nobody plays
+   */
+  function getReadyOnce() {
+    let getting = gettingReady.get(preparedKey)
+    if (!getting) {
+      const asked = preparedKey
+      getting = (async () => {
+        try {
+          return await getReady()
+        } finally {
+          gettingReady.delete(asked)
+        }
+      })()
+      gettingReady.set(asked, getting)
+    }
+    return getting
+  }
+
+  async function getReady() {
+    // An emulator with threads can only start on an isolated page (a PSP game's own). Anywhere else nothing is
+    // prepared, whatever asks: such a page sends the player to the game's page to play it
+    if (launchProfile.threads && !globalThis.crossOriginIsolated) {
+      return
+    }
+    // A game reached for just as the page's data changed, as the button is when a game is saved and left, is got ready
+    // once the options for it are noted, and not with the last ones: those continue from the snapshot before the newest
+    for (let waited = 0; optionsKeyRef.current !== preparedKey && waited < 2000; waited += 20) {
+      await delay(20)
+    }
+    if (optionsKeyRef.current !== preparedKey) {
+      return
+    }
+    const options = optionsRef.current
+    // RetroArch is woken at every refresh of the screen, and the emulator's frames are paced by the clock to 60 a
+    // second whatever its refresh rate (see the Nostalgist patch): waiting for every nth refresh only suits rates
+    // that are a multiple of 60
+    const contentLoad = watchContentLoad()
+    const prepared = await Nostalgist.prepare({
+      ...options,
+      onLog: contentLoad.onLog,
+      retroarchConfig: {
+        ...options.retroarchConfig,
+        // Only what RetroArch and the emulator call errors is logged, which is how a game that can't be opened is heard
+        frontend_log_level: 3,
+        libretro_log_level: 3,
+        log_verbosity: true,
+        video_swap_interval: 1,
+      },
+    })
+    contentLoad.attach(prepared)
+    machines.set(prepared, getMachineOptions(core, options.retroarchCoreConfig))
+    setLaunchedShader(prepared, options.shader || '')
+    // Ready only after the player left the game, or its settings changed: let go, rather than kept for as long as the
+    // tab is open
+    if (currentKey.current !== preparedKey) {
+      discard(prepared)
+      return
+    }
+    return prepared
+  }
 
   // The game being played is held from launch to exit, whatever the page's settings or data become meanwhile: were
   // it only read from what was prepared, a change to either would leave Exit, the pause menu and saving without a game
@@ -770,7 +794,7 @@ export function useEmulatorSessionController({
     for (let waited = 0; optionsRef.current === before && waited < 2000; waited += 20) {
       await delay(20)
     }
-    const pending = preparations.get(preparedKey)
+    const pending = preparations.get(preparedKey) ?? gettingReady.get(preparedKey)
     if (pending) {
       const [, stale] = await attemptAsync(() => pending)
       discard(stale ?? undefined)
