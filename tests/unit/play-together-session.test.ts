@@ -213,6 +213,56 @@ await describe('sharing a game', async () => {
     assert.equal(fake.invitations.length, 2)
   })
 
+  await it('offers a seat again only once the guest who left it has freed it', async () => {
+    // As a linked game hosts its guests: one console, shut down a while after its guest is let go, and none to give
+    // while it's still in use
+    const fake = fakeParts()
+    let inUse = false
+    const freed = deferred<undefined>()
+    const made: { onGuest: NonNullable<HostOptions['onGuest']> }[] = []
+    const sharing = createSharing(fake.parts)
+    const started = sharing.startSharing({
+      ...game,
+      hostGuest(options) {
+        if (inUse) {
+          throw new Error('No console left to join')
+        }
+        inUse = true
+        made.push({ onGuest: options.onGuest ?? noop })
+        return {
+          accept: () => Promise.resolve(),
+          async close() {
+            await freed.promise
+            inUse = false
+          },
+          offer: () => Promise.resolve('offer'),
+          rebind: () => Promise.resolve(),
+          setPlayer: () => true,
+          tellPause: noop,
+        }
+      },
+    })
+    fake.address.resolve('')
+    fake.invited.resolve(undefined)
+    await flush()
+    fake.invitations[0].answer.resolve({ answer: 'answer', guest: 'sam' })
+    await flush()
+    made[0].onGuest(true, 2)
+    await flush()
+    made[0].onGuest(false)
+    await flush()
+    // Still being freed: the game goes on being shared, with nothing listed yet
+    assert.equal(sharing.getSharing().stage, 'sharing')
+    assert.equal(made.length, 1)
+    freed.resolve(undefined)
+    await flush()
+    assert.equal(sharing.getSharing().stage, 'sharing')
+    assert.equal(made.length, 2)
+    assert.equal(fake.invitations.length, 2)
+    sharing.stopSharing()
+    await started
+  })
+
   await it('resumes a game its leaving guest paused', async () => {
     const fake = await share(fourPlayers)
     await join(fake, 0, { guest: 'sam', player: 2 })

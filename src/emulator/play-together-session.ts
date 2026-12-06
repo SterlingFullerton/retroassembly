@@ -45,7 +45,12 @@ export interface ShareOptions {
 }
 
 /** The host's side of one guest's connection. One made elsewhere (see hostGuest) has no connection here to read */
-type Host = Pick<ReturnType<typeof hostGame>, 'accept' | 'close' | 'offer' | 'rebind' | 'setPlayer' | 'tellPause'> & {
+type Host = Pick<ReturnType<typeof hostGame>, 'accept' | 'offer' | 'rebind' | 'setPlayer' | 'tellPause'> & {
+  /**
+   * Ends the guest's connection. One whose seat isn't free at once says when it is: a linked game's console is shut
+   * down only after its friend has been sent its last save
+   */
+  close: () => Promise<void> | void
   connection?: RTCPeerConnection
   /** The seat kept for its guest from the moment they're invited, where there is one: a linked game's console */
   seat?: number
@@ -163,6 +168,7 @@ export function createSharing(parts: SharingParts) {
         seatHost(emulator, 0)
       }
       for (const host of hosts) {
+        // oxlint-disable-next-line typescript/no-floating-promises -- stopping can't wait for a seat to be freed
         host.close()
       }
       // Taken back in the background: nothing waits on it, and withdraw() answers for its own failures
@@ -192,8 +198,14 @@ export function createSharing(parts: SharingParts) {
         stage: 'sharing',
       })
     }
+    // Seats being freed, which the next guest isn't invited until they are: invited before, a linked game would find
+    // the console still in use and have none to offer
+    let freeing: Promise<unknown> = Promise.resolve()
     function letGo(host: Host) {
-      host.close()
+      const closed = host.close()
+      if (closed) {
+        freeing = Promise.allSettled([freeing, closed])
+      }
       hosts.delete(host)
     }
     // The invitation is spent: answered and joined, or answered by a device that never reached this one, or lost
@@ -332,6 +344,11 @@ export function createSharing(parts: SharingParts) {
         return
       }
       inviting = true
+      await freeing
+      if (stopped || joined.length >= room || openSeats() === 0) {
+        inviting = false
+        return
+      }
       let guest: string | undefined
       let host: Host
       try {

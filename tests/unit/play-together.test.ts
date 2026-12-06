@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
   decodePadState,
+  decodeStylus,
   encodePadState,
   padButtonCount,
   padStateSize,
@@ -82,11 +83,21 @@ await describe('a controller sent across the network', async () => {
     assert.deepEqual([...encodePadState(pad([0, 9, 16], [1, -1, 0.5, 0]), { down: true, x: 0.25, y: 1 })], golden)
   })
 
-  await it('with a stylus, is ignored by a person’s game, which takes none', () => {
+  await it('with a stylus, comes out with the controller as it went in and the stylus where it was', () => {
     const to = pad([4], [0.5, 0, 0, 0])
-    const withStylus = encodePadState(pad([1]), { down: true, x: 0.5, y: 0.5 })
-    assert.equal(decodePadState(withStylus, to), false)
-    assert.deepEqual(to, pad([4], [0.5, 0, 0, 0]))
+    const withStylus = encodePadState(pad([1]), { down: true, x: 0.25, y: 0.75 })
+    assert.ok(decodePadState(withStylus, to))
+    assert.ok(to.buttons[1].pressed)
+    assert.equal(to.buttons[4].pressed, false)
+    const stylus = decodeStylus(withStylus)
+    assert.ok(stylus)
+    assert.equal(stylus.down, true)
+    assert.ok(Math.abs(stylus.x - 0.25) < 0.0001)
+    assert.ok(Math.abs(stylus.y - 0.75) < 0.0001)
+  })
+
+  await it('has no stylus when none was sent', () => {
+    assert.equal(decodeStylus(encodePadState(pad([1]))), undefined)
   })
 
   await it('is ignored when it’s the wrong length, leaving the controller as it was', () => {

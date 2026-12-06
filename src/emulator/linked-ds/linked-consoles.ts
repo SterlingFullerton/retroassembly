@@ -489,13 +489,13 @@ export function hostLinkedGuest(options: HostOptions) {
       linked.post(id, { answer, type: 'console-frame:answer' })
       return Promise.resolve()
     },
+    // Done once the console is shut down and free for someone else (see play-together-session.ts)
     close() {
       if (closed) {
         return
       }
       closed = true
-      // oxlint-disable-next-line typescript/no-floating-promises -- it can't fail
-      letGoAndStop(linked, id)
+      return letGoAndStop(linked, id)
     },
     async offer() {
       await started

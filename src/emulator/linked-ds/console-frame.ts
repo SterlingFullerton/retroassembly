@@ -214,6 +214,7 @@ async function hostGuest(message: Extract<ConsoleFrameMessage, { type: 'console-
         reply({ connected, type: 'console-frame:guest-state' })
       }
     },
+    onStylus: touchScreen,
     places: 1,
     // Their console's place in the game, as the host's list has it
     playerShown: game ? game.message.id + 1 : undefined,
@@ -223,7 +224,39 @@ async function hostGuest(message: Extract<ConsoleFrameMessage, { type: 'console-
   reply({ offer: await guest.offer(), type: 'console-frame:offer' })
 }
 
+// Whether the friend's stylus was down when last heard
+let stylusDown = false
+
+/**
+ * Puts the friend's stylus on the console's touch screen: where it is across the picture, as the pointer RetroArch reads
+ * from its canvas. The picture fills the canvas, both screens, so a share of one is a share of the other
+ */
+function touchScreen({ down, x, y }: { down: boolean; x: number; y: number }) {
+  const canvas = nostalgist?.getCanvas()
+  if (!canvas) {
+    return
+  }
+  const box = canvas.getBoundingClientRect()
+  const at = {
+    bubbles: true,
+    button: 0,
+    buttons: down ? 1 : 0,
+    cancelable: true,
+    clientX: box.left + x * box.width,
+    clientY: box.top + y * box.height,
+  }
+  canvas.dispatchEvent(new MouseEvent('mousemove', at))
+  if (down !== stylusDown) {
+    stylusDown = down
+    canvas.dispatchEvent(new MouseEvent(down ? 'mousedown' : 'mouseup', at))
+  }
+}
+
 function closeGuest() {
+  // A stylus held as the friend left is lifted
+  if (stylusDown) {
+    touchScreen({ down: false, x: 0.5, y: 0.75 })
+  }
   clearInterval(watchSave)
   saveLink?.close()
   saveLink = undefined

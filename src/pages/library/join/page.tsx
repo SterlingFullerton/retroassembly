@@ -706,8 +706,9 @@ export default function JoinPage() {
     title = serverGameTitle(found.invitation.title, platform)
   }
 
-  // A DS game on the NAS takes the stylus; a person's device, sharing a game, doesn't
-  const takesStylus = onNAS && platform === 'nds'
+  // A DS game on the server takes the stylus, and so does a console of a linked DS game, which is this friend's alone.
+  // A game a person shares from their own console doesn't: its touch screen is theirs
+  const takesStylus = platform === 'nds' && (onNAS || Boolean(found?.invitation.save))
   useEffect(() => {
     stylus.current = takesStylus ? { down: false, x: 0.5, y: 0.75 } : undefined
   }, [takesStylus])

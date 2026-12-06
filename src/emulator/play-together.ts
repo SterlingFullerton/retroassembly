@@ -47,7 +47,8 @@ export function encodePadState(
 
 /**
  * A stylus or pointer on the game's picture, for a DS's touch screen: where, each way a share of the picture from its
- * top left, and whether it's down. Only a game on the NAS takes it, after the controller
+ * top left, and whether it's down. Sent after the controller, to a game on the server or to a friend's console of a
+ * linked DS game
  */
 export interface Stylus {
   down: boolean
@@ -62,9 +63,21 @@ function acrossPicture(share: number) {
   return Math.round(Math.max(0, Math.min(1, share)) * 65_535)
 }
 
-/** Sets `pad` to what `bytes` say. Bytes of the wrong length are someone else's, and are ignored */
+/** The stylus that follows the controller in `bytes`, when one does (see encodePadState) */
+export function decodeStylus(bytes: Uint8Array): Stylus | undefined {
+  if (bytes.length !== padStateSize + stylusSize) {
+    return
+  }
+  const [xLow, xHigh, yLow, yHigh, down] = bytes.subarray(padStateSize)
+  return { down: down === 1, x: (xLow + xHigh * 256) / 65_535, y: (yLow + yHigh * 256) / 65_535 }
+}
+
+/**
+ * Sets `pad` to what `bytes` say, with or without a stylus after it. Bytes of any other length are someone else's, and
+ * are ignored
+ */
 export function decodePadState(bytes: Uint8Array, pad: PadState) {
-  if (bytes.length !== padStateSize) {
+  if (bytes.length !== padStateSize && bytes.length !== padStateSize + stylusSize) {
     return false
   }
   for (let index = 0; index < padButtonCount; index += 1) {
@@ -326,6 +339,8 @@ export interface HostOptions {
   closedPlaces?: () => ReadonlySet<number>
   /** Told when the guest asks for the game to be paused or resumed, from their menu */
   onAsk?: (ask: 'pause' | 'resume') => void
+  /** Told where the guest's stylus is on the picture, where they send one: a DS console that's theirs alone */
+  onStylus?: (stylus: Stylus) => void
   /**
    * The player the guest is told they are, counting from 1, when it isn't their controller's place on this emulator: a
    * linked console's only player is the game's second, third or fourth
@@ -341,7 +356,7 @@ export interface HostOptions {
  * the guest's controller away
  */
 export function hostGame(options: HostOptions) {
-  const { iceServers = [], onAsk, onGuest, places, playerShown, reachableAt } = options
+  const { iceServers = [], onAsk, onGuest, onStylus, places, playerShown, reachableAt } = options
   // The game's emulator and canvas: another pair after the game restarts where it is (see rebind)
   let { canvas, emulator } = options
   const connection = new RTCPeerConnection({ iceServers })
@@ -374,7 +389,12 @@ export function hostGame(options: HostOptions) {
   channel.binaryType = 'arraybuffer'
   channel.addEventListener('message', (event: MessageEvent<unknown>) => {
     if (event.data instanceof ArrayBuffer) {
-      decodePadState(new Uint8Array(event.data), gamepad)
+      const bytes = new Uint8Array(event.data)
+      decodePadState(bytes, gamepad)
+      const stylus = onStylus && decodeStylus(bytes)
+      if (stylus) {
+        onStylus(stylus)
+      }
     }
   })
 
