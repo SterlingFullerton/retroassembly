@@ -51,9 +51,6 @@ func UpdateRom(ctx context.Context, scope Scope, id string, fields map[string]an
 	if err := AssertCanWrite(scope); err != nil {
 		return nil, err
 	}
-	if _, err := FindRom(ctx, scope, id); err != nil {
-		return nil, err
-	}
 	keys := make([]string, 0, len(fields))
 	for key := range fields {
 		if _, ok := editableColumns[key]; ok {
@@ -71,10 +68,16 @@ func UpdateRom(ctx context.Context, scope Scope, id string, fields map[string]an
 		set = append(set, editableColumns[key]+" = ?")
 		arguments = append(arguments, value)
 	}
-	arguments = append(arguments, id, scope.LibraryOwnerID)
-	return scanObject(scope.Database.QueryRowContext(ctx,
-		`UPDATE roms SET `+strings.Join(set, ", ")+` WHERE id = ? AND user_id = ? RETURNING `+selectColumns("", romColumns),
+	// Only a game in the library, as FindRom finds them, in the same statement that changes it
+	arguments = append(arguments, id, scope.LibraryOwnerID, db.StatusNormal)
+	updated, err := scanObject(scope.Database.QueryRowContext(ctx,
+		`UPDATE roms SET `+strings.Join(set, ", ")+` WHERE id = ? AND user_id = ? AND status = ? RETURNING `+
+			selectColumns("", romColumns),
 		arguments...), romColumns)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, errRomNotFound
+	}
+	return updated, err
 }
 
 // RomFiles is the images a game has: its box art, and its screenshots, comma separated

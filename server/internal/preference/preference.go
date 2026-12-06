@@ -108,7 +108,7 @@ func truthy(value any) bool {
 	return true
 }
 
-// Merge is mergePreference from src/utils/isomorphic/preference.ts: source's values over target's, objects merged key
+// Merge is source's values over target's, objects merged key
 // by key, arrays replaced, and a null in source removing the key
 func Merge(target, source Object) Object {
 	result := maps.Clone(target)
@@ -136,7 +136,7 @@ func section(object Object, key string) Object {
 	return value
 }
 
-// Resolve is resolveUserPreference: the user's own settings over the defaults. A keyboard mapping of their own
+// Resolve is the user's own settings over the defaults. A keyboard mapping of their own
 // replaces the default one whole, and a user who hasn't chosen their consoles gets the default ones
 func (s *Settings) Resolve(user Object) Object {
 	userPreference, _ := clone(user).(Object)
@@ -257,7 +257,7 @@ func scanRow(scanner interface{ Scan(...any) error }) (*row, error) {
 	return &r, nil
 }
 
-// object is the row as resolveUserPreference takes it: columns that are NULL are there, as null
+// object is the row as Resolve takes it: columns that are NULL are there, as null
 func (r *row) object() Object {
 	object := Object{"emulator": nil, "input": nil, "ui": nil}
 	if r.emulator != nil {

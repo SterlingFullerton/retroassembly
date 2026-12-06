@@ -42,10 +42,16 @@ func (s Scope) T(key string, values map[string]any) string {
 	return s.Messages(s.Language, key, values)
 }
 
-// Rom is the little a write needs to know about a game
+// Rom is the little a write or a server game needs to know about a game
 type Rom struct {
 	ID       string
 	Platform string
+	FileID   string
+	FileName string
+	// The game's title, or its name, or its file's name, whichever it has first
+	Title string
+	// The game it's a disc of, when it's one of several
+	DiscGroup string
 }
 
 var errRomNotFound = failure.New(http.StatusNotFound, "ROM not found")
@@ -54,9 +60,10 @@ var errRomNotFound = failure.New(http.StatusNotFound, "ROM not found")
 func FindRom(ctx context.Context, scope Scope, id string) (Rom, error) {
 	var rom Rom
 	err := scope.Database.QueryRowContext(ctx,
-		`SELECT id, platform FROM roms WHERE user_id = ? AND status = ? AND id = ? LIMIT 1`,
+		`SELECT id, platform, file_id, file_name, COALESCE(NULLIF(game_title, ''), NULLIF(game_name, ''), file_name),
+		COALESCE(disc_group, '') FROM roms WHERE user_id = ? AND status = ? AND id = ? LIMIT 1`,
 		scope.LibraryOwnerID, db.StatusNormal, id,
-	).Scan(&rom.ID, &rom.Platform)
+	).Scan(&rom.ID, &rom.Platform, &rom.FileID, &rom.FileName, &rom.Title, &rom.DiscGroup)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Rom{}, errRomNotFound
 	}

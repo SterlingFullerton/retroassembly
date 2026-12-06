@@ -304,3 +304,17 @@ func TestReuploadRemovesTheOldFile(t *testing.T) {
 		t.Fatal("the new file is missing")
 	}
 }
+
+// A console the app doesn't have is refused the same way wherever a request names one: as a bad request for the API,
+// and as a missing page for a page's address
+func TestUnknownPlatform(t *testing.T) {
+	api := newAPI(t)
+	admin := api.register(t, "admin")
+	for _, path := range []string{"/api/v1/roms", "/api/v1/preference/bioses"} {
+		admin.expect(http.StatusBadRequest, admin.multipart(http.MethodPost, path, map[string]string{"platform": "nope"},
+			map[string]uploadFile{"file": {content: []byte("NES\x1a"), name: "Quest (USA).nes"}}))
+	}
+	if got := api.count(t, `SELECT count(*) FROM roms`); got != 0 {
+		t.Fatalf("%d games added", got)
+	}
+}

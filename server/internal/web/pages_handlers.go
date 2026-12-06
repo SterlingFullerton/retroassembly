@@ -340,11 +340,11 @@ func (s *Server) platformPageData(w http.ResponseWriter, r *http.Request, scope 
 			return
 		}
 	}
-	nameKey, known := s.platformNames[platform]
-	if !known {
+	if !s.knownPlatform(platform) {
 		s.notFoundPage(w)
 		return
 	}
+	nameKey := s.platformNames[platform]
 	query := s.listQuery(r)
 	query.Platform = platform
 	list, err := library.GetRoms(r.Context(), scope, platforms, query)
@@ -388,7 +388,7 @@ func (s *Server) romPageData(w http.ResponseWriter, r *http.Request, scope libra
 	if check.Failed(w) {
 		return
 	}
-	if _, known := s.platformNames[platform]; !known {
+	if !s.knownPlatform(platform) {
 		s.notFoundPage(w)
 		return
 	}

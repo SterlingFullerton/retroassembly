@@ -1,6 +1,5 @@
 import { mapValues } from 'es-toolkit'
 import type { GuestLook } from '../emulator/guest-look.ts'
-import { mergePreference } from '../utils/isomorphic/preference.ts'
 import type { CoreName } from './core'
 import { platformMap, type PlatformName } from './platform.ts'
 
@@ -242,28 +241,6 @@ export const defaultPreference: ResolvedPreference = {
     showTitle: true,
     timeFormat: 'auto',
   },
-}
-
-export function resolveUserPreference(rawUserPreference: null | PreferenceSnippet) {
-  const userPreference = structuredClone(rawUserPreference) || {}
-  for (const key of ['emulator', 'ui', 'input'] as const) {
-    userPreference[key] ||= {}
-  }
-  const fallbackPreference = structuredClone(defaultPreference)
-
-  const userKeyboardMapping = userPreference.input?.keyboardMapping
-
-  if (userKeyboardMapping && fallbackPreference.input && 'keyboardMapping' in fallbackPreference.input) {
-    // @ts-expect-error force delete this field
-    fallbackPreference.input.keyboardMapping = undefined
-  }
-
-  // a temporary fix. there should be a better way to handle this
-  if (userPreference.ui && !userPreference.ui?.platforms) {
-    delete userPreference.ui.platforms
-  }
-
-  return mergePreference(fallbackPreference, userPreference) as Preference
 }
 
 /**

@@ -340,6 +340,9 @@ func (s *Server) addRom(ctx context.Context, scope library.Scope, file *upload, 
 	if err := library.AssertCanWrite(scope); err != nil {
 		return nil, err
 	}
+	if !s.knownPlatform(platform) {
+		return nil, errUnknownPlatform
+	}
 	if limit := s.config.MaxRomCount; limit != 0 {
 		count, err := library.CountRoms(ctx, scope)
 		if err != nil {
@@ -350,10 +353,7 @@ func (s *Server) addRom(ctx context.Context, scope library.Scope, file *upload, 
 				scope.T("error.exceedMaxRomCount", map[string]any{"maxRomCount": strconv.Itoa(limit)}))
 		}
 	}
-	extensions, known := s.fileExtensions[platform]
-	if !known {
-		return nil, errors.New("Cannot read properties of undefined (reading 'fileExtensions')")
-	}
+	extensions := s.fileExtensions[platform]
 	_, extension := gameinfo.ParsePath(file.fileName)
 	extension = strings.ToLower(extension)
 	supported := false

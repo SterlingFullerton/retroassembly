@@ -28,7 +28,7 @@ type ImportedRom struct {
 // ImportRoms adds `paths`, games for `platform`, to the library, telling `done` of each as it's finished. A file that
 // can't be added is left where it is
 func (s *Server) ImportRoms(ctx context.Context, platform string, paths []string, done func(ImportedRom)) error {
-	if _, known := s.fileExtensions[platform]; !known {
+	if !s.knownPlatform(platform) {
 		return fmt.Errorf("unknown platform %q", platform)
 	}
 	ownerID, err := auth.AdminID(ctx, s.database)

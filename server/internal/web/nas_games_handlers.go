@@ -516,17 +516,8 @@ func (s *Server) startNASGame(w http.ResponseWriter, r *http.Request, scope libr
 		return
 	}
 	defer s.nas.starting.Delete(scope.User.ID)
-	var fileID, fileName, platform, title string
-	var discGroup sql.NullString
-	err := scope.Database.QueryRowContext(r.Context(),
-		`SELECT file_id, file_name, platform, COALESCE(NULLIF(game_title, ''), NULLIF(game_name, ''), file_name),
-		disc_group FROM roms WHERE user_id = ? AND status = ? AND id = ? LIMIT 1`,
-		scope.LibraryOwnerID, db.StatusNormal, romID,
-	).Scan(&fileID, &fileName, &platform, &title, &discGroup)
-	if errors.Is(err, sql.ErrNoRows) {
-		writeError(w, failure.New(http.StatusNotFound, "ROM not found"))
-		return
-	}
+	rom, err := library.FindRom(r.Context(), scope, romID)
+	fileID, fileName, platform, title := rom.FileID, rom.FileName, rom.Platform, rom.Title
 	if err != nil {
 		writeError(w, err)
 		return
@@ -605,8 +596,8 @@ func (s *Server) startNASGame(w http.ResponseWriter, r *http.Request, scope libr
 	}
 	// A game on several discs is started from a list of them all, as in the browser
 	var discs []nasgames.Disc
-	if discGroup.Valid && discGroup.String != "" {
-		found, err := library.Discs(r.Context(), scope, platform, discGroup.String)
+	if rom.DiscGroup != "" {
+		found, err := library.Discs(r.Context(), scope, platform, rom.DiscGroup)
 		if err != nil {
 			writeError(w, err)
 			return

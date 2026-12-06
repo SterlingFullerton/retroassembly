@@ -19,6 +19,7 @@ import (
 	"retroassembly/server/internal/auth"
 	"retroassembly/server/internal/cdn"
 	"retroassembly/server/internal/config"
+	"retroassembly/server/internal/failure"
 	"retroassembly/server/internal/gameinfo"
 	"retroassembly/server/internal/i18n"
 	"retroassembly/server/internal/nasgames"
@@ -354,4 +355,14 @@ func (s *Server) Handler() (http.Handler, error) {
 	})
 	outer.Handle("/", staticFiles(s.config.ClientRoot, signedIn))
 	return forwardedClient(s.config.TrustedProxies, s.isolation(outer)), nil
+}
+
+// errUnknownPlatform refuses a request naming a console the app doesn't have
+var errUnknownPlatform = failure.New(http.StatusBadRequest, "Unknown platform")
+
+// knownPlatform is whether the app has a console by that name. Everything that takes a console's name from outside,
+// a request, an address or the import command, checks it here before using it, as in a file's path
+func (s *Server) knownPlatform(name string) bool {
+	_, known := s.platformNames[name]
+	return known
 }

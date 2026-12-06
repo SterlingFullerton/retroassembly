@@ -21,8 +21,7 @@ func jsTrim(value string) string {
 	})
 }
 
-// ParseDisc is the game and disc number in a disc's file name, as parseDisc reads them, or false for a file that
-// isn't one of several discs
+// ParseDisc is the game and disc number in a disc's file name, or false for a file that isn't one of several discs
 func ParseDisc(fileName string) (group string, number float64, ok bool) {
 	match := discPattern.FindStringSubmatch(fileName)
 	if match == nil {

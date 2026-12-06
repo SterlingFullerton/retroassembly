@@ -163,8 +163,8 @@ func (s *Server) updatePreference(w http.ResponseWriter, r *http.Request, scope 
 // the app doesn't have or for anyone but an admin, who alone may change them
 func (s *Server) bioses(r *http.Request, scope library.Scope, platform string) ([]any, error) {
 	// Only a console the app has: the name is part of the BIOS file's path
-	if _, known := s.platformNames[platform]; !known {
-		return nil, failure.New(http.StatusBadRequest, "Unknown platform")
+	if !s.knownPlatform(platform) {
+		return nil, errUnknownPlatform
 	}
 	if !scope.User.IsAdmin() {
 		return nil, failure.Forbidden
