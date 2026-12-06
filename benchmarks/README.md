@@ -26,6 +26,13 @@ program, for the emulators the app uses (Mupen64Plus with GLideN64, set as for g
 - It draws on the RDP from the CPU (`n64/src/rdp.c`), not through libdragon's RSP microcode, which the emulator's
   stand-in for games' microcode (HLE) doesn't run. The CPU works out every triangle, as a game's would be worked out
   for it, so the N64's CPU is busy all the time; that is the most the emulator does.
+- It draws as a demanding game does, which is what tells devices apart: a textured, shaded, depth-buffered landscape,
+  each row in a texture of its own, one texture painted afresh every frame, and 264 textured rectangles over it, each
+  with a change of texture and of smoothing. Every change is a separate piece of drawing for the emulator: about 150
+  a frame on screen, as Super Mario 64's busiest scenes ask (its play asks 25 to 50), with the same processor time at
+  its peaks. A plain shaded landscape, as it was at first, took 16, and a phone that struggled with games ran it
+  easily. The rectangles are what keep the console itself at 30 frames a second: they cost it next to nothing to ask
+  for, where every triangle is worked out on its processor.
 
 ## Every console
 

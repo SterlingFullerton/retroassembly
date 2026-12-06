@@ -1,5 +1,6 @@
 // RetroAssembly's N64 stress test: a steady, heavy load for measuring how well a device runs N64 games. Each frame
-// draws a lit, rolling landscape of 512 z-buffered, shaded triangles under a sky, works out every vertex
+// draws a lit, rolling landscape of 512 z-buffered, shaded and textured triangles under a sky, a hundred or so
+// textured things over it, each a piece of drawing of its own as a game's are, works out every vertex
 // (height, normal, light, colour and distance haze) on the CPU, and reads part of the last frame and its depth buffer
 // back, as many games do for their effects. That fits in a 30 fps frame, as most N64 games run, with the rest of the
 // frame kept busy. It does the same work every frame, forever, so any ten seconds of it say the same thing about the
@@ -14,7 +15,7 @@
 // Squares on a side of the landscape: two triangles each
 #define GRID GRID_SIZE
 #ifndef GRID_SIZE
-#define GRID_SIZE 16
+#define GRID_SIZE 12
 #endif
 // Where the landscape is, ahead of the camera, and how far it reaches
 #define NEAR 0.25f
@@ -23,6 +24,17 @@
 static rdp_vertex_t ground[GRID + 1][GRID + 1];
 // Each corner's place on the land and its height, worked out once a frame; its slope comes from its neighbours'
 static float land_x[GRID + 1][GRID + 1], land_z[GRID + 1], land_h[GRID + 1][GRID + 1];
+
+// Textures, 32 texels a side: grass, rock, sand and water for the land, and four for the things over it. The water's is
+// painted afresh every frame, as a game's moving textures are
+#define TEXTURE 32
+#define TEXTURES 8
+static uint16_t textures[TEXTURES][TEXTURE * TEXTURE] __attribute__((aligned(64)));
+// Things drawn over the land, each a square with a texture of its own, as a game's coins, trees and characters are:
+// each change of texture is a separate piece of drawing for the emulator
+#ifndef THINGS
+#define THINGS 264
+#endif
 
 // The sky's colour at the horizon, which distant land fades into
 static const float haze[3] = {0.72f, 0.80f, 0.92f};
@@ -130,7 +142,55 @@ static void place(float time) {
             vertex->g = clampf(colour[1] * lit * (1 - mist) + haze[1] * mist, 0, 1);
             vertex->b = clampf(colour[2] * lit * (1 - mist) + haze[2] * mist, 0, 1);
             vertex->a = 1.0f;
+            // The texture repeats every two squares of the land
+            vertex->s = column * (TEXTURE / 2.0f);
+            vertex->t = row * (TEXTURE / 2.0f);
         }
+    }
+}
+
+static uint16_t texel(int r, int g, int b) {
+    return (uint16_t)((r << 11) | (g << 6) | (b << 1) | 1);
+}
+
+// A texture of one colour, mottled, with a pattern over it: bright enough that the land's shade shows through
+static void paint(uint16_t *texels, int kind, int phase) {
+    static const int base[TEXTURES][3] = {
+        {22, 28, 18}, {26, 25, 24}, {30, 29, 22}, {18, 24, 31}, {31, 26, 8}, {30, 12, 10}, {12, 28, 14}, {28, 28, 31},
+    };
+    for (int y = 0; y < TEXTURE; y++) {
+        for (int x = 0; x < TEXTURE; x++) {
+            // A cheap scramble of the place, the same every frame
+            int noise = ((x * 7 + y * 13 + kind * 5) ^ (x * y + phase)) & 7;
+            int mark = 0;
+            if (kind == 3) {
+                mark = ((x + y + phase) & 15) < 3 ? 6 : 0;
+            } else if (kind >= 4) {
+                const int dx = x - TEXTURE / 2, dy = y - TEXTURE / 2;
+                mark = dx * dx + dy * dy < 150 ? 0 : -10;
+            }
+            int colour[3];
+            for (int c = 0; c < 3; c++) {
+                int value = base[kind][c] - 3 + noise / 2 + mark;
+                colour[c] = value < 0 ? 0 : (value > 31 ? 31 : value);
+            }
+            texels[y * TEXTURE + x] = texel(colour[0], colour[1], colour[2]);
+        }
+    }
+    data_cache_hit_writeback(texels, TEXTURE * TEXTURE * 2);
+}
+
+// The things over the land: each on a path of its own round the sky, some larger than others, each a rectangle with a
+// texture of its own. A rectangle costs the console next to nothing to ask for, and the emulator a piece of drawing
+static void things(float time) {
+    for (int index = 0; index < THINGS; index++) {
+        const float turn = time * (0.25f + (index % 7) * 0.05f) + index * 0.53f;
+        const float size = 5.0f + ((index * 37) % 9);
+        const float x = WIDTH / 2 + fast_sin(turn) * (30.0f + (index % 11) * 11.0f);
+        const float y = HEIGHT * 0.42f + fast_cos(turn * 1.3f + index) * (12.0f + (index % 5) * 8.0f);
+        // A change of texture, and of how it's smoothed, for each
+        rdp_mode_textured_flat(textures[4 + index % 4], index & 1);
+        rdp_texture_rectangle(x - size, y - size, x + size, y + size);
     }
 }
 
@@ -159,6 +219,10 @@ int main(void) {
     *(volatile uint32_t *)0xA4400028 = (35 << 16) | 515;
     static uint16_t depth[WIDTH * HEIGHT] __attribute__((aligned(64)));
 
+    for (int kind = 0; kind < TEXTURES; kind++) {
+        paint(textures[kind], kind, 0);
+    }
+
     uint32_t seen = 0;
     volatile float spare = 1.0f;
     surface_t *frame = display_get();
@@ -170,7 +234,8 @@ int main(void) {
         // The colour read back from the last frame decides this one's clear colour, so the reading is used, not left out
         rdp_clear((uint16_t)(((4 + (seen & 1)) << 11) | (8 << 6) | (16 << 1) | 1));
         sky();
-        rdp_mode_shaded_depth();
+        // The water's texture, moving
+        paint(textures[3], 3, (int)(time * 12.0f));
 #ifdef SHOW_FPS
         static uint32_t t_place, t_tri, t_run, t_read;
         uint64_t t0 = get_ticks_us();
@@ -180,11 +245,14 @@ int main(void) {
         uint64_t t1 = get_ticks_us();
 #endif
         for (int row = 0; row < GRID; row++) {
+            // Each row of the land in a texture of its own, turn about, smoothed
+            rdp_mode_textured_depth(textures[row & 3], 1);
             for (int column = 0; column < GRID; column++) {
                 rdp_triangle(&ground[row][column], &ground[row][column + 1], &ground[row + 1][column]);
                 rdp_triangle(&ground[row + 1][column], &ground[row][column + 1], &ground[row + 1][column + 1]);
             }
         }
+        things(time);
 #ifdef SHOW_FPS
         uint64_t t2 = get_ticks_us();
 #endif

@@ -112,11 +112,25 @@ await describe('auto-tuning', async () => {
 
   await it('starts a new game where the device test found its emulator needs to be', () => {
     const store: TuneStore = {
-      cores: { mupen64plus_next: { at: now, level: 1 } },
+      cores: { mupen64plus_next: { at: Date.UTC(2027, 0, 1), level: 1 } },
       enabled: true,
       games: { 'mupen64plus_next:a': { level: 3 } },
     }
     assert.equal(getStartTuning(store, { core: 'mupen64plus_next', romId: 'new' }, now).level, 1)
     assert.equal(getStartTuning(store, { core: 'mupen64plus_next', romId: 'a' }, now).level, 3)
+  })
+
+  await it("doesn't go by a result from before a console's test was changed", () => {
+    const store: TuneStore = {
+      cores: {
+        // The N64's test was made heavier on 2026-12-06: a result from before it says nothing of the test now
+        mupen64plus_next: { at: Date.UTC(2026, 11, 1), level: 0 },
+        pcsx_rearmed: { at: Date.UTC(2026, 11, 1), level: 1 },
+      },
+      enabled: true,
+      games: { 'mupen64plus_next:a': { level: 2 } },
+    }
+    assert.equal(getStartTuning(store, { core: 'mupen64plus_next', romId: 'new' }, now).level, 2)
+    assert.equal(getStartTuning(store, { core: 'pcsx_rearmed', romId: 'new' }, now).level, 1)
   })
 })

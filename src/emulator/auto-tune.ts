@@ -157,6 +157,17 @@ export interface TuneStore {
   games: Record<string, GameTuning>
 }
 
+// When a console's test last changed what it asks of a device: a result from before says nothing of the test as it is
+// now, and isn't gone by. The N64's was made to draw as a demanding game does (2026-12-06): before, a phone that
+// struggled with games passed it easily
+const testChangedAt: Record<string, number> = { mupen64plus_next: Date.UTC(2026, 11, 7) }
+
+/** What the device test found `core` needs on this device, unless the test has changed since */
+export function getTested(store: TuneStore, core: string) {
+  const tested = store.cores?.[core]
+  return tested && tested.at >= (testChangedAt[core] ?? 0) ? tested : undefined
+}
+
 /** How long a failed step up keeps another from being tried */
 export const ceilingFor = 14 * 24 * 60 * 60 * 1000
 
@@ -183,7 +194,7 @@ export function getStartTuning(
     }
     return { ...own, probing: false, roomy: false }
   }
-  const tested = store.cores?.[core]
+  const tested = getTested(store, core)
   if (tested) {
     return { level: tested.level }
   }

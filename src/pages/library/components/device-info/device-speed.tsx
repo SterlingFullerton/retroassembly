@@ -9,6 +9,7 @@ import { platformMap, type PlatformName } from '#@/constants/platform.ts'
 import { defaultPreference } from '#@/constants/preference.ts'
 import {
   getLadder,
+  getTested,
   getTunedSettings,
   getTuneSteps,
   judgePlay,
@@ -190,7 +191,7 @@ export function DeviceSpeed({ platform }: Readonly<{ platform: string }>) {
   const chosen = device.core[core] ?? {}
   // The steps the test and auto-tuning may take, the player's own choices left out; and those the test took
   const steps = getTuneSteps(core, chosen, shader)
-  const tested = store.cores?.[core]
+  const tested = getTested(store, core)
   const learned = steps.slice(0, tested?.level ?? 0)
   // Every setting the console's emulator may lower, the shader's too while there's one or it's off here
   const shaderOffHere = device.platformShaders[platform as PlatformName] === ''

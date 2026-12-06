@@ -8,6 +8,7 @@
 typedef struct {
     float x, y, z;       // Screen position, in pixels; depth from 0 (near) to 1 (far)
     float r, g, b, a;    // Colour, each from 0 to 1
+    float s, t;          // Where on the texture, in its texels, when one is drawn with
 } rdp_vertex_t;
 
 /** Starts a new list of commands */
@@ -20,7 +21,19 @@ void rdp_clear(uint16_t color);
 void rdp_fill(int x0, int y0, int x1, int y1, uint16_t color);
 /** Sets the RDP to draw shaded triangles, compared with and written to the depth buffer */
 void rdp_mode_shaded_depth(void);
-/** Adds a shaded, depth-buffered triangle */
+/**
+ * Sets the RDP to draw triangles with `texels` (32 by 32, RGBA 5551) times their shade, compared with and written to
+ * the depth buffer: loaded into the RDP's texture memory, repeated across, and smoothed between texels or not
+ */
+void rdp_mode_textured_depth(const uint16_t *texels, int smooth);
+/**
+ * Sets the RDP to draw rectangles with `texels` (32 by 32, RGBA 5551) as they are, over whatever is there, smoothed
+ * between texels or not
+ */
+void rdp_mode_textured_flat(const uint16_t *texels, int smooth);
+/** Adds a rectangle from (x0, y0) to (x1, y1), in pixels, with the whole texture across it */
+void rdp_texture_rectangle(float x0, float y0, float x1, float y1);
+/** Adds a depth-buffered triangle, shaded, and textured after rdp_mode_textured_depth */
 void rdp_triangle(const rdp_vertex_t *v1, const rdp_vertex_t *v2, const rdp_vertex_t *v3);
 /** Hands the list to the RDP and waits for it to finish drawing */
 void rdp_run(void);

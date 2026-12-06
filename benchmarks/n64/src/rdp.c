@@ -6,12 +6,14 @@
 #include <math.h>
 
 // Room for a frame's commands: a shaded, depth-buffered triangle takes 28 words
-#define LIST_WORDS (128 * 1024)
+#define LIST_WORDS (256 * 1024)
 static uint32_t list[LIST_WORDS] __attribute__((aligned(16)));
 static volatile uint32_t *out;
 static int used;
 static void *color_image, *depth_image;
 static int target_width, target_height;
+// Whether triangles are drawn with a texture (see rdp_mode_textured_depth)
+static int textured;
 
 #define RA_DP_START (*(volatile uint32_t *)0xA4100000)
 #define RA_DP_END (*(volatile uint32_t *)0xA4100004)
@@ -76,7 +78,65 @@ void rdp_clear(uint16_t color) {
     fill(color_image, color);
 }
 
+static int32_t clamp(int32_t value, int32_t low, int32_t high);
+
+// A side of the textures drawn with, in texels, and as a power of two
+#define TEXTURE_SIDE 32
+#define TEXTURE_BITS 5
+
+static void load_texture(const uint16_t *texels) {
+    // The texture, 16 bits a texel, loaded whole into texture memory through tile 7, then drawn with through tile 0
+    const uint32_t rgba = 0, bits16 = 2, line = TEXTURE_SIDE * 2 / 8;
+    command(0x3D, (rgba << 21) | (bits16 << 19) | (TEXTURE_SIDE - 1), PhysicalAddr(texels));
+    command(0x35, (rgba << 21) | (bits16 << 19), 7u << 24);
+    command(0x26, 0, 0);
+    command(0x33, 0, (7u << 24) | ((uint32_t)(TEXTURE_SIDE * TEXTURE_SIDE - 1) << 12) | ((2048 + line - 1) / line));
+    command(0x27, 0, 0);
+    command(0x35, (rgba << 21) | (bits16 << 19) | (line << 9), (TEXTURE_BITS << 14) | (TEXTURE_BITS << 4));
+    command(0x32, 0, ((uint32_t)((TEXTURE_SIDE - 1) << 2) << 12) | (uint32_t)((TEXTURE_SIDE - 1) << 2));
+}
+
+void rdp_mode_textured_depth(const uint16_t *texels, int smooth) {
+    textured = 1;
+    sync_pipe();
+    other_modes(SOM_CYCLE_1 | SOM_RGBDITHER_NONE | SOM_ALPHADITHER_NONE | SOM_ZMODE_OPAQUE | SOM_Z_COMPARE |
+                SOM_Z_WRITE | (smooth ? SOM_SAMPLE_BILINEAR : SOM_SAMPLE_POINT));
+    uint64_t combine = RDPQ_COMBINER_TEX_SHADE & ~RDPQ_COMBINER_2PASS;
+    command(0x3C, (uint32_t)(combine >> 32), (uint32_t)combine);
+    load_texture(texels);
+}
+
+void rdp_mode_textured_flat(const uint16_t *texels, int smooth) {
+    textured = 1;
+    sync_pipe();
+    other_modes(SOM_CYCLE_1 | SOM_RGBDITHER_NONE | SOM_ALPHADITHER_NONE |
+                (smooth ? SOM_SAMPLE_BILINEAR : SOM_SAMPLE_POINT));
+    uint64_t combine = RDPQ_COMBINER_TEX & ~RDPQ_COMBINER_2PASS;
+    command(0x3C, (uint32_t)(combine >> 32), (uint32_t)combine);
+    load_texture(texels);
+}
+
+void rdp_texture_rectangle(float x0, float y0, float x1, float y1) {
+    const int32_t left = clamp((int32_t)(x0 * 4), 0, (target_width - 1) * 4);
+    const int32_t top = clamp((int32_t)(y0 * 4), 0, (target_height - 1) * 4);
+    const int32_t right = clamp((int32_t)(x1 * 4), 0, (target_width - 1) * 4);
+    const int32_t bottom = clamp((int32_t)(y1 * 4), 0, (target_height - 1) * 4);
+    if (right <= left || bottom <= top) {
+        return;
+    }
+    // The whole texture across the rectangle as asked for, whatever of it is on screen: texels a pixel, in 1024ths
+    const float across = x1 - x0, down = y1 - y0;
+    const int32_t ds = (int32_t)(TEXTURE_SIDE * 1024.f / across), dt = (int32_t)(TEXTURE_SIDE * 1024.f / down);
+    const int32_t s = (int32_t)((left * 0.25f - x0) * TEXTURE_SIDE / across * 32.f);
+    const int32_t t = (int32_t)((top * 0.25f - y0) * TEXTURE_SIDE / down * 32.f);
+    word((0x24u << 24) | ((uint32_t)right << 12) | (uint32_t)bottom);
+    word(((uint32_t)left << 12) | (uint32_t)top);
+    word((((uint32_t)s & 0xFFFF) << 16) | ((uint32_t)t & 0xFFFF));
+    word((((uint32_t)ds & 0xFFFF) << 16) | ((uint32_t)dt & 0xFFFF));
+}
+
 void rdp_mode_shaded_depth(void) {
+    textured = 0;
     sync_pipe();
     other_modes(SOM_CYCLE_1 | SOM_RGBDITHER_NONE | SOM_ALPHADITHER_NONE | SOM_ZMODE_OPAQUE | SOM_Z_COMPARE |
                 SOM_Z_WRITE);
@@ -153,8 +213,8 @@ void rdp_triangle(const rdp_vertex_t *a, const rdp_vertex_t *b, const rdp_vertex
     const float isl = fabsf(ly) > FLT_MIN ? lx / ly : 0;
     const float fy = (float)floor_int(y1) - y1;
 
-    // Shaded and depth-buffered: 0x08 | 0x04 | 0x01
-    word((0x0Du << 24) | (left << 23) | ((uint32_t)y3f & 0x3FFF));
+    // Shaded and depth-buffered: 0x08 | 0x04 | 0x01, and textured: 0x02
+    word(((textured ? 0x0Fu : 0x0Du) << 24) | (left << 23) | ((uint32_t)y3f & 0x3FFF));
     word((((uint32_t)y2f & 0x3FFF) << 16) | ((uint32_t)y1f & 0x3FFF));
     word((uint32_t)fixed16(v2->x));
     word((uint32_t)fixed16(isl));
@@ -193,6 +253,40 @@ void rdp_triangle(const rdp_vertex_t *a, const rdp_vertex_t *b, const rdp_vertex
     word(((uint32_t)dde[2] << 16) | ((uint32_t)dde[3] & 0xFFFF));
     word(((uint32_t)ddy[0] << 16) | ((uint32_t)ddy[1] & 0xFFFF));
     word(((uint32_t)ddy[2] << 16) | ((uint32_t)ddy[3] & 0xFFFF));
+
+    // Texture: where on it, in 32nds of a texel, across the triangle; drawn flat on, with no perspective, the third
+    // number (the depth it's divided by) stays whole
+    if (textured) {
+        const float t1[2] = {v1->s * 32.f, v1->t * 32.f};
+        const float t2[2] = {v2->s * 32.f, v2->t * 32.f};
+        const float t3[2] = {v3->s * 32.f, v3->t * 32.f};
+        int32_t tstart[2], tdx[2], tde[2], tdy[2];
+        for (int i = 0; i < 2; i++) {
+            const float m = t2[i] - t1[i], h = t3[i] - t1[i];
+            const float dx = (hy * m - my * h) * factor, dy = (mx * h - hx * m) * factor;
+            const float de = dy + dx * ish;
+            tstart[i] = fixed16(t1[i] + fy * de);
+            tdx[i] = fixed16(dx);
+            tde[i] = fixed16(de);
+            tdy[i] = fixed16(dy);
+        }
+        word(((uint32_t)tstart[0] & 0xFFFF0000) | (0xFFFF & ((uint32_t)tstart[1] >> 16)));
+        word(0x7FFF0000);
+        word(((uint32_t)tdx[0] & 0xFFFF0000) | (0xFFFF & ((uint32_t)tdx[1] >> 16)));
+        word(0);
+        word(((uint32_t)tstart[0] << 16) | ((uint32_t)tstart[1] & 0xFFFF));
+        word(0);
+        word(((uint32_t)tdx[0] << 16) | ((uint32_t)tdx[1] & 0xFFFF));
+        word(0);
+        word(((uint32_t)tde[0] & 0xFFFF0000) | (0xFFFF & ((uint32_t)tde[1] >> 16)));
+        word(0);
+        word(((uint32_t)tdy[0] & 0xFFFF0000) | (0xFFFF & ((uint32_t)tdy[1] >> 16)));
+        word(0);
+        word(((uint32_t)tde[0] << 16) | ((uint32_t)tde[1] & 0xFFFF));
+        word(0);
+        word(((uint32_t)tdy[0] << 16) | ((uint32_t)tdy[1] & 0xFFFF));
+        word(0);
+    }
 
     // Depth
     const float z1 = v1->z * 0x7FFF, mz = v2->z * 0x7FFF - z1, hz = v3->z * 0x7FFF - z1;

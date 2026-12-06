@@ -423,7 +423,7 @@ function GameButtonsContent({
         <HoverCard.Content align='center' hideWhenDetached side='top' size='1'>
           <img
             alt={t('common.state')}
-            className='size-48 cursor-pointer rounded-lg border-2 border-white bg-neutral-200 object-cover shadow'
+            className='size-48 cursor-pointer rounded-lg border-2 border-white bg-black object-contain shadow'
             src={getFileUrl(state.thumbnailFileId)}
           />
         </HoverCard.Content>
