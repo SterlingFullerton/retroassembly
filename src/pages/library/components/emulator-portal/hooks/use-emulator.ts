@@ -461,8 +461,11 @@ export function useEmulatorSessionController({
   )
   const preparedKey = unstable_serialize(key)
   const optionsRef = useRef(options)
+  // What the options noted were made for: the page's data changes what's got ready a moment before they're noted
+  const optionsKeyRef = useRef(preparedKey)
   useEffect(() => {
     optionsRef.current = options
+    optionsKeyRef.current = preparedKey
   })
   // The key this session shows, while it's mounted
   const currentKey = useRef<string | undefined>(preparedKey)
@@ -478,6 +481,14 @@ export function useEmulatorSessionController({
       // An emulator with threads can only start on an isolated page (a PSP game's own). Anywhere else nothing is
       // prepared, whatever asks: such a page sends the player to the game's page to play it
       if (launchProfile.threads && !globalThis.crossOriginIsolated) {
+        return
+      }
+      // A game reached for just as the page's data changed, as the button is when a game is saved and left, is got ready
+      // once the options for it are noted, and not with the last ones: those continue from the snapshot before the newest
+      for (let waited = 0; optionsKeyRef.current !== preparedKey && waited < 2000; waited += 20) {
+        await delay(20)
+      }
+      if (optionsKeyRef.current !== preparedKey) {
         return
       }
       const options = optionsRef.current

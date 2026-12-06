@@ -21,7 +21,13 @@ export class LibraryPage {
     // On a game's page, Continue is the one button when there's a snapshot, and Start fresh is in the menu beside it
     if (button === 'continue') {
       await page.getByTestId('play-continue').click()
-    } else if (await page.getByTestId('play-start').isVisible()) {
+      await recorded
+      await page.locator('#canvas').waitFor()
+      return
+    }
+    // Looked for once the game's page has drawn its buttons: before that neither is there to tell which it has
+    await page.getByTestId('play-start').or(page.getByTestId('play-more')).first().waitFor()
+    if (await page.getByTestId('play-start').isVisible()) {
       await page.getByTestId('play-start').click()
     } else {
       await page.getByTestId('play-more').click()
