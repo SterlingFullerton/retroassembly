@@ -4,7 +4,7 @@ import { type PointerEvent as ReactPointerEvent, useEffect, useEffectEvent, useM
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { resolveConsole } from '#@/consoles/registry.ts'
-import { goesFullscreen } from '#@/constants/preference.ts'
+import { asksForFullscreen } from '#@/constants/preference.ts'
 import { followVolume } from '#@/emulator/audio.ts'
 import { getPictureLayout, type PictureArea } from '#@/emulator/game-picture.ts'
 import { guestLookStyle } from '#@/emulator/guest-look.ts'
@@ -101,8 +101,8 @@ function findConsole(platform: string, core: string) {
 }
 
 /** Fullscreen, where the player has games go fullscreen, in the press that joins while the browser still allows it */
-function goFullscreen(fullscreen: Parameters<typeof goesFullscreen>[0]) {
-  if (goesFullscreen(fullscreen) && !document.fullscreenElement) {
+function goFullscreen(fullscreen: Parameters<typeof asksForFullscreen>[0]) {
+  if (asksForFullscreen(fullscreen) && !document.fullscreenElement) {
     // oxlint-disable-next-line promise/prefer-await-to-then -- not waited for: the game is joined all the same
     document.body.requestFullscreen?.().catch(noop)
   }

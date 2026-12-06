@@ -3,6 +3,7 @@ import { useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import { resolveConsole } from '#@/consoles/registry.ts'
 import { coreOptionsMap } from '#@/constants/core.ts'
+import { isAlwaysFullscreen } from '#@/constants/preference.ts'
 import { isLinked, subscribeLinked } from '#@/emulator/linked-ds/linked-consoles.ts'
 import type { GameRotation } from '#@/emulator/rotate-game.ts'
 import { useSession } from '#@/pages/library/components/emulator-portal/emulator-session-provider.tsx'
@@ -69,7 +70,8 @@ export function PerfOverlaySwitch() {
 function GameOverlayFullscreen() {
   const { t } = useTranslation()
   const { isFullscreen, toggleFullscreen } = useSession()
-  if (!globalThis.document?.fullscreenEnabled) {
+  // Nothing to switch where the browser can't, or where the app fills the screen as it is
+  if (!globalThis.document?.fullscreenEnabled || isAlwaysFullscreen()) {
     return null
   }
   return (

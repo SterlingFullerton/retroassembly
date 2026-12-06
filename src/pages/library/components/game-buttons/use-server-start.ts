@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { resolveConsole } from '#@/consoles/registry.ts'
-import { goesFullscreen } from '#@/constants/preference.ts'
+import { asksForFullscreen } from '#@/constants/preference.ts'
 import { failureWordsFor, getNASCores, startNASGame } from '#@/emulator/nas-games.ts'
 import { getDeviceCoreOptions } from '#@/pages/library/hooks/device-settings.ts'
 import { usePreference } from '#@/pages/library/hooks/use-preference.ts'
@@ -63,7 +63,7 @@ export function useServerStart(rom: { id: string; platform: string }, enabled = 
     // The sound, where it needs a press to play, and fullscreen, as a game on this device goes: now, while the press
     // still lets the page ask for them
     readySound()
-    if (goesFullscreen(preference.emulator.fullscreen) && !document.fullscreenElement) {
+    if (asksForFullscreen(preference.emulator.fullscreen) && !document.fullscreenElement) {
       // oxlint-disable-next-line promise/prefer-await-to-then -- not waited for: the game starts all the same
       document.body.requestFullscreen?.().catch(noop)
     }

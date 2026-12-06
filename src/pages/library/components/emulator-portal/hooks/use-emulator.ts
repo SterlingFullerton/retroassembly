@@ -8,7 +8,7 @@ import { unstable_serialize, useSWRConfig } from 'swr'
 import useSWRImmutable from 'swr/immutable'
 import { client } from '#@/api/client.ts'
 import { resolveConsole } from '#@/consoles/registry.ts'
-import { goesFullscreen } from '#@/constants/preference.ts'
+import { asksForFullscreen } from '#@/constants/preference.ts'
 import {
   closeAudioContexts,
   failedToOpenGame,
@@ -724,7 +724,7 @@ export function useEmulatorSessionController({
     // Fullscreen now, while the tap on Start or Continue still counts: a browser only allows it just after one, and a
     // game can take longer than that to get ready. Nothing is waited for before this
     let enteringFullscreen: Promise<void> | undefined
-    if (goesFullscreen(preference.emulator.fullscreen) && !document.fullscreenElement) {
+    if (asksForFullscreen(preference.emulator.fullscreen) && !document.fullscreenElement) {
       enteringFullscreen = new Promise((resolve) => {
         queueMicrotask(() => resolve(toggleFullscreen()))
       })
@@ -1170,7 +1170,7 @@ export function useEmulatorSessionController({
     }
 
     // Asked for when Start was pressed (see launch); asked again in case that was refused
-    if (goesFullscreen(preference.emulator.fullscreen) && !document.fullscreenElement) {
+    if (asksForFullscreen(preference.emulator.fullscreen) && !document.fullscreenElement) {
       await toggleFullscreen()
     }
     onCancel(noop)

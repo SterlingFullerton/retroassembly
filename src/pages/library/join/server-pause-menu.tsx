@@ -2,6 +2,7 @@ import { clsx } from 'clsx'
 import { delay } from 'es-toolkit'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
+import { isAlwaysFullscreen } from '#@/constants/preference.ts'
 import { getNASStatePicture, listNASStates, loadNASState, type NASState, saveNASState } from '#@/emulator/nas-games.ts'
 import type { PadKeys } from '#@/input/pad.ts'
 import { GameInputMessageItem } from '#@/pages/library/components/emulator-portal/game-overlay/game-input-message-item.tsx'
@@ -49,7 +50,7 @@ function FullscreenSwitch() {
     () => Boolean(document.fullscreenElement),
     () => false,
   )
-  if (!globalThis.document?.fullscreenEnabled) {
+  if (!globalThis.document?.fullscreenEnabled || isAlwaysFullscreen()) {
     return null
   }
   return (

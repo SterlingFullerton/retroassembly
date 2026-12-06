@@ -276,3 +276,20 @@ export function goesFullscreen(fullscreen: Preference['emulator']['fullscreen'])
   }
   return globalThis.matchMedia?.('(pointer: coarse)').matches ?? false
 }
+
+/**
+ * Whether the app fills the screen as it is: installed on a phone's home screen, where it's opened fullscreen (see
+ * manifest.webmanifest). There's then nothing to ask the browser for, and so none of its message about having gone
+ * fullscreen, which a page can't keep from showing
+ */
+export function isAlwaysFullscreen() {
+  // A page the browser was asked to show fullscreen says the same of its display, so that's told apart: there the
+  // page, or a part of it, is what's fullscreen
+  const fills = globalThis.matchMedia?.('(display-mode: fullscreen)').matches ?? false
+  return fills && !globalThis.document?.fullscreenElement
+}
+
+/** Whether a game asks the browser for fullscreen when it starts: when it goes fullscreen, and isn't so already */
+export function asksForFullscreen(fullscreen: Preference['emulator']['fullscreen']) {
+  return goesFullscreen(fullscreen) && !isAlwaysFullscreen()
+}
