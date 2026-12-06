@@ -1,14 +1,13 @@
-import { noop } from 'es-toolkit'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { resolveConsole } from '#@/consoles/registry.ts'
-import { asksForFullscreen } from '#@/constants/preference.ts'
 import { failureWordsFor, getNASCores, startNASGame } from '#@/emulator/nas-games.ts'
 import { getDeviceCoreOptions } from '#@/pages/library/hooks/device-settings.ts'
 import { usePreference } from '#@/pages/library/hooks/use-preference.ts'
 import { closeSound, readySound } from '#@/pages/library/join/sound.ts'
 import { routes } from '#@/pages/routes.ts'
+import { dropFullscreen, enterGameFullscreen } from '#@/utils/client/fullscreen.ts'
 
 /** Whether the server can play a console's game with an emulator: not one played with a keyboard it doesn't send */
 function playsOnServer(platform: string, core: string) {
@@ -63,10 +62,8 @@ export function useServerStart(rom: { id: string; platform: string }, enabled = 
     // The sound, where it needs a press to play, and fullscreen, as a game on this device goes: now, while the press
     // still lets the page ask for them
     readySound()
-    if (asksForFullscreen(preference.emulator.fullscreen) && !document.fullscreenElement) {
-      // oxlint-disable-next-line promise/prefer-await-to-then -- not waited for: the game starts all the same
-      document.body.requestFullscreen?.().catch(noop)
-    }
+    // Not waited for: the game starts all the same
+    enterGameFullscreen(preference.emulator.fullscreen)
     setStarting(true)
     setFailure(undefined)
     try {
@@ -92,10 +89,7 @@ export function useServerStart(rom: { id: string; platform: string }, enabled = 
       setFailure(words ? t(words) : '')
       setStarting(false)
       closeSound()
-      if (document.fullscreenElement) {
-        // oxlint-disable-next-line promise/prefer-await-to-then -- nothing to wait for
-        document.exitFullscreen().catch(noop)
-      }
+      dropFullscreen()
     }
   }
 

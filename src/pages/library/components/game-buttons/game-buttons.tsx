@@ -5,7 +5,6 @@ import { type MouseEvent, type ReactNode, useEffect, useRef, useState, useSyncEx
 import { useTranslation } from 'react-i18next'
 import { generatePath, useLoaderData, useLocation, useNavigate } from 'react-router'
 import { platformMap } from '#@/constants/platform.ts'
-import { asksForFullscreen } from '#@/constants/preference.ts'
 import { useLaunchButton } from '#@/pages/library/atoms.ts'
 import { useSession } from '#@/pages/library/components/emulator-portal/emulator-session-provider.tsx'
 import { useFocusIndicator } from '#@/pages/library/hooks/use-focus-indicator.ts'
@@ -15,6 +14,7 @@ import { getFileUrl } from '#@/pages/library/utils/file.ts'
 import type { LoadingProgress } from '#@/pages/library/utils/loading-progress.ts'
 import { routes } from '#@/pages/routes.ts'
 import { formatBytes } from '#@/utils/client/format-bytes.ts'
+import { onFullscreenChange, wantsGameFullscreen } from '#@/utils/client/fullscreen.ts'
 import { needsCrossOriginIsolation } from '#@/utils/isomorphic/cross-origin-isolation.ts'
 import { InGameSave } from '../../platform/rom/components/in-game-save.tsx'
 import { LaunchButton, type LaunchButtonProgress } from '../../platform/rom/components/launch-button.tsx'
@@ -159,10 +159,8 @@ function GameButtonsContent({
       syncStyle()
       // The page goes fullscreen as the game starts loading, which can leave it showing the top of the page; the button,
       // with how far the download has got, is brought back into view
-      if (asksForFullscreen(preference.emulator.fullscreen) && !document.fullscreenElement) {
-        document.addEventListener('fullscreenchange', () => buttonsRef.current?.scrollIntoView({ block: 'center' }), {
-          once: true,
-        })
+      if (wantsGameFullscreen(preference.emulator.fullscreen)) {
+        onFullscreenChange(() => buttonsRef.current?.scrollIntoView({ block: 'center' }), { once: true })
       }
     }
   }

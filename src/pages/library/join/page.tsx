@@ -4,7 +4,6 @@ import { type PointerEvent as ReactPointerEvent, useEffect, useEffectEvent, useM
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { resolveConsole } from '#@/consoles/registry.ts'
-import { asksForFullscreen } from '#@/constants/preference.ts'
 import { followVolume } from '#@/emulator/audio.ts'
 import { getPictureLayout, type PictureArea } from '#@/emulator/game-picture.ts'
 import { guestLookStyle } from '#@/emulator/guest-look.ts'
@@ -49,6 +48,7 @@ import { useFollowTouchControls, useTouchControls } from '#@/pages/library/hooks
 import { getKeyNameFromCode } from '#@/pages/library/utils/keyboard.ts'
 import { cancel, holdLayer } from '#@/pages/library/utils/spatial-navigation.ts'
 import { routes } from '#@/pages/routes.ts'
+import { dropFullscreen, enterGameFullscreen } from '#@/utils/client/fullscreen.ts'
 import { Gamepad } from '#@/utils/client/gamepad.ts'
 import { holdsShortcut, remapController, serverGameTitle } from './controller.ts'
 import { GuestPauseMenu, ServerPauseMenu } from './server-pause-menu.tsx'
@@ -100,24 +100,9 @@ function findConsole(platform: string, core: string) {
   }
 }
 
-/** Fullscreen, where the player has games go fullscreen, in the press that joins while the browser still allows it */
-function goFullscreen(fullscreen: Parameters<typeof asksForFullscreen>[0]) {
-  if (asksForFullscreen(fullscreen) && !document.fullscreenElement) {
-    // oxlint-disable-next-line promise/prefer-await-to-then -- not waited for: the game is joined all the same
-    document.body.requestFullscreen?.().catch(noop)
-  }
-}
-
 /** A listed game's name, as its page shows it for a game on the NAS, whose listing has its file's */
 function gameTitle(game: OpenGame) {
   return isNASCode(game.code) ? serverGameTitle(game.title) : game.title
-}
-
-function leaveFullscreen() {
-  if (document.fullscreenElement) {
-    // oxlint-disable-next-line promise/prefer-await-to-then -- nothing to wait for
-    document.exitFullscreen().catch(noop)
-  }
 }
 
 /** A game on the NAS's numbers, as a section of the performance overlay */
@@ -321,7 +306,8 @@ export default function JoinPage() {
     joining.current = true
     readySound()
     if (!arrived) {
-      goFullscreen(preference.emulator.fullscreen)
+      // In the press that joins, while the browser still allows it; not waited for, the game is joined all the same
+      enterGameFullscreen(preference.emulator.fullscreen)
     }
     setPending(joinCode)
     setFailure(undefined)
@@ -338,7 +324,7 @@ export default function JoinPage() {
       setStartedHere(isNASCode(joinCode) && (started || Boolean(joining.invitation.startedHere)))
       setStage('connecting')
     } catch (error) {
-      leaveFullscreen()
+      dropFullscreen()
       let words = failureWordsFor(error)
       const notFound = isGameGone(error)
       if (rejoin && notFound) {
@@ -588,7 +574,7 @@ export default function JoinPage() {
       if (closed) {
         return
       }
-      leaveFullscreen()
+      dropFullscreen()
       const words = failureWordsFor(error)
       if (words) {
         setFailure(words)
@@ -893,7 +879,7 @@ export default function JoinPage() {
 
   // Back to where the game was joined or started from, as exiting a game on this device goes back to its page
   async function goBack() {
-    leaveFullscreen()
+    dropFullscreen()
     await (globalThis.history.length > 1 ? navigate(-1) : navigate(routes.libraryHome))
   }
 
@@ -1139,7 +1125,7 @@ export default function JoinPage() {
             data-sn-focus-style={focusStyle}
             data-testid='guest-connecting-cancel'
             onClick={() => {
-              leaveFullscreen()
+              dropFullscreen()
               setStage('choosing')
             }}
             type='button'

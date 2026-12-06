@@ -26,6 +26,11 @@ function getInner(emulator: Nostalgist) {
 }
 
 /** Starts the game without the state RetroArch saved automatically last time, which would otherwise be loaded */
+/** Whether a game has started and not ended: running, or paused */
+export function isStarted(status: string | undefined): status is 'paused' | 'running' {
+  return status === 'paused' || status === 'running'
+}
+
 export function skipAutoState(emulator: Nostalgist) {
   getInner(emulator).on('beforeLaunch', () => {
     try {
@@ -357,7 +362,7 @@ export function pauseOutright(emulator: Nostalgist) {
   inner.pause = () => ask('paused')
   inner.resume = () => ask('running')
   // A pause or resume asked for before this, which may have been lost, is made so
-  if (inner.gameStatus === 'paused' || inner.gameStatus === 'running') {
+  if (isStarted(inner.gameStatus)) {
     ask(inner.gameStatus)
   }
 }

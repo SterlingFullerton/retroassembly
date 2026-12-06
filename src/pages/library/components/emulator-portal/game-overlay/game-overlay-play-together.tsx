@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import { resolveConsole } from '#@/consoles/registry.ts'
 import { defaultPreference } from '#@/constants/preference.ts'
+import { isStarted } from '#@/emulator/adapter.ts'
 import { watchCoreFrameSize } from '#@/emulator/core-frame-size.ts'
 import { type PictureArea, watchGamePicture } from '#@/emulator/game-picture.ts'
 import { guestLookStyle, pictureSize } from '#@/emulator/guest-look.ts'
@@ -98,7 +99,7 @@ export function ClearPictureForGuests() {
       // A game restarted in place takes a moment before it can change shaders
       for (let tries = 0; tries < 40; tries += 1) {
         const status = emulator?.getStatus()
-        if (over || status === 'running' || status === 'paused') {
+        if (over || isStarted(status)) {
           break
         }
         await delay(250)

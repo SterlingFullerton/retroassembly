@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { orderedShaders } from '#@/consoles/shaders.ts'
 import type { PlatformName } from '#@/constants/platform.ts'
 import { defaultPreference, type Preference } from '#@/constants/preference.ts'
+import { isStarted } from '#@/emulator/adapter.ts'
 import { isLinked, subscribeLinked } from '#@/emulator/linked-ds/linked-consoles.ts'
 import { deferShader } from '#@/pages/library/components/emulator-portal/deferred-shaders.ts'
 import { useSession } from '#@/pages/library/components/emulator-portal/emulator-session-provider.tsx'
@@ -107,7 +108,7 @@ export function GameOverlayShader() {
   async function apply(lookIndex: number, inherit: boolean) {
     // Only a game that's started can change its shader; anything else is said, not passed over
     const gameStatus = emulator?.getStatus()
-    if (!emulator || (gameStatus !== 'running' && gameStatus !== 'paused')) {
+    if (!emulator || !isStarted(gameStatus)) {
       setStatus('failed')
       return
     }

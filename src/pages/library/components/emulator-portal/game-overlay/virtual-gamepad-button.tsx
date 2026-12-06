@@ -1,6 +1,7 @@
 import { clsx } from 'clsx'
 import { type ButtonHTMLAttributes, type PointerEvent, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { twMerge } from 'tailwind-merge'
+import { isStarted } from '#@/emulator/adapter.ts'
 import type { RetroPadButton } from '#@/input/retropad.ts'
 import { useSession } from '#@/pages/library/components/emulator-portal/emulator-session-provider.tsx'
 
@@ -74,7 +75,7 @@ function releaseButton(buttonId: string) {
 
   // An emulator that has been shut down can't take a key press any more
   const status = button.emulator?.getStatus()
-  if (button.emulator && (status === 'running' || status === 'paused')) {
+  if (button.emulator && isStarted(status)) {
     for (const buttonName of button.buttonNames) {
       button.emulator.pressUp(buttonName)
     }

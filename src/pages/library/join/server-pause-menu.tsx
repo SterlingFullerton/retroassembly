@@ -22,6 +22,7 @@ import { useKeyboardMapping } from '#@/pages/library/hooks/use-keyboard-mapping.
 import { useNotice } from '#@/pages/library/hooks/use-notice.ts'
 import { usePreference } from '#@/pages/library/hooks/use-preference.ts'
 import { offCancel, onCancel } from '#@/pages/library/utils/spatial-navigation.ts'
+import { inFullscreen, onFullscreenChange, toggleFullscreen } from '#@/utils/client/fullscreen.ts'
 import { dateFormatMap } from '#@/utils/isomorphic/i18n.ts'
 import { humanizeDate, usesTwelveHours } from '#@/utils/isomorphic/misc.ts'
 
@@ -29,27 +30,10 @@ import { humanizeDate, usesTwelveHours } from '#@/utils/isomorphic/misc.ts'
 // in it while it's open. Its save states are the server's own, kept for whoever started the game: the server's
 // emulators are other builds than the browser's, and their states don't load in each other
 
-function subscribeToFullscreen(callback: () => void) {
-  document.addEventListener('fullscreenchange', callback)
-  return () => document.removeEventListener('fullscreenchange', callback)
-}
-
-async function toggleFullscreen() {
-  try {
-    await (document.fullscreenElement ? document.exitFullscreen() : document.body.requestFullscreen())
-  } catch {
-    // The browser said no
-  }
-}
-
 /** Fullscreen, as the switch in a game on this device's settings: the whole page goes fullscreen, the game with it */
 function FullscreenSwitch() {
   const { t } = useTranslation()
-  const fullscreen = useSyncExternalStore(
-    subscribeToFullscreen,
-    () => Boolean(document.fullscreenElement),
-    () => false,
-  )
+  const fullscreen = useSyncExternalStore(onFullscreenChange, inFullscreen, () => false)
   if (!globalThis.document?.fullscreenEnabled || isAlwaysFullscreen()) {
     return null
   }

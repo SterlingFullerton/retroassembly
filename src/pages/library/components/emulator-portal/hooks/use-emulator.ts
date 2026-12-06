@@ -8,7 +8,6 @@ import { unstable_serialize, useSWRConfig } from 'swr'
 import useSWRImmutable from 'swr/immutable'
 import { client } from '#@/api/client.ts'
 import { resolveConsole } from '#@/consoles/registry.ts'
-import { asksForFullscreen } from '#@/constants/preference.ts'
 import {
   closeAudioContexts,
   failedToOpenGame,
@@ -32,6 +31,7 @@ import {
   switchDisc,
   takeState,
   watchContentLoad,
+  isStarted,
 } from '#@/emulator/adapter.ts'
 import { getTunedSettings, getTuneSteps } from '#@/emulator/auto-tune.ts'
 import {
@@ -89,6 +89,13 @@ import { type Download, getLoadingProgress } from '#@/pages/library/utils/loadin
 import { getCoreFiles, onCoreDownloadProgress } from '#@/pages/library/utils/nostalgist.ts'
 import { focus, offCancel, onCancel } from '#@/pages/library/utils/spatial-navigation.ts'
 import type { clientLoader as loader } from '#@/pages/routes/library-platform-rom.tsx'
+import {
+  inFullscreen,
+  leaveFullscreen,
+  onFullscreenChange,
+  toggleFullscreen,
+  wantsGameFullscreen,
+} from '#@/utils/client/fullscreen.ts'
 import { getRomGoodcodes } from '#@/utils/client/library.ts'
 import { createDiscList } from '#@/utils/isomorphic/discs.ts'
 import { getGlobalCSSVars } from '#@/utils/isomorphic/misc.ts'
@@ -171,14 +178,12 @@ function getSystemFiles(core: string, onProgress?: (loaded: number, total: numbe
 }
 
 /** Leaves the fullscreen a launch that failed went into */
-async function leaveFullscreen(entering: Promise<void> | undefined) {
+async function leaveLaunchFullscreen(entering: Promise<void> | undefined) {
   if (!entering) {
     return
   }
   await entering
-  if (document.fullscreenElement) {
-    await attemptAsync(() => document.exitFullscreen())
-  }
+  await leaveFullscreen()
 }
 
 function hasAnalogStickOnScreen() {
@@ -724,9 +729,9 @@ export function useEmulatorSessionController({
     // Fullscreen now, while the tap on Start or Continue still counts: a browser only allows it just after one, and a
     // game can take longer than that to get ready. Nothing is waited for before this
     let enteringFullscreen: Promise<void> | undefined
-    if (asksForFullscreen(preference.emulator.fullscreen) && !document.fullscreenElement) {
+    if (wantsGameFullscreen(preference.emulator.fullscreen)) {
       enteringFullscreen = new Promise((resolve) => {
-        queueMicrotask(() => resolve(toggleFullscreen()))
+        queueMicrotask(() => resolve(toggleGameFullscreen()))
       })
     }
     const key = preparedKey
@@ -744,7 +749,7 @@ export function useEmulatorSessionController({
       emulator = anew ? await prepareOnce() : (data ?? (await prepareOnce()))
       if (!emulator || !rom) {
         // Couldn't be got ready: said with the game's buttons, with Retry
-        await leaveFullscreen(enteringFullscreen)
+        await leaveLaunchFullscreen(enteringFullscreen)
         return
       }
       await setUp(emulator, { emulatorFiles, from, withState })
@@ -755,7 +760,7 @@ export function useEmulatorSessionController({
       // the game starts from what the next launch asks for, and not what this one did
       await forget(key)
       discard(emulator)
-      await leaveFullscreen(enteringFullscreen)
+      await leaveLaunchFullscreen(enteringFullscreen)
       throw error
     } finally {
       launching.current = false
@@ -926,7 +931,7 @@ export function useEmulatorSessionController({
   }
 
   function keepGameSave() {
-    if (!emulator || !rom || !core || !['paused', 'running'].includes(emulator.getStatus())) {
+    if (!emulator || !rom || !core || !isStarted(emulator.getStatus())) {
       return Promise.resolve()
     }
     if (linkedPlan) {
@@ -978,7 +983,7 @@ export function useEmulatorSessionController({
       // Said while it starts, it's dealt with once the start is over, just below; said after, it's dealt with then
       let started = false
       onFailedToOpenGame(launchedEmulator, () => {
-        if (started && ['paused', 'running'].includes(launchedEmulator.getStatus())) {
+        if (started && isStarted(launchedEmulator.getStatus())) {
           // oxlint-disable-next-line typescript/no-floating-promises -- it answers for its own failures
           abandon(launchedEmulator, new Error(unopenedGame))
         }
@@ -994,7 +999,7 @@ export function useEmulatorSessionController({
         return
       }
       // Running all the same: only something after the start failed, such as loading the save to continue from
-      if (['paused', 'running'].includes(launchedEmulator.getStatus())) {
+      if (isStarted(launchedEmulator.getStatus())) {
         if (error instanceof SnapshotNotLoadedError) {
           notify(t('error.loadSnapshotFailed'))
         }
@@ -1012,7 +1017,7 @@ export function useEmulatorSessionController({
    */
   async function restartInPlace(applySettings?: () => Promise<void>, snapshot?: ChosenState) {
     const running = emulator
-    if (!running || !['paused', 'running'].includes(running.getStatus()) || exitingRef.current) {
+    if (!running || !isStarted(running.getStatus()) || exitingRef.current) {
       return
     }
     exitingRef.current = true
@@ -1134,9 +1139,7 @@ export function useEmulatorSessionController({
     gameReader.current = undefined
     await attemptAsync(closeAudioContexts)
     noSleep.current?.disable()
-    if (document.fullscreenElement) {
-      await attemptAsync(() => document.exitFullscreen())
-    }
+    await leaveFullscreen()
     setSpatialNavigationPaused(false)
     setIsFullscreen(false)
     focus(launchButton)
@@ -1170,8 +1173,8 @@ export function useEmulatorSessionController({
     }
 
     // Asked for when Start was pressed (see launch); asked again in case that was refused
-    if (asksForFullscreen(preference.emulator.fullscreen) && !document.fullscreenElement) {
-      await toggleFullscreen()
+    if (wantsGameFullscreen(preference.emulator.fullscreen)) {
+      await toggleGameFullscreen()
     }
     onCancel(noop)
     noSleep.current ||= new NoSleep()
@@ -1223,7 +1226,7 @@ export function useEmulatorSessionController({
     ])
     // Exited while those were fetched: there's no game to link
     const status = host.getStatus()
-    if (status !== 'running' && status !== 'paused') {
+    if (!isStarted(status)) {
       return
     }
     startLinkedConsoles({
@@ -1311,7 +1314,7 @@ export function useEmulatorSessionController({
 
   async function exit({ reloadAfterExit = false } = {}) {
     const status = emulator?.getStatus() || ''
-    if (exitingRef.current || !['paused', 'running'].includes(status)) {
+    if (exitingRef.current || !isStarted(status)) {
       return
     }
     exitingRef.current = true
@@ -1342,11 +1345,7 @@ export function useEmulatorSessionController({
       gameReader.current = undefined
       await attemptAsync(closeAudioContexts)
       noSleep.current?.disable()
-      const promises: Promise<void>[] = []
-      if (document.fullscreenElement) {
-        promises.push(document.exitFullscreen())
-      }
-      await attemptAsync(() => Promise.all(promises))
+      await leaveFullscreen()
       setSpatialNavigationPaused(false)
       setIsFullscreen(false)
       focus(launchButton)
@@ -1373,35 +1372,15 @@ export function useEmulatorSessionController({
     return await prepare()
   }
 
-  async function toggleFullscreen() {
-    try {
-      if (document.fullscreenElement) {
-        await document.exitFullscreen()
-        setIsFullscreen(false)
-      } else {
-        await document.body.requestFullscreen()
-        setIsFullscreen(true)
-      }
-    } catch {}
-
+  async function toggleGameFullscreen() {
+    await toggleFullscreen()
+    setIsFullscreen(inFullscreen())
     if (emulator) {
       focus(emulator.getCanvas())
     }
   }
 
-  useEffect(() => {
-    const abortController = new AbortController()
-    document.body.addEventListener(
-      'fullscreenchange',
-      () => {
-        setIsFullscreen(document.fullscreenElement === document.body)
-      },
-      { signal: abortController.signal },
-    )
-    return () => {
-      abortController.abort()
-    }
-  })
+  useEffect(() => onFullscreenChange(() => setIsFullscreen(inFullscreen())), [setIsFullscreen])
 
   return {
     core,
@@ -1429,7 +1408,7 @@ export function useEmulatorSessionController({
     start,
     startWithFriends,
     switchToDisc,
-    toggleFullscreen,
+    toggleFullscreen: toggleGameFullscreen,
     warmUp,
   }
 }

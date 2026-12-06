@@ -1,5 +1,6 @@
 import { delay } from 'es-toolkit'
 import { defaultPreference } from '#@/constants/preference.ts'
+import { isStarted } from '#@/emulator/adapter.ts'
 import { pauseTogether, resumeTogether } from '#@/emulator/play-together-pause.ts'
 import { useGameOverlayPage, useIsGameOverlayPendingAtom, useShowGameOverlayContent } from '#@/pages/library/atoms.ts'
 import { useSession } from '#@/pages/library/components/emulator-portal/emulator-session-provider.tsx'
@@ -25,7 +26,7 @@ export function useGameOverlay() {
   async function show(by?: string) {
     if (emulator) {
       const status = emulator.getStatus()
-      if (status === 'running' || status === 'paused') {
+      if (isStarted(status)) {
         emulator.pause()
         pauseTogether(by)
         // The menu always opens on its own page, not its saves
