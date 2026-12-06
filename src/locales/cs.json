@@ -1,4 +1,5 @@
 {
+  "auth.accountSettings": "Nastavení účtu",
   "auth.addUser": "Přidat Uživatele",
   "auth.admin": "Správce",
   "auth.adminDescription": "Může přidávat, měnit a mazat účty.",

@@ -80,12 +80,13 @@ export default function SettingsPage() {
       <div className={current ? undefined : 'max-lg:hidden'}>
         <div className='mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2' data-sn-section=''>
           <div className='flex min-w-0 items-center gap-1'>
-            {/* Opened straight from elsewhere, back there; from a console, back to the consoles; on a phone, from a
-                section back to the sections */}
+            {/* From a console, back to the consoles (or to where its settings were opened from); on a phone, from a
+                section back to the sections. On a computer a section has none: the sidebar's way back to the library
+                is the one way out */}
             <Link
               aria-label={t('common.back')}
               className={clsx('-ml-2 grid size-10 shrink-0 place-items-center rounded', {
-                'lg:hidden': !console && !direct,
+                'lg:hidden': !console,
               })}
               data-sn-enabled=''
               state={direct ? undefined : linkState}

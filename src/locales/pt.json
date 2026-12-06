@@ -1,4 +1,5 @@
 {
+  "auth.accountSettings": "Configurações da conta",
   "auth.addUser": "Adicionar Usuário",
   "auth.admin": "Administrador",
   "auth.adminDescription": "Pode adicionar, alterar e excluir contas.",

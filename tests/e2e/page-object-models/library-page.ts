@@ -54,7 +54,7 @@ export class LibraryPage {
   }
 
   async openMenu() {
-    await this.page.getByLabel('menu').filter({ visible: true }).click()
+    await this.page.getByRole('button', { exact: true, name: 'Account' }).filter({ visible: true }).click()
   }
 
   async uploadROMs(roms: { path: string; platform: string; platformName: string }[]) {

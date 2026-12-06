@@ -1,4 +1,5 @@
 {
+  "auth.accountSettings": "アカウント設定",
   "auth.addUser": "ユーザーを追加",
   "auth.admin": "管理者",
   "auth.adminDescription": "アカウントの追加・変更・削除ができます。",

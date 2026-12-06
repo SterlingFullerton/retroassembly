@@ -1,43 +1,40 @@
 import { DropdownMenu } from '@radix-ui/themes'
 import { clsx } from 'clsx'
-import { delay } from 'es-toolkit'
 import { useTranslation } from 'react-i18next'
 import { type ThemeChoice, useThemeChoice } from '#@/pages/library/hooks/use-theme-choice.ts'
 
+const choices: { label: string; value: ThemeChoice }[] = [
+  { label: 'common.system', value: 'system' },
+  { label: 'theme.light', value: 'light' },
+  { label: 'theme.dark', value: 'dark' },
+]
+
+/** The theme, chosen in the menu itself: the three side by side, the menu staying open to show the change */
 export function ThemeMenuItem() {
-  const { chooseTheme, systemTheme, theme } = useThemeChoice()
+  const { chooseTheme, theme } = useThemeChoice()
   const { t } = useTranslation()
 
-  async function updateTheme(choice: ThemeChoice) {
-    await delay(100)
-    chooseTheme(choice)
-  }
-
   return (
-    <DropdownMenu.Sub>
-      <DropdownMenu.SubTrigger>
-        <span className='icon-[mdi--theme-light-dark]' />
-        {t('settings.theme')}
-      </DropdownMenu.SubTrigger>
-      <DropdownMenu.SubContent>
-        <DropdownMenu.Item onClick={() => updateTheme('system')}>
-          <span className={clsx('icon-[mdi--check]', { 'opacity-0': theme !== 'system' })} />
-          {systemTheme === 'light' ? <span className='icon-[mdi--weather-sunny]' /> : null}
-          {systemTheme === 'dark' ? <span className='icon-[mdi--moon-and-stars]' /> : null}
-          {t('common.system')}
-        </DropdownMenu.Item>
-        <DropdownMenu.Separator />
-        <DropdownMenu.Item onClick={() => updateTheme('light')}>
-          <span className={clsx('icon-[mdi--check]', { 'opacity-0': theme !== 'light' })} />
-          <span className='icon-[mdi--weather-sunny]' />
-          {t('theme.light')}
-        </DropdownMenu.Item>
-        <DropdownMenu.Item onClick={() => updateTheme('dark')}>
-          <span className={clsx('icon-[mdi--check]', { 'opacity-0': theme !== 'dark' })} />
-          <span className='icon-[mdi--moon-and-stars]' />
-          {t('theme.dark')}
-        </DropdownMenu.Item>
-      </DropdownMenu.SubContent>
-    </DropdownMenu.Sub>
+    <>
+      <DropdownMenu.Label>{t('settings.theme')}</DropdownMenu.Label>
+      <DropdownMenu.RadioGroup className='mx-3 mb-1 flex gap-1 rounded bg-(--gray-a3) p-1' value={theme}>
+        {choices.map(({ label, value }) => (
+          <DropdownMenu.Item
+            aria-checked={theme === value}
+            className={clsx('h-7! flex-1 justify-center! px-2!', {
+              'bg-(--gray-a5) font-semibold': theme === value,
+            })}
+            key={value}
+            onSelect={(event) => {
+              event.preventDefault()
+              chooseTheme(value)
+            }}
+            role='menuitemradio'
+          >
+            {t(label)}
+          </DropdownMenu.Item>
+        ))}
+      </DropdownMenu.RadioGroup>
+    </>
   )
 }

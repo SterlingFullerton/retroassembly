@@ -1,4 +1,5 @@
 {
+  "auth.accountSettings": "Account settings",
   "auth.addUser": "Add user",
   "auth.admin": "Admin",
   "auth.adminDescription": "Also deletes games and manages accounts.",

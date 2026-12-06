@@ -1,9 +1,11 @@
-import { Button, DropdownMenu } from '@radix-ui/themes'
+import { DropdownMenu } from '@radix-ui/themes'
+import { clsx } from 'clsx'
 import { lazy, Suspense, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { useGlobalLoaderData } from '#@/pages/hooks/use-global-loader-data.ts'
 import { routes } from '#@/pages/routes.ts'
+import { useViewport } from '../../../hooks/use-viewport.ts'
 import { getSettingsPath, useSettingsOrigin } from '../../../settings/sections.ts'
 import { AboutDialog } from './about-dialog.tsx'
 import { LogoutDialog } from './logout-dialog.tsx'
@@ -16,8 +18,8 @@ const DeviceStorageDialog = lazy(async () => {
 })
 
 /**
- * Joining a game, settings, theme, device storage, about and log out. `large` is a large icon: in the phone's red bar, like search beside
- * it, and beside the logo in the sidebar
+ * The account's menu, opened from the user's initial: their account, joining a game, settings, device storage, about,
+ * theme and log out. `large` is a large initial: in the phone's red bar, like search beside it, and in the sidebar
  */
 export function LayoutMenu({ large = false }: Readonly<{ large?: boolean }>) {
   const { t } = useTranslation()
@@ -25,6 +27,7 @@ export function LayoutMenu({ large = false }: Readonly<{ large?: boolean }>) {
   const username = currentUser && 'username' in currentUser ? currentUser.username : ''
   const navigate = useNavigate()
   const { linkState } = useSettingsOrigin()
+  const { isLargeScreen } = useViewport()
 
   const [logoutDialogOpen, setLogoutDialogOpen] = useState(false)
   const [aboutDialogOpen, setAboutDialogOpen] = useState(false)
@@ -37,6 +40,10 @@ export function LayoutMenu({ large = false }: Readonly<{ large?: boolean }>) {
   // The settings are a page, which goes back to where it was opened from
   async function handleClickSettings() {
     await navigate(getSettingsPath(), { state: linkState })
+  }
+
+  async function handleClickAccount() {
+    await navigate(getSettingsPath('account'), { state: linkState })
   }
 
   // A guest's way in to a game someone is sharing: always here, where it's found on a phone as on a computer
@@ -55,53 +62,55 @@ export function LayoutMenu({ large = false }: Readonly<{ large?: boolean }>) {
             }
           }}
         >
-          {large ? (
-            <button
-              aria-label={t('common.menu')}
-              className='grid size-10 place-items-center rounded text-white transition-colors hover:bg-white/10'
-              title={t('common.menu')}
-              type='button'
+          <button
+            aria-label={t('common.account')}
+            className={clsx(
+              'group grid shrink-0 place-items-center rounded-full transition-colors hover:bg-white/10',
+              large ? 'size-10' : 'size-8',
+            )}
+            title={t('common.account')}
+            type='button'
+          >
+            {/* Ringed while its menu is open */}
+            <span
+              className={clsx(
+                'grid place-items-center rounded-full bg-white font-semibold text-(--accent-9) uppercase ring-white ring-offset-2 ring-offset-(--accent-9) group-data-[state=open]:ring-2',
+                large ? 'size-8 text-sm' : 'size-6 text-xs',
+              )}
             >
-              <span className='icon-[mdi--menu] size-6' />
-            </button>
-          ) : (
-            <Button
-              aria-label={t('common.menu')}
-              className='m-0! text-white! hover:bg-white/10!'
-              type='button'
-              variant='ghost'
-            >
-              <span className='icon-[mdi--menu]' />
-            </Button>
-          )}
+              {username.trim().charAt(0) || <span className='icon-[mdi--account]' />}
+            </span>
+          </button>
         </DropdownMenu.Trigger>
 
-        <DropdownMenu.Content variant='solid'>
-          {/* Who's signed in */}
-          {username ? (
-            <>
-              <DropdownMenu.Label>
-                <span className='icon-[mdi--account] mr-2' />
-                <span className='max-w-48 truncate'>{username}</span>
-              </DropdownMenu.Label>
-              <DropdownMenu.Separator />
-            </>
-          ) : null}
+        <DropdownMenu.Content
+          // In the sidebar it opens over the page beside it; on a phone, in from the screen's edge
+          align={isLargeScreen ? 'start' : 'end'}
+          className='min-w-64'
+          variant='solid'
+        >
+          {/* Who's signed in, and the way to their account */}
+          <DropdownMenu.Item className='h-auto! gap-3! py-2!' onClick={handleClickAccount}>
+            <span className='grid size-8 shrink-0 place-items-center rounded-full bg-(--accent-9) text-sm font-semibold text-white uppercase'>
+              {username.trim().charAt(0) || <span className='icon-[mdi--account]' />}
+            </span>
+            <span className='flex min-w-0 flex-1 flex-col'>
+              {username ? <span className='max-w-48 truncate font-semibold'>{username}</span> : null}
+              <span className={clsx({ 'text-xs opacity-70': username })}>{t('auth.accountSettings')}</span>
+            </span>
+            <span className='icon-[mdi--chevron-right] size-5 opacity-70' />
+          </DropdownMenu.Item>
+          <DropdownMenu.Separator />
+
           <DropdownMenu.Item onClick={handleClickJoin}>
             <span className='icon-[mdi--account-multiple-plus]' />
             {t('nav.joinGame')}
           </DropdownMenu.Item>
 
-          <DropdownMenu.Separator />
-
           <DropdownMenu.Item onClick={handleClickSettings}>
             <span className='icon-[mdi--cog]' />
             {t('nav.settings')}
           </DropdownMenu.Item>
-
-          <ThemeMenuItem />
-
-          <DropdownMenu.Separator />
 
           <DropdownMenu.Item onClick={() => setStorageDialogOpen(true)}>
             <span className='icon-[mdi--harddisk]' />
@@ -112,6 +121,8 @@ export function LayoutMenu({ large = false }: Readonly<{ large?: boolean }>) {
             <span className='icon-[mdi--information]' />
             {t('common.about')}
           </DropdownMenu.Item>
+
+          <ThemeMenuItem />
 
           <DropdownMenu.Separator />
 

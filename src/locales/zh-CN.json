@@ -1,4 +1,5 @@
 {
+  "auth.accountSettings": "账户设置",
   "auth.addUser": "添加用户",
   "auth.admin": "管理员",
   "auth.adminDescription": "可以添加、修改和删除账号。",
