@@ -2,6 +2,7 @@ import { attemptAsync, delay, noop } from 'es-toolkit'
 import NoSleep from 'nosleep.js'
 import { Nostalgist } from 'nostalgist'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useLoaderData } from 'react-router'
 import { unstable_serialize, useSWRConfig } from 'swr'
 import useSWRImmutable from 'swr/immutable'
@@ -73,6 +74,7 @@ import { announceDeviceSettings } from '#@/pages/library/hooks/device-settings.t
 import { endTuning, startTuning, usePlayingTuning, useTuneStore } from '#@/pages/library/hooks/use-auto-tune.ts'
 import { useGamepads } from '#@/pages/library/hooks/use-gamepads.ts'
 import { useLibraryRefresh } from '#@/pages/library/hooks/use-library-refresh.ts'
+import { useNotice } from '#@/pages/library/hooks/use-notice.ts'
 import { useRom } from '#@/pages/library/hooks/use-rom.ts'
 import type { Rom } from '#@/pages/library/types.ts'
 import { bundledSystemFiles } from '#@/pages/library/utils/bundled-cores.ts'
@@ -188,6 +190,14 @@ export interface ChosenState {
  */
 // What a linked game's save the page knows came from: the player's own, read for the linked game (see getGameSave)
 const linkedSaveFrom = 'linked'
+
+/** A game that started but whose snapshot, to continue from or to restart where it was, couldn't be put back */
+class SnapshotNotLoadedError extends Error {
+  constructor(cause: unknown) {
+    super('The snapshot could not be loaded', { cause })
+    this.name = 'SnapshotNotLoadedError'
+  }
+}
 
 export function useEmulatorSessionController({
   emulatorGamepadMapping,
@@ -859,6 +869,8 @@ export function useEmulatorSessionController({
     return attemptAsync(() => keepLinkedSave(rom.id, content, linkedLike.current)).then(noop)
   }
 
+  const { t } = useTranslation()
+  const notify = useNotice()
   // Said under the game's buttons, as the reason it couldn't start
   const unopenedGame = "The emulator couldn't open this game's file"
 
@@ -896,6 +908,9 @@ export function useEmulatorSessionController({
       }
       // Running all the same: only something after the start failed, such as loading the save to continue from
       if (['paused', 'running'].includes(launchedEmulator.getStatus())) {
+        if (error instanceof SnapshotNotLoadedError) {
+          notify(t('error.loadSnapshotFailed'))
+        }
         return
       }
       await abandon(launchedEmulator, error)
@@ -916,8 +931,9 @@ export function useEmulatorSessionController({
     exitingRef.current = true
     setRestarting(true)
     try {
-      const { state: taken } = await takeState(running)
-      const from: ChosenState = { content: new Uint8Array(await taken.arrayBuffer()), disc: currentDisc }
+      const taken = await takeState(running)
+      const disc = currentDisc
+      const from: ChosenState = { content: new Uint8Array(await taken.state.arrayBuffer()), disc }
       keepShaders()
       await keepGameSave()
       try {
@@ -941,12 +957,25 @@ export function useEmulatorSessionController({
       for (let waited = 0; optionsRef.current === before && waited < 2000; waited += 50) {
         await delay(50)
       }
-      const restarted = await launch({ fresh: true, from })
+      let restarted: Nostalgist | undefined
+      let failure: unknown
+      try {
+        restarted = await launch({ fresh: true, from })
+      } catch (error) {
+        failure = error
+      }
+      if (!restarted) {
+        // Couldn't be got ready again (a download failed, or there's no memory for it). Where the game was is kept as
+        // a snapshot, and the page is put back as after a game that couldn't start, with Retry: not left black, with
+        // no game for the menu or Exit to act on
+        await attemptAsync(() => saveQueue.save({ core, disc, rom: rom.id, type: 'auto', ...taken }))
+        await abandon(undefined, failure)
+        await attemptAsync(refresh)
+        return
+      }
       await start(restarted)
       // Anyone playing along is carried over to the restarted game, over the same connection
-      if (restarted) {
-        await attemptAsync(() => rebindSharing(restarted))
-      }
+      await attemptAsync(() => rebindSharing(restarted))
     } finally {
       exitingRef.current = false
       setRestarting(false)
@@ -954,12 +983,12 @@ export function useEmulatorSessionController({
   }
 
   /** Puts away a game that was launched but couldn't start, as exit does one that ran */
-  async function abandon(failed: Nostalgist, error: unknown) {
+  async function abandon(failed: Nostalgist | undefined, error: unknown) {
     stopLinkedConsoles()
     try {
-      failed.exit()
+      failed?.exit()
     } catch {}
-    failed.getCanvas().remove()
+    failed?.getCanvas().remove()
     setLaunched(false)
     setPlaying(undefined)
     disconnectOnScreenGamepad(gamepad.current)
@@ -1027,13 +1056,21 @@ export function useEmulatorSessionController({
     chosenStateRef.current = undefined
     const continueFrom: ChosenState | undefined = chosen ?? (multiDisc && withStateRef.current ? state : undefined)
     if (continueFrom?.content || continueFrom?.fileId) {
-      if (multiDisc) {
-        await switchToDisc(continueFrom.disc ?? discs[0].number, discs[0].number)
+      // The game is running by now: one whose snapshot can't be put back is said, rather than left looking like a
+      // game that started afresh for no reason
+      try {
+        if (multiDisc) {
+          await switchToDisc(continueFrom.disc ?? discs[0].number, discs[0].number, emulator)
+        }
+        // A state held in memory comes from restarting where the game was (see restartInPlace)
+        await emulator.loadState(
+          continueFrom.content
+            ? new Blob([new Uint8Array(continueFrom.content)])
+            : getFileUrl(continueFrom.fileId ?? ''),
+        )
+      } catch (error) {
+        throw new SnapshotNotLoadedError(error)
       }
-      // A state held in memory comes from restarting where the game was (see restartInPlace)
-      await emulator.loadState(
-        continueFrom.content ? new Blob([new Uint8Array(continueFrom.content)]) : getFileUrl(continueFrom.fileId ?? ''),
-      )
     }
   }
 
@@ -1123,13 +1160,17 @@ export function useEmulatorSessionController({
   })
 
   /** Puts disc `number` of a game on several discs in the drive */
-  async function switchToDisc(number: number, from = currentDisc) {
+  /**
+   * Puts disc `number` in. In the game being played, or in `target`: a game restarted where it was is another emulator
+   * than the one this render holds, which has been shut down
+   */
+  async function switchToDisc(number: number, from = currentDisc, target = emulator) {
     const to = discs.findIndex((disc) => disc.number === number)
     const current = discs.findIndex((disc) => disc.number === from)
-    if (!emulator || to === -1 || current === -1 || to === current) {
+    if (!target || to === -1 || current === -1 || to === current) {
       return
     }
-    await switchDisc(emulator, current + 1, to + 1)
+    await switchDisc(target, current + 1, to + 1)
     setCurrentDisc(number)
   }
 
