@@ -709,7 +709,12 @@ export function useEmulatorSessionController({
     try {
       // Nothing is downloaded until now, unless the player reached for the button first
       const emulatorFiles = getEmulatorFiles()
-      const anew = (await takeMachineOf(from, withState)) || fresh
+      // Nothing is waited for here unless the machine changes: a wait lets the game be got ready twice
+      const machine = machineFor(from, withState)
+      if (machine.changed) {
+        await takeMachine(machine.forced)
+      }
+      const anew = machine.changed || fresh
       // A restart in place gets an emulator ready afresh: the one this render holds is the one just shut down
       emulator = anew ? await prepareOnce() : (data ?? (await prepareOnce()))
       if (!emulator || !rom) {
@@ -741,21 +746,23 @@ export function useEmulatorSessionController({
   }
 
   /**
-   * Has the game run on the machine of the snapshot it's launched from, where this device's emulator options would
-   * make another, and on this device's own otherwise. True when that changes what was got ready, which is then let go
+   * The machine the game is to run on: that of the snapshot it's launched from, where this device's emulator options
+   * would make another (`forced`), and this device's own otherwise. `changed` when that isn't what was got ready
    */
-  async function takeMachineOf(from: ChosenState | undefined, withState: boolean | undefined) {
+  function machineFor(from: ChosenState | undefined, withState: boolean | undefined) {
     // A snapshot taken in memory is of the machine running, and a linked game always starts afresh
     if (from?.content || linkedPlan) {
-      return false
+      return { changed: false, forced: forcedMachineRef.current }
     }
     const snapshot = from ?? (withState ? state : undefined)
     const wanted = getSnapshotMachine(core, snapshot?.coreOptions)
     const own = getMachineOptions(core, { ...preference.emulator.core[core], ...tuned.coreOptions })
     const forced = wanted && !isSameMachine(wanted, own) ? wanted : undefined
-    if (isSameMachine(forced, forcedMachineRef.current)) {
-      return false
-    }
+    return { changed: !isSameMachine(forced, forcedMachineRef.current), forced }
+  }
+
+  /** Has the next emulator got ready for `forced`'s machine, or this device's own, letting go of any got ready for another */
+  async function takeMachine(forced: MachineOptions | undefined) {
     forcedMachineRef.current = forced
     const before = optionsRef.current
     setForcedMachine(forced)
@@ -763,7 +770,6 @@ export function useEmulatorSessionController({
     for (let waited = 0; optionsRef.current === before && waited < 2000; waited += 20) {
       await delay(20)
     }
-    // One got ready for the other machine, or still being got ready for it, is let go
     const pending = preparations.get(preparedKey)
     if (pending) {
       const [, stale] = await attemptAsync(() => pending)
@@ -771,7 +777,6 @@ export function useEmulatorSessionController({
     }
     discard(data)
     await forget(preparedKey)
-    return true
   }
 
   /** Puts in place what the game launches with: the snapshot it continues from, its files and its own save */

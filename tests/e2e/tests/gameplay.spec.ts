@@ -5,11 +5,17 @@ import { test as userTest } from '../fixtures/user.ts'
 
 const test = mergeTests(pagesTest, romsTest, userTest)
 
-// A game draws its first screens a moment after it starts, so its screen is looked at again until it's the one expected
-async function expectScreen(page: Page) {
+// A game draws its first screens a moment after it starts, so its screen is looked at again until it's the one expected.
+// The picture is named: unnamed, each look would be compared with the next numbered picture, not the same one
+async function expectScreen(page: Page, name: string) {
   await expect(async () => {
-    await expect(page).toHaveScreenshot()
+    await expect(page).toHaveScreenshot(name)
   }).toPass({ timeout: 15_000 })
+}
+
+// The pause menu's Resume: its key hint at the foot of the menu says "Resume" too
+function resumeItem(page: Page) {
+  return page.locator('.pause-item-resume')
 }
 
 test('launch a game', async ({ page, pages: { library, login }, roms, user }) => {
@@ -18,9 +24,9 @@ test('launch a game', async ({ page, pages: { library, login }, roms, user }) =>
 
   await page.getByText('babelblox').click()
   await library.launchGame('start')
-  await expectScreen(page)
+  await expectScreen(page, 'launch-a-game-1.png')
   await page.keyboard.press('ArrowDown', { delay: 100 })
-  await expectScreen(page)
+  await expectScreen(page, 'launch-a-game-2.png')
 })
 
 test('continue a game', async ({ page, pages: { library, login }, roms, user }) => {
@@ -38,16 +44,16 @@ test('continue a game', async ({ page, pages: { library, login }, roms, user }) 
 
   await page.getByText('babelblox').click()
   await library.launchGame('start')
-  await expectScreen(page)
+  await expectScreen(page, 'continue-a-game-1.png')
   await page.keyboard.press('ArrowDown', { delay: 100 })
-  await expectScreen(page)
+  await expectScreen(page, 'continue-a-game-2.png')
 
   await page.keyboard.press('Escape')
   await page.getByTestId('pause-exit').click()
   await page.getByTestId('pause-save-exit').click()
   await page.locator('#canvas').waitFor({ state: 'detached' })
   await library.launchGame('continue')
-  await expectScreen(page)
+  await expectScreen(page, 'continue-a-game-3.png')
   // From the snapshot just made, on the same page: not from the start, which fetches none
   expect(snapshots).toHaveLength(1)
 
@@ -68,11 +74,11 @@ test('pause and resume game', async ({ page, pages: { library, login }, roms, us
   await library.launchGame('start')
 
   await page.keyboard.press('Escape')
-  await expect(page.getByText('resume')).toBeVisible()
+  await expect(resumeItem(page)).toBeVisible()
 
-  await page.getByText('resume').click()
+  await resumeItem(page).click()
 
-  await expect(page.getByText('resume')).not.toBeVisible()
+  await expect(resumeItem(page)).not.toBeVisible()
 })
 
 test('restart game during gameplay', async ({ page, pages: { library, login }, roms, user }) => {
@@ -87,7 +93,7 @@ test('restart game during gameplay', async ({ page, pages: { library, login }, r
   await page.getByTestId('pause-restart').click()
 
   await page.keyboard.press('Escape')
-  await expect(page.getByText('resume')).toBeVisible()
+  await expect(resumeItem(page)).toBeVisible()
 })
 
 test('exit game without saving', async ({ page, pages: { library, login }, roms, user }) => {

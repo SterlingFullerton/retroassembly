@@ -54,25 +54,34 @@ function getAdminToken(baseURL: string | undefined) {
   return adminToken
 }
 
-export const test = base.extend<{ user: User }>({
+/** Adds a test's own account, with a role: a contributor adds games, and only an admin deletes them */
+async function addAccount(baseURL: string | undefined, role: 'admin' | 'contributor') {
+  const user = {
+    password: nanoid(),
+    username: nanoid(),
+  }
+  const token = await getAdminToken(baseURL)
+  const response = await fetch(new URL('api/v1/users', baseURL), {
+    body: form({ ...user, role }),
+    headers: { Cookie: `token=${token}` },
+    method: 'POST',
+  })
+  if (!response.ok) {
+    throw new Error(`The test account could not be added: ${response.status} ${await response.text()}`)
+  }
+  return user
+}
+
+export const test = base.extend<{ adminUser: User; user: User }>({
+  adminUser: [
+    async ({ baseURL }, use) => {
+      await use(await addAccount(baseURL, 'admin'))
+    },
+    { scope: 'test' },
+  ],
   user: [
     async ({ baseURL }, use) => {
-      const user = {
-        password: nanoid(),
-        username: nanoid(),
-      }
-
-      const token = await getAdminToken(baseURL)
-      const response = await fetch(new URL('api/v1/users', baseURL), {
-        body: form({ ...user, libraryMode: '0' }),
-        headers: { Cookie: `token=${token}` },
-        method: 'POST',
-      })
-      if (!response.ok) {
-        throw new Error(`The test account could not be added: ${response.status} ${await response.text()}`)
-      }
-
-      await use(user)
+      await use(await addAccount(baseURL, 'contributor'))
     },
     { scope: 'test' },
   ],

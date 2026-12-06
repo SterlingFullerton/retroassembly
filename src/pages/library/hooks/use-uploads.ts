@@ -39,8 +39,10 @@ export function useUploads() {
     }))
     await refresh()
     // Only for an upload that all went through: one with failures says so instead (see the upload badge)
+    // Not waited for: it lasts seconds, longer on a busy device, and the upload's dialog closes once the upload is done
     if (result.succeeded.length > 0 && result.failed.length === 0) {
-      await confetti({ disableForReducedMotion: true, particleCount: 150, spread: 180 })
+      // oxlint-disable-next-line typescript/no-floating-promises -- only a decoration, which never fails
+      confetti({ disableForReducedMotion: true, particleCount: 150, spread: 180 })
     }
     return result
   }

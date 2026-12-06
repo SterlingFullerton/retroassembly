@@ -1,4 +1,5 @@
 import { expect, mergeTests } from '@playwright/test'
+import fs from 'fs-extra'
 import { test as pagesTest } from '../fixtures/pages.ts'
 import { test as romsTest } from '../fixtures/roms.ts'
 import { test as userTest } from '../fixtures/user.ts'
@@ -12,18 +13,24 @@ test('upload roms', async ({ page, pages: { library, login }, roms, user }) => {
   await Promise.all(roms.map(({ title }) => expect(page.getByText(title)).toHaveCount(1)))
 })
 
-test('delete roms', async ({ page, pages: { library, login }, roms, user }) => {
-  await login.login(user)
-  await library.uploadROMs(roms)
+// Every account plays from the server's one library, and tests run side by side: this one deletes a game of its own,
+// so it never takes a game from under another test
+test('delete roms', async ({ adminUser, page, pages: { library, login }, roms }, testInfo) => {
+  const title = `e2edelete${Date.now()}`
+  const romPath = testInfo.outputPath(`${title}.nes`)
+  // A game no other test has: the same file would be the same game
+  await fs.outputFile(romPath, Buffer.concat([await fs.readFile(roms[0].path), Buffer.from(title)]))
 
-  const firstGame = page.locator('.game-entry').first()
-  const firstGameTitle = (await firstGame.textContent()) ?? ''
-  const firstGameName = firstGameTitle.trim().split('\n')[0].trim()
+  await login.login(adminUser)
+  await library.uploadROMs([{ path: romPath, platform: 'nes', platformName: 'NES' }])
 
-  await page.getByRole('main').getByLabel('menu').first().click()
+  const game = page.locator('.game-entry').filter({ hasText: title })
+  await expect(game).toHaveCount(1)
+  // The menu shows with the pointer over the game
+  await game.hover()
+  await game.locator('xpath=..').getByLabel('menu').click()
   await page.getByText('delete the rom').click()
   await page.getByRole('button').getByText('delete').click()
 
-  await expect(page.getByText(firstGameName)).toHaveCount(0)
-  await expect(page.locator('.game-entry')).toHaveCount(roms.length - 1)
+  await expect(game).toHaveCount(0)
 })
