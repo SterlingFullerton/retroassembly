@@ -775,3 +775,40 @@ export async function switchDisc(emulator: Nostalgist, from: number, to: number)
   options.multiDiscIndex ??= from
   await emulator.switchDisc(to)
 }
+
+// Whether RetroArch said it couldn't open the game it was started with, by emulator. It carries on all the same, showing
+// its own menu where the game would be
+const contentLoads = new WeakMap<Nostalgist, { failed: boolean; listener?: () => void }>()
+
+/**
+ * Listens to what RetroArch logs as a game is started, for it saying the game's file couldn't be opened: a file cut
+ * short, of the wrong kind, or one the emulator doesn't take. `onLog` is given to Nostalgist as the emulator is got
+ * ready, and `attach` names the emulator once there is one
+ */
+export function watchContentLoad() {
+  const load: { failed: boolean; listener?: () => void } = { failed: false }
+  return {
+    attach(emulator: Nostalgist) {
+      contentLoads.set(emulator, load)
+    },
+    onLog({ message }: { message: string }) {
+      if (!load.failed && message.includes('Failed to load content')) {
+        load.failed = true
+        load.listener?.()
+      }
+    },
+  }
+}
+
+/** Whether the emulator has said it couldn't open its game */
+export function failedToOpenGame(emulator: Nostalgist) {
+  return contentLoads.get(emulator)?.failed ?? false
+}
+
+/** Calls `listener` if the emulator says later that it couldn't open its game */
+export function onFailedToOpenGame(emulator: Nostalgist, listener: () => void) {
+  const load = contentLoads.get(emulator)
+  if (load) {
+    load.listener = listener
+  }
+}

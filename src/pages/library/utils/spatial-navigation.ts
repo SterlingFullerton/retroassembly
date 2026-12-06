@@ -380,12 +380,17 @@ function scrollToEdge(from: Element, direction: Direction) {
   }
 }
 
+/** Whether an element is drawn at all: one hidden, such as a link shown only on a phone, can't take the focus */
+function isShown(element: Element) {
+  return element.getClientRects().length > 0
+}
+
 export function resetFocus({ force }: { force?: boolean } = {}) {
   // In a dialog, its first control
   const dialog = openDialog()
   if (dialog) {
     if (!isNavigable(document.activeElement) || !dialog.contains(document.activeElement)) {
-      focus([...dialog.querySelectorAll(navigableSelector)].find((element) => isNavigable(element)))
+      focus([...dialog.querySelectorAll(navigableSelector)].find((element) => isNavigable(element) && isShown(element)))
     }
     return
   }
@@ -394,7 +399,10 @@ export function resetFocus({ force }: { force?: boolean } = {}) {
     // list, then anything in the page, such as the first console on the Consoles page, then where you are in the sidebar
     const selectors = ['.launch-button', '.game-entry', `main ${navigableSelector}`, '.sidebar-link.active']
     for (const selector of selectors) {
-      const element = [...document.querySelectorAll(selector)].find((candidate) => isNavigable(candidate))
+      // The first that's drawn: one that isn't would take the place of the rest and leave the focus where it was
+      const element = [...document.querySelectorAll(selector)].find(
+        (candidate) => isNavigable(candidate) && isShown(candidate),
+      )
       if (element) {
         focus(element)
         return

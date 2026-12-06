@@ -10,17 +10,19 @@ import { resolveConsole } from '#@/consoles/registry.ts'
 import { goesFullscreen } from '#@/constants/preference.ts'
 import {
   closeAudioContexts,
+  failedToOpenGame,
   ignorePageFullscreen,
-  pauseOutright,
   installGame,
   installSystemFiles,
   nudge,
+  onFailedToOpenGame,
+  pauseOutright,
   readGameSave,
-  readLinkedGameSave,
   readGameSaveFolder,
+  readLinkedGameSave,
+  readShaderCache,
   replaceAutoState,
   restoreGameSave,
-  readShaderCache,
   restoreGameSaveFolder,
   restoreShaderCache,
   setDualShockController,
@@ -28,6 +30,7 @@ import {
   startWithoutCamera,
   switchDisc,
   takeState,
+  watchContentLoad,
 } from '#@/emulator/adapter.ts'
 import { getTunedSettings, getTuneSteps } from '#@/emulator/auto-tune.ts'
 import {
@@ -495,10 +498,20 @@ export function useEmulatorSessionController({
       // RetroArch is woken at every refresh of the screen, and the emulator's frames are paced by the clock to 60 a
       // second whatever its refresh rate (see the Nostalgist patch): waiting for every nth refresh only suits rates
       // that are a multiple of 60
+      const contentLoad = watchContentLoad()
       const prepared = await Nostalgist.prepare({
         ...options,
-        retroarchConfig: { ...options.retroarchConfig, video_swap_interval: 1 },
+        onLog: contentLoad.onLog,
+        retroarchConfig: {
+          ...options.retroarchConfig,
+          // Only what RetroArch and the emulator call errors is logged, which is how a game that can't be opened is heard
+          frontend_log_level: 3,
+          libretro_log_level: 3,
+          log_verbosity: true,
+          video_swap_interval: 1,
+        },
       })
+      contentLoad.attach(prepared)
       setLaunchedShader(prepared, options.shader || '')
       // Ready only after the player left the game, or its settings changed: let go, rather than kept for as long as the
       // tab is open
@@ -846,6 +859,9 @@ export function useEmulatorSessionController({
     return attemptAsync(() => keepLinkedSave(rom.id, content, linkedLike.current)).then(noop)
   }
 
+  // Said under the game's buttons, as the reason it couldn't start
+  const unopenedGame = "The emulator couldn't open this game's file"
+
   /**
    * Starts the launched game. One that can't start (a BIOS it won't take, a broken file, no memory left) is put away
    * as an exit would, and the failure said with the game's buttons, rather than left as a black screen with no way out
@@ -859,8 +875,25 @@ export function useEmulatorSessionController({
       if (!canDrawGames()) {
         throw new Error('This browser has WebGL turned off or unavailable')
       }
+      // RetroArch runs on with its own menu when it can't open the game's file: that's a game that couldn't start
+      // Said while it starts, it's dealt with once the start is over, just below; said after, it's dealt with then
+      let started = false
+      onFailedToOpenGame(launchedEmulator, () => {
+        if (started && ['paused', 'running'].includes(launchedEmulator.getStatus())) {
+          // oxlint-disable-next-line typescript/no-floating-promises -- it answers for its own failures
+          abandon(launchedEmulator, new Error(unopenedGame))
+        }
+      })
       await startGame(launchedEmulator)
+      started = true
+      if (failedToOpenGame(launchedEmulator)) {
+        await abandon(launchedEmulator, new Error(unopenedGame))
+      }
     } catch (error) {
+      if (failedToOpenGame(launchedEmulator)) {
+        await abandon(launchedEmulator, new Error(unopenedGame))
+        return
+      }
       // Running all the same: only something after the start failed, such as loading the save to continue from
       if (['paused', 'running'].includes(launchedEmulator.getStatus())) {
         return

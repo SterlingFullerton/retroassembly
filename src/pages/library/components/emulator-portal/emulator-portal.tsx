@@ -1,8 +1,9 @@
-import { useEffect, useLayoutEffect } from 'react'
-import { NavigationType, useBlocker, useNavigation } from 'react-router'
+import { useEffect, useEffectEvent, useLayoutEffect } from 'react'
+import { useNavigation } from 'react-router'
 import { RadixThemePortal } from '#@/pages/components/radix-theme-portal.tsx'
 import { useEmulatorLaunched } from '#@/pages/library/atoms.ts'
 import { useSession } from '#@/pages/library/components/emulator-portal/emulator-session-provider.tsx'
+import { holdBack } from '#@/pages/library/hooks/use-cross-origin-isolated-navigation.ts'
 import { GameAnimatePresence } from './game-animate-presence.tsx'
 import { GameOverlay } from './game-overlay/game-overlay.tsx'
 import { useGameOverlay } from './hooks/use-game-overlay.ts'
@@ -15,14 +16,15 @@ export function EmulatorPortal() {
 
   // While a game runs, the browser's Back (or Forward) opens the menu's ways to exit instead of leaving the game, and
   // closing or reloading the tab asks first: either could end the game, and everyone's playing it with you, unsaved
-  const blocker = useBlocker(({ historyAction }) => launched && historyAction === NavigationType.Pop)
+  const askToExit = useEffectEvent(() => {
+    // oxlint-disable-next-line typescript/no-floating-promises -- it answers for its own failures
+    showExit()
+  })
   useEffect(() => {
-    if (blocker.state === 'blocked') {
-      blocker.reset()
-      // oxlint-disable-next-line typescript/no-floating-promises -- it answers for its own failures
-      showExit()
+    if (launched) {
+      return holdBack(() => askToExit())
     }
-  }, [blocker, showExit])
+  }, [launched])
   useEffect(() => {
     if (!launched) {
       return

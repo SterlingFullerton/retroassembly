@@ -1,6 +1,6 @@
 import confetti from 'canvas-confetti'
 import { clsx } from 'clsx'
-import { useOptimistic, useTransition } from 'react'
+import { useOptimistic, useState, useTransition } from 'react'
 import { useTranslation } from 'react-i18next'
 import useSWRMutation from 'swr/mutation'
 import { client } from '#@/api/client.ts'
@@ -44,8 +44,12 @@ export function FavoriteButton({ rom, variant }: Readonly<FavoriteButtonProps>) 
   const refresh = useLibraryRefresh()
   const notify = useNotice()
   const [isPending, startTransition] = useTransition()
+  // What was last saved from here, and what the game said then. A game in one of Home's rows of picks is not fetched
+  // again after the change, so it goes on saying what it did: what was saved stands until the game says otherwise
+  const [saved, setSaved] = useState<{ from: boolean; value: boolean }>()
+  const isFavorite = saved && saved.from === rom.isFavorite ? saved.value : rom.isFavorite
   const [optimisticIsFavorite, setOptimisticIsFavorite] = useOptimistic(
-    rom.isFavorite,
+    isFavorite,
     (_, nextState: boolean) => nextState,
   )
 
@@ -71,11 +75,12 @@ export function FavoriteButton({ rom, variant }: Readonly<FavoriteButtonProps>) 
       setOptimisticIsFavorite(nextFavorite)
       // A failure is said, and the heart goes back to what it was once this ends
       try {
-        await (rom.isFavorite ? remove() : add())
+        await (isFavorite ? remove() : add())
       } catch {
         notify(t('error.favoriteFailed'))
         return
       }
+      setSaved({ from: rom.isFavorite, value: nextFavorite })
       await refresh()
     })
   }

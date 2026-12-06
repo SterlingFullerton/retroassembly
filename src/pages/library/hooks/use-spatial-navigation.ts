@@ -111,7 +111,8 @@ export function useSpatialNavigation() {
 
   // keyboard navigation
   const handleKeydown = useEffectEvent(async (event: KeyboardEvent) => {
-    if (isPaused()) {
+    // With Command, Control or Alt held it's the browser's own shortcut (back, forward, undo, cut), not a move here
+    if (isPaused() || event.metaKey || event.ctrlKey || event.altKey) {
       return
     }
     // An open menu, such as Sort's, takes the arrows and Enter itself; the back key closes it, as Escape does
@@ -156,6 +157,10 @@ export function useSpatialNavigation() {
       // With Shift, a jump: to the next part of the page, or the end of the row
       await (event.shiftKey ? jump(direction) : move(direction))
     } else if (keyName === inputMapping.confirmKey || keyName === 'enter' || keyName === 'space') {
+      // With nothing chosen, Space scrolls the page as it does anywhere
+      if (keyName === 'space' && (!document.activeElement || document.activeElement === document.body)) {
+        return
+      }
       event.preventDefault()
       click(document.activeElement)
     } else if (keyName === inputMapping.cancelKey || keyName === 'backspace') {
@@ -173,6 +178,9 @@ export function useSpatialNavigation() {
     const arrows = new Set(['ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowUp'])
     if (
       !isPaused() &&
+      !event.metaKey &&
+      !event.ctrlKey &&
+      !event.altKey &&
       arrows.has(event.key) &&
       !isTypingIn(event.target) &&
       isArrowForMoving(event.target, event.key)
