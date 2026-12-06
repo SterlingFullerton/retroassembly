@@ -172,6 +172,7 @@
   "emulator.loadExternalState": "Načíst externí stav",
   "emulator.externalStateLoaded": "Načteno ze souboru.",
   "emulator.keepAsSnapshot": "Uložit jako snímek",
+  "emulator.machineChanged": "Restartováno na novém stroji. Místo, kde jste byli, je uloženo jako snímek.",
   "emulator.loading": "Načítání",
   "emulator.loadingStep.emulator": "Emulátor: {{loaded}} z {{total}}",
   "emulator.loadingStep.files": "Další soubory: {{loaded}} z {{total}}",

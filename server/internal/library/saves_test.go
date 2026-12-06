@@ -73,6 +73,22 @@ func TestStates(t *testing.T) {
 		t.Fatalf("%d saves and %d files, want 3 and 6", len(all), countFiles(t, scope, "states"))
 	}
 
+	// The emulator options a save was made under are kept with it and read back; a save without them has none
+	if manual.CoreOptions != nil {
+		t.Fatalf("no options were sent: %v", manual.CoreOptions)
+	}
+	withOptions, err := CreateState(ctx, scope, NewState{Core: "fceumm", CoreOptions: map[string]string{"fceumm_region": "PAL"}, Rom: "rom1", State: strings.NewReader("s"), Thumbnail: strings.NewReader("t"), Type: "manual"})
+	if err != nil || withOptions.CoreOptions["fceumm_region"] != "PAL" {
+		t.Fatalf("create with options: %+v, %v", withOptions, err)
+	}
+	listed, _ := GetStates(ctx, scope, StatesQuery{Rom: "rom1", Type: "manual"})
+	if len(listed) != 2 || listed[0].CoreOptions["fceumm_region"] != "PAL" || listed[1].CoreOptions != nil {
+		t.Fatalf("options read back: %+v", listed)
+	}
+	if err := DeleteState(ctx, scope, withOptions.ID); err != nil {
+		t.Fatal(err)
+	}
+
 	var known *failure.Error
 	stranger := scope
 	stranger.User = &auth.User{ID: "stranger"}

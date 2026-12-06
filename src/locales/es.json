@@ -169,6 +169,7 @@
   "emulator.loadExternalState": "Cargar un estado externo",
   "emulator.externalStateLoaded": "Cargado desde el archivo.",
   "emulator.keepAsSnapshot": "Guardar como instantánea",
+  "emulator.machineChanged": "Reiniciado en la nueva máquina. Tu progreso se guardó como instantánea.",
   "emulator.loading": "Cargando",
   "emulator.loadingStep.emulator": "Emulador: {{loaded}} de {{total}}",
   "emulator.loadingStep.files": "Archivos extra: {{loaded}} de {{total}}",

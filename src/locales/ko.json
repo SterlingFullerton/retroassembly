@@ -169,6 +169,7 @@
   "emulator.loadExternalState": "외부 상태 불러오기",
   "emulator.externalStateLoaded": "파일에서 불러왔습니다.",
   "emulator.keepAsSnapshot": "스냅샷으로 보관",
+  "emulator.machineChanged": "새 기기로 다시 시작했습니다. 진행 상태는 스냅샷으로 보관됩니다.",
   "emulator.loading": "불러오는 중",
   "emulator.loadingStep.emulator": "에뮬레이터: {{loaded}} / {{total}}",
   "emulator.loadingStep.files": "추가 파일: {{loaded}} / {{total}}",

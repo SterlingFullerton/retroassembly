@@ -211,6 +211,8 @@ export const stateTable = sqliteTable(
     // An id the browser gives a save, so a save uploaded again after a dropped connection is stored only once
     clientId: text(),
     core: text().notNull(),
+    // The emulator options that decide which machine is emulated, as JSON, as they were when it was saved
+    coreOptions: text(),
     // The disc in the drive when it was saved, for a game on several discs
     disc: integer(),
     platform: text().notNull(),

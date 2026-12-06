@@ -15,7 +15,7 @@ const captureTimeoutMs = 15_000
 
 export function useGameStates() {
   const rom = useRom()
-  const { core, currentDisc, emulator, launchProfile } = useSession()
+  const { core, currentDisc, emulator, launchProfile, machineOptions } = useSession()
   const [showGameOverlay] = useShowGameOverlayContent()
 
   const {
@@ -56,7 +56,14 @@ export function useGameStates() {
         return await captureState(emulator, { canvasThumbnail })
       }
       const captured = await withTimeout(capture(), captureTimeoutMs, 'Taking the snapshot took too long')
-      await saveQueue.save({ core, disc: currentDisc, rom: rom.id, type: 'manual', ...captured })
+      await saveQueue.save({
+        core,
+        coreOptions: machineOptions,
+        disc: currentDisc,
+        rom: rom.id,
+        type: 'manual',
+        ...captured,
+      })
       await Promise.all([reloadStates(), reloadAutoStates()])
     },
   )
@@ -66,7 +73,14 @@ export function useGameStates() {
       throw new Error('invalid emulator or core or rom')
     }
     const captured = await captureState(emulator, { canvasThumbnail: launchProfile.canvasThumbnail })
-    await saveQueue.save({ core, disc: currentDisc, rom: rom.id, type: 'auto', ...captured })
+    await saveQueue.save({
+      core,
+      coreOptions: machineOptions,
+      disc: currentDisc,
+      rom: rom.id,
+      type: 'auto',
+      ...captured,
+    })
     await reloadAutoStates()
   })
 

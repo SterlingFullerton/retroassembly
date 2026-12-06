@@ -3,6 +3,7 @@ package library
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -19,38 +20,47 @@ import (
 // State is a save state (a snapshot of a game while it runs) and its thumbnail, as the API answers it, in the order of
 // the Node server's columns
 type State struct {
-	ClientID        *string     `json:"clientId"`
-	Core            string      `json:"core"`
-	Disc            *int64      `json:"disc"`
-	Platform        string      `json:"platform"`
-	RomID           string      `json:"romId"`
-	ThumbnailFileID string      `json:"thumbnailFileId"`
-	Type            string      `json:"type"`
-	CreatedAt       auth.JSTime `json:"createdAt"`
-	ID              string      `json:"id"`
-	Status          int         `json:"status"`
-	UpdatedAt       auth.JSTime `json:"updatedAt"`
-	FileID          string      `json:"fileId"`
-	UserID          string      `json:"userId"`
+	ClientID *string `json:"clientId"`
+	Core     string  `json:"core"`
+	// The emulator options that decide which machine is emulated, as they were when the save was made; none for a
+	// save made before they were kept
+	CoreOptions     map[string]string `json:"coreOptions"`
+	Disc            *int64            `json:"disc"`
+	Platform        string            `json:"platform"`
+	RomID           string            `json:"romId"`
+	ThumbnailFileID string            `json:"thumbnailFileId"`
+	Type            string            `json:"type"`
+	CreatedAt       auth.JSTime       `json:"createdAt"`
+	ID              string            `json:"id"`
+	Status          int               `json:"status"`
+	UpdatedAt       auth.JSTime       `json:"updatedAt"`
+	FileID          string            `json:"fileId"`
+	UserID          string            `json:"userId"`
 }
 
-const stateColumns = `client_id, core, disc, platform, rom_id, thumbnail_file_id, type, created_at, id, status,
+const stateColumns = `client_id, core, core_options, disc, platform, rom_id, thumbnail_file_id, type, created_at, id, status,
 	updated_at, file_id, user_id`
 
 func scanState(scanner interface{ Scan(...any) error }) (*State, error) {
 	var (
-		state                State
-		clientID             sql.NullString
-		disc                 sql.NullInt64
-		createdAt, updatedAt int64
+		state                 State
+		clientID, coreOptions sql.NullString
+		disc                  sql.NullInt64
+		createdAt, updatedAt  int64
 	)
-	err := scanner.Scan(&clientID, &state.Core, &disc, &state.Platform, &state.RomID, &state.ThumbnailFileID,
+	err := scanner.Scan(&clientID, &state.Core, &coreOptions, &disc, &state.Platform, &state.RomID, &state.ThumbnailFileID,
 		&state.Type, &createdAt, &state.ID, &state.Status, &updatedAt, &state.FileID, &state.UserID)
 	if err != nil {
 		return nil, err
 	}
 	if clientID.Valid {
 		state.ClientID = &clientID.String
+	}
+	if coreOptions.Valid {
+		// Only ever written by CreateState; one that can't be read is treated as not kept
+		if json.Unmarshal([]byte(coreOptions.String), &state.CoreOptions) != nil {
+			state.CoreOptions = nil
+		}
 	}
 	if disc.Valid {
 		state.Disc = &disc.Int64
@@ -110,8 +120,10 @@ type NewState struct {
 	// The browser's id for this save; a save already stored under it isn't stored again
 	ClientID *string
 	Core     string
-	Disc     *int64
-	Rom      string
+	// The emulator options that decide which machine is emulated, when the browser sent them
+	CoreOptions map[string]string
+	Disc        *int64
+	Rom         string
 	// How long ago the browser made the save, by its own clock: a save that waited to upload keeps the time it was
 	// made, rather than becoming the newest when it arrives
 	SavedAgo time.Duration
@@ -155,11 +167,19 @@ func CreateState(ctx context.Context, scope Scope, input NewState) (*State, erro
 		return nil, err
 	}
 	now := db.Millis(savedTime(input.SavedAgo))
+	var coreOptions any
+	if len(input.CoreOptions) > 0 {
+		encoded, err := json.Marshal(input.CoreOptions)
+		if err != nil {
+			return nil, err
+		}
+		coreOptions = string(encoded)
+	}
 	state, err := scanState(scope.Database.QueryRowContext(ctx, `
-		INSERT INTO states (client_id, core, disc, file_id, platform, rom_id, thumbnail_file_id, type, user_id,
-			created_at, id, status, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING `+stateColumns,
-		input.ClientID, input.Core, input.Disc, stateFileID, rom.Platform, rom.ID, thumbnailFileID, input.Type,
+		INSERT INTO states (client_id, core, core_options, disc, file_id, platform, rom_id, thumbnail_file_id, type,
+			user_id, created_at, id, status, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING `+stateColumns,
+		input.ClientID, input.Core, coreOptions, input.Disc, stateFileID, rom.Platform, rom.ID, thumbnailFileID, input.Type,
 		scope.User.ID, now, ids.New(), db.StatusNormal, now))
 	if err != nil {
 		// The same save arrived twice at once and the other copy was stored first: keep that one

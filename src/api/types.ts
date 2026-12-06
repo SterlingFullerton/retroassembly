@@ -21,7 +21,10 @@ export type Json<T> = T extends Date
       : T
 
 export type RomRow = Json<typeof romTable.$inferSelect>
-export type State = Json<typeof stateTable.$inferSelect>
+// Its emulator options are kept as JSON and answered as what they are
+export type State = Omit<Json<typeof stateTable.$inferSelect>, 'coreOptions'> & {
+  coreOptions: null | Record<string, string>
+}
 export type GameSave = Json<typeof gameSaveTable.$inferSelect>
 export type Favorite = Json<typeof favoriteTable.$inferSelect>
 export type LaunchRecord = Json<typeof launchRecordTable.$inferSelect>

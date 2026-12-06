@@ -1,6 +1,7 @@
 package web
 
 import (
+	"encoding/json"
 	"net/http"
 	"time"
 
@@ -59,6 +60,32 @@ func (s *Server) knownCore(w http.ResponseWriter, core string) bool {
 	return true
 }
 
+// The most emulator options kept with a save, and the longest a name or value of one may be: far more than any
+// emulator's options that decide its machine
+const (
+	maxSavedCoreOptions      = 32
+	maxSavedCoreOptionLength = 128
+)
+
+// readCoreOptions is the emulator options sent with a save, a JSON object of names to values, or nil when it's
+// anything else
+func readCoreOptions(value any) map[string]string {
+	text, ok := value.(string)
+	if !ok || len(text) > maxSavedCoreOptions*maxSavedCoreOptionLength*3 {
+		return nil
+	}
+	var options map[string]string
+	if json.Unmarshal([]byte(text), &options) != nil || len(options) == 0 || len(options) > maxSavedCoreOptions {
+		return nil
+	}
+	for name, option := range options {
+		if name == "" || len(name) > maxSavedCoreOptionLength || len(option) > maxSavedCoreOptionLength {
+			return nil
+		}
+	}
+	return options
+}
+
 func (s *Server) createState(w http.ResponseWriter, r *http.Request, scope library.Scope) {
 	if !parseFormHolding(w, r, fileBodyLimit, saveFormMemory) {
 		return
@@ -72,6 +99,10 @@ func (s *Server) createState(w http.ResponseWriter, r *http.Request, scope libra
 	}
 	coreValue, corePresent := field(values, "core")
 	input.Core = check.String("core", coreValue, corePresent, 0)
+	// Kept when they can be read; a save is never refused over them
+	if value, present := field(values, "coreOptions"); present {
+		input.CoreOptions = readCoreOptions(value)
+	}
 	discValue, discPresent := field(values, "disc")
 	if disc, ok := check.OptionalInt("disc", discValue, discPresent, 1); ok {
 		input.Disc = &disc

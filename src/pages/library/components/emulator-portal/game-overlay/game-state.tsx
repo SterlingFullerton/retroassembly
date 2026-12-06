@@ -22,20 +22,17 @@ export function GameState({
   const notify = useNotice()
   const { preference } = usePreference()
   const { hide, setIsPending } = useGameOverlay()
-  const { core, discs, emulator, switchToDisc } = useSession()
+  const { core, discs, loadSnapshot } = useSession()
   const rom = useRom()
   const [loaded, setLoaded] = useState(false)
   const [errored, setErrored] = useState(false)
   const { isMutating, trigger: loadState } = useSWRMutation(
     getFileUrl(state.fileId),
-    // A save of a game on several discs is loaded with its disc in the drive
-    async (url) => {
-      if (state.disc && discs.length > 1) {
-        await switchToDisc(state.disc)
-      }
-      await emulator?.loadState(url)
+    // On the machine it was made on, and with its disc in the drive
+    async () => {
+      await loadSnapshot(state)
     },
-    { onSuccess: hide },
+    { onSuccess: () => hide() },
   )
 
   const loadable = core === state.core

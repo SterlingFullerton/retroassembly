@@ -8,6 +8,8 @@ import { shrinkThumbnail } from './thumbnail.ts'
 /** A save state: a snapshot of the whole emulator */
 export interface QueuedStateSave {
   core: string
+  /** The emulator options that decide the machine it was made on (see machine-options.ts) */
+  coreOptions?: Record<string, string>
   /** The disc in the drive, for a game on several discs */
   disc?: number
   id: string
@@ -145,10 +147,20 @@ async function postSave(save: QueuedSave) {
     const { core, file, fileType, id, rom } = save
     return await client.game_saves.$post({ form: { clientId: id, core, file, fileType, rom, savedAgo } })
   }
-  const { core, disc, id, rom, state, type } = save
+  const { core, coreOptions, disc, id, rom, state, type } = save
   // Made small as it's sent, so one kept waiting from before is too
   const thumbnail = await shrinkThumbnail(save.thumbnail)
-  const form = { clientId: id, core, rom, savedAgo, state, thumbnail, type, ...(disc ? { disc: String(disc) } : {}) }
+  const form = {
+    clientId: id,
+    core,
+    rom,
+    savedAgo,
+    state,
+    thumbnail,
+    type,
+    ...(coreOptions ? { coreOptions: JSON.stringify(coreOptions) } : {}),
+    ...(disc ? { disc: String(disc) } : {}),
+  }
   return await client.states.$post({ form })
 }
 

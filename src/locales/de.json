@@ -169,6 +169,7 @@
   "emulator.loadExternalState": "Externen Zustand laden",
   "emulator.externalStateLoaded": "Aus der Datei geladen.",
   "emulator.keepAsSnapshot": "Als Snapshot behalten",
+  "emulator.machineChanged": "Auf dem neuen System neu gestartet. Der bisherige Stand ist als Snapshot gesichert.",
   "emulator.loading": "Wird geladen",
   "emulator.loadingStep.emulator": "Emulator: {{loaded}} von {{total}}",
   "emulator.loadingStep.files": "Zusatzdateien: {{loaded}} von {{total}}",

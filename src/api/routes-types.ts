@@ -209,6 +209,8 @@ export interface ApiRoutes {
         form: {
           clientId?: string
           core: string
+          /** The emulator options that decide the machine it was made on, as JSON */
+          coreOptions?: string
           disc?: string
           rom: string
           savedAgo?: string

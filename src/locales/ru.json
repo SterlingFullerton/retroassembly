@@ -175,6 +175,7 @@
   "emulator.loadExternalState": "Загрузить внешнее состояние",
   "emulator.externalStateLoaded": "Загружено из файла.",
   "emulator.keepAsSnapshot": "Сохранить как снимок",
+  "emulator.machineChanged": "Перезапущено на новой системе. Прежнее место сохранено как снимок.",
   "emulator.loading": "Загрузка",
   "emulator.loadingStep.emulator": "Эмулятор: {{loaded}} из {{total}}",
   "emulator.loadingStep.files": "Доп. файлы: {{loaded}} из {{total}}",

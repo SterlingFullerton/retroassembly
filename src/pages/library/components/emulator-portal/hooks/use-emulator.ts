@@ -55,6 +55,12 @@ import {
   stopLinkedConsoles,
 } from '#@/emulator/linked-ds/linked-consoles.ts'
 import { keepLinkedSave, type LinkedSave, loadLinkedSave } from '#@/emulator/linked-ds/own-save.ts'
+import {
+  getMachineOptions,
+  getSnapshotMachine,
+  isSameMachine,
+  type MachineOptions,
+} from '#@/emulator/machine-options.ts'
 import { connectOnScreenGamepad, disconnectOnScreenGamepad } from '#@/emulator/on-screen-gamepad.ts'
 import { rebindSharing, startSharing } from '#@/emulator/play-together-session.ts'
 import { defaultRetroarchConfig } from '#@/emulator/retroarch-defaults.ts'
@@ -100,6 +106,9 @@ type NostalgistOption = Parameters<typeof Nostalgist.prepare>[0]
 const preparations = new Map<string, Promise<Nostalgist | undefined>>()
 
 /** Shuts down an emulator that was got ready and never launched, so its memory is let go */
+// The machine each emulator got ready emulates (see machine-options.ts), which its snapshots are kept with
+const machines = new WeakMap<Nostalgist, MachineOptions | undefined>()
+
 function discard(emulator: Nostalgist | undefined) {
   if (emulator?.getStatus() !== 'initial') {
     return
@@ -179,6 +188,8 @@ function hasAnalogStickOnScreen() {
 export interface ChosenState {
   /** The snapshot itself, for one taken in memory to restart the game where it was (see restartInPlace) */
   content?: Uint8Array
+  /** The emulator options kept with it: the machine it's loaded on */
+  coreOptions?: null | Record<string, string>
   disc?: null | number
   /** The snapshot's file, for one kept on the server */
   fileId?: string
@@ -215,6 +226,10 @@ export function useEmulatorSessionController({
   // A snapshot other than the newest, picked on the game's page to continue from, for a game on several discs: loaded
   // once the game has started and its disc is in
   const chosenStateRef = useRef<ChosenState | undefined>(undefined)
+  // The machine of the snapshot being played from, where this device's emulator options would make another: the game
+  // runs on it until one is started that doesn't need it. Loaded on another machine, a snapshot can hang the emulator
+  const [forcedMachine, setForcedMachine] = useState<MachineOptions>()
+  const forcedMachineRef = useRef<MachineOptions | undefined>(undefined)
   // The game's own save as this page last knew it: put back at launch, or read out while playing. `from` is the server's
   // save it came from, so a newer one from another device is fetched instead. The session is one game's, with one
   // emulator (see EmulatorSessionProvider), so it's never another game's save
@@ -430,6 +445,7 @@ export function useEmulatorSessionController({
       retroarchCoreConfig: {
         ...preference.emulator.core[core],
         ...tuned.coreOptions,
+        ...forcedMachine,
         ...(linkedPlan ? linkedCoreOptions : {}),
       },
       ...(linkedPlan ? { emscriptenModule: getHostModuleOptions() } : {}),
@@ -459,6 +475,7 @@ export function useEmulatorSessionController({
       download,
       tuned,
       linkedPlan,
+      forcedMachine,
     ],
   )
 
@@ -522,6 +539,7 @@ export function useEmulatorSessionController({
         },
       })
       contentLoad.attach(prepared)
+      machines.set(prepared, getMachineOptions(core, options.retroarchCoreConfig))
       setLaunchedShader(prepared, options.shader || '')
       // Ready only after the player left the game, or its settings changed: let go, rather than kept for as long as the
       // tab is open
@@ -691,8 +709,9 @@ export function useEmulatorSessionController({
     try {
       // Nothing is downloaded until now, unless the player reached for the button first
       const emulatorFiles = getEmulatorFiles()
+      const anew = (await takeMachineOf(from, withState)) || fresh
       // A restart in place gets an emulator ready afresh: the one this render holds is the one just shut down
-      emulator = fresh ? await prepareOnce() : (data ?? (await prepareOnce()))
+      emulator = anew ? await prepareOnce() : (data ?? (await prepareOnce()))
       if (!emulator || !rom) {
         // Couldn't be got ready: said with the game's buttons, with Retry
         await leaveFullscreen(enteringFullscreen)
@@ -719,6 +738,40 @@ export function useEmulatorSessionController({
     // Only a note that the game was played: failing to make it doesn't fail a game that has started
     await attemptAsync(() => client.launch_records.$post({ form: { core, rom: rom.id } }))
     return emulator
+  }
+
+  /**
+   * Has the game run on the machine of the snapshot it's launched from, where this device's emulator options would
+   * make another, and on this device's own otherwise. True when that changes what was got ready, which is then let go
+   */
+  async function takeMachineOf(from: ChosenState | undefined, withState: boolean | undefined) {
+    // A snapshot taken in memory is of the machine running, and a linked game always starts afresh
+    if (from?.content || linkedPlan) {
+      return false
+    }
+    const snapshot = from ?? (withState ? state : undefined)
+    const wanted = getSnapshotMachine(core, snapshot?.coreOptions)
+    const own = getMachineOptions(core, { ...preference.emulator.core[core], ...tuned.coreOptions })
+    const forced = wanted && !isSameMachine(wanted, own) ? wanted : undefined
+    if (isSameMachine(forced, forcedMachineRef.current)) {
+      return false
+    }
+    forcedMachineRef.current = forced
+    const before = optionsRef.current
+    setForcedMachine(forced)
+    // The emulator is got ready with the options as the page has them, once it has them
+    for (let waited = 0; optionsRef.current === before && waited < 2000; waited += 20) {
+      await delay(20)
+    }
+    // One got ready for the other machine, or still being got ready for it, is let go
+    const pending = preparations.get(preparedKey)
+    if (pending) {
+      const [, stale] = await attemptAsync(() => pending)
+      discard(stale ?? undefined)
+    }
+    discard(data)
+    await forget(preparedKey)
+    return true
   }
 
   /** Puts in place what the game launches with: the snapshot it continues from, its files and its own save */
@@ -923,7 +976,7 @@ export function useEmulatorSessionController({
    * emulator shut down and got ready afresh with `applySettings` applied, and the game started from that state. The
    * game's screen stays up throughout, and fullscreen with it
    */
-  async function restartInPlace(applySettings: () => Promise<void>) {
+  async function restartInPlace(applySettings?: () => Promise<void>, snapshot?: ChosenState) {
     const running = emulator
     if (!running || !['paused', 'running'].includes(running.getStatus()) || exitingRef.current) {
       return
@@ -933,7 +986,9 @@ export function useEmulatorSessionController({
     try {
       const taken = await takeState(running)
       const disc = currentDisc
-      const from: ChosenState = { content: new Uint8Array(await taken.state.arrayBuffer()), disc }
+      const machine = machines.get(running)
+      // Back where it was, or from a snapshot of another machine picked in the pause menu (see loadSnapshot)
+      const from: ChosenState = snapshot ?? { content: new Uint8Array(await taken.state.arrayBuffer()), disc }
       keepShaders()
       await keepGameSave()
       try {
@@ -951,24 +1006,43 @@ export function useEmulatorSessionController({
         await forget(launchedKey.current)
         launchedKey.current = undefined
       }
-      const before = optionsRef.current
-      await applySettings()
-      // The next emulator is got ready with the settings as the page has them, once it has them
-      for (let waited = 0; optionsRef.current === before && waited < 2000; waited += 50) {
-        await delay(50)
+      if (applySettings) {
+        const before = optionsRef.current
+        await applySettings()
+        // The next emulator is got ready with the settings as the page has them, once it has them
+        for (let waited = 0; optionsRef.current === before && waited < 2000; waited += 50) {
+          await delay(50)
+        }
       }
+      // Settings that change the machine emulated start the game from its beginning: where it was is a snapshot of the
+      // machine before, which the new one can't take up, so it's kept as a snapshot instead
+      const machineChanged =
+        !snapshot && !isSameMachine(getMachineOptions(core, optionsRef.current.retroarchCoreConfig), machine)
       let restarted: Nostalgist | undefined
       let failure: unknown
       try {
-        restarted = await launch({ fresh: true, from })
+        restarted = await launch({
+          fresh: true,
+          from: machineChanged ? undefined : from,
+          // The newest snapshot is the one put in place as the game boots
+          withState: Boolean(snapshot?.fileId) && snapshot?.fileId === state?.fileId,
+        })
       } catch (error) {
         failure = error
+      }
+      if (machineChanged && restarted) {
+        await attemptAsync(() =>
+          saveQueue.save({ core, coreOptions: machine, disc, rom: rom.id, type: 'auto', ...taken }),
+        )
+        notify(t('emulator.machineChanged'), { tone: 'info' })
       }
       if (!restarted) {
         // Couldn't be got ready again (a download failed, or there's no memory for it). Where the game was is kept as
         // a snapshot, and the page is put back as after a game that couldn't start, with Retry: not left black, with
         // no game for the menu or Exit to act on
-        await attemptAsync(() => saveQueue.save({ core, disc, rom: rom.id, type: 'auto', ...taken }))
+        await attemptAsync(() =>
+          saveQueue.save({ core, coreOptions: machine, disc, rom: rom.id, type: 'auto', ...taken }),
+        )
         await abandon(undefined, failure)
         await attemptAsync(refresh)
         return
@@ -980,6 +1054,35 @@ export function useEmulatorSessionController({
       exitingRef.current = false
       setRestarting(false)
     }
+  }
+
+  /**
+   * Loads one of the game's snapshots into the running game. One made on another machine than the one running (see
+   * machine-options.ts) has the game restarted on its machine first: loaded as it is, it could hang the emulator
+   */
+  async function loadSnapshot(snapshot: {
+    coreOptions?: null | Record<string, string>
+    disc?: null | number
+    fileId: string
+  }) {
+    const running = emulator
+    if (!running) {
+      return
+    }
+    const wanted = getSnapshotMachine(core, snapshot.coreOptions)
+    if (wanted && !linkedPlan && !isSameMachine(wanted, machines.get(running))) {
+      await restartInPlace(undefined, {
+        coreOptions: snapshot.coreOptions,
+        disc: snapshot.disc,
+        fileId: snapshot.fileId,
+      })
+      return
+    }
+    // A save of a game on several discs is loaded with its disc in the drive
+    if (snapshot.disc && multiDisc) {
+      await switchToDisc(snapshot.disc)
+    }
+    await running.loadState(getFileUrl(snapshot.fileId))
   }
 
   /** Puts away a game that was launched but couldn't start, as exit does one that ran */
@@ -1283,6 +1386,9 @@ export function useEmulatorSessionController({
     launched,
     launchProfile,
     loadingProgress: getLoadingProgress(downloads.current.values()),
+    loadSnapshot,
+    // The machine the running game is emulated on, which its snapshots are kept with
+    machineOptions: emulator ? machines.get(emulator) : undefined,
     phase: getSessionPhase({ exiting, launched, preparing: isDownloading }),
     prepare: prepareAgain,
     restarting,

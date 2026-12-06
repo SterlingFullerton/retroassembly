@@ -169,6 +169,7 @@
   "emulator.loadExternalState": "Load a snapshot file",
   "emulator.externalStateLoaded": "Loaded from the file.",
   "emulator.keepAsSnapshot": "Keep as a snapshot",
+  "emulator.machineChanged": "Restarted on the new machine. Where you were is kept as a snapshot.",
   "emulator.loading": "Loading",
   "emulator.loadingStep.emulator": "Emulator: {{loaded}} of {{total}}",
   "emulator.loadingStep.files": "Extra files: {{loaded}} of {{total}}",

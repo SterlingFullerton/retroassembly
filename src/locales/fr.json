@@ -169,6 +169,7 @@
   "emulator.loadExternalState": "Charger un état externe",
   "emulator.externalStateLoaded": "Chargé depuis le fichier.",
   "emulator.keepAsSnapshot": "Garder comme instantané",
+  "emulator.machineChanged": "Redémarré sur la nouvelle machine. Votre progression est conservée comme instantané.",
   "emulator.loading": "Chargement",
   "emulator.loadingStep.emulator": "Émulateur : {{loaded}} sur {{total}}",
   "emulator.loadingStep.files": "Fichiers supplémentaires : {{loaded}} sur {{total}}",

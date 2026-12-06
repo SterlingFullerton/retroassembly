@@ -169,6 +169,7 @@
   "emulator.loadExternalState": "加载外部状态",
   "emulator.externalStateLoaded": "已从文件加载。",
   "emulator.keepAsSnapshot": "保留为快照",
+  "emulator.machineChanged": "已在新机型上重新启动。之前的进度已保留为快照。",
   "emulator.loading": "加载中",
   "emulator.loadingStep.emulator": "模拟器：{{loaded}} / {{total}}",
   "emulator.loadingStep.files": "附加文件：{{loaded}} / {{total}}",
