@@ -3,17 +3,16 @@ package gameinfo
 import (
 	"database/sql"
 	"log"
-	"math"
 	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"retroassembly/server/internal/config"
+	"retroassembly/server/internal/jsnum"
 	"retroassembly/server/internal/library"
 	"retroassembly/server/internal/shared"
 )
@@ -136,7 +135,7 @@ func value(raw any, kind columnKind) any {
 	case boolean:
 		n, ok := number(raw)
 		if text, isText := raw.(string); isText {
-			n, ok = jsNumber(text), true
+			n, ok = jsnum.Number(text), true
 		}
 		return ok && n == 1
 	case timestamp:
@@ -147,19 +146,6 @@ func value(raw any, kind columnKind) any {
 		return time.UnixMilli(int64(n)).UTC().Format("2006-01-02T15:04:05.000Z")
 	}
 	return raw
-}
-
-// jsNumber is JavaScript's Number() of a text, NaN for one that isn't a number
-func jsNumber(text string) float64 {
-	trimmed := jsTrim(text)
-	if trimmed == "" {
-		return 0
-	}
-	n, err := strconv.ParseFloat(trimmed, 64)
-	if err != nil || strings.ContainsAny(trimmed, "_xXpP") {
-		return math.NaN()
-	}
-	return n
 }
 
 func queryRows(database *sql.DB, columns []column, query string, arguments ...any) ([]library.Object, error) {

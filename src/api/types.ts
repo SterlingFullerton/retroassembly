@@ -146,13 +146,14 @@ export interface CommonPageData {
   consoleOrigins: string[]
   currentUser: User
   detectedLanguage: string
-  env: {
-    MAX_AUTO_STATES: string
-    MAX_ROMS: string
-    MAX_UPLOAD: string
-  }
   isLikelyDesktop: boolean
   language: string
+  /** The limits as the server reads them (MAX_AUTO_STATES, MAX_ROMS, MAX_UPLOAD); games 0 is no limit */
+  limits: {
+    autoStatesPerGame: number
+    games: number
+    uploadAtOnce: number
+  }
   preference: Preference
   title: string
 }

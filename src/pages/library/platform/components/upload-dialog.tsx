@@ -12,9 +12,9 @@ import { UploadProgress } from './upload-progress.tsx'
 
 export function UploadDialog({ platform, toggleOpen }: Readonly<{ platform: PlatformName; toggleOpen: () => void }>) {
   const { t } = useTranslation()
-  const { env } = useGlobalLoaderData()
-  const maxFiles = Math.trunc(Number(env.MAX_UPLOAD)) || 1000
-  const maxRomCount = Math.trunc(Number(env.MAX_ROMS)) || Infinity
+  const { limits } = useGlobalLoaderData()
+  const maxFiles = limits.uploadAtOnce
+  const maxRomCount = limits.games || Infinity
 
   const { getRootProps, isDragActive } = useDropzone({ onDrop })
   // The upload itself is kept by the library layout: it carries on, and shows its progress, if this dialog is closed

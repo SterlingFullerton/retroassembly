@@ -1,9 +1,11 @@
 package library
 
 import (
+	"strings"
 	"testing"
 
 	"retroassembly/server/internal/auth"
+	"retroassembly/server/internal/shared"
 )
 
 // A search's matches are kept while the games and favorites are as they were, whatever else is written meanwhile
@@ -30,5 +32,26 @@ func TestSearchMatchesKeptUntilTheLibraryChanges(t *testing.T) {
 	}
 	if again, _, err := FindSearchMatches(t.Context(), scope, narrow, "game"); err != nil || len(again) != 2 {
 		t.Errorf("found %d after a game was added, %v; want 2", len(again), err)
+	}
+}
+
+// A search is cleaned as the browser cleans it, and cut to the same length the browser uses
+func TestCleanSearch(t *testing.T) {
+	data, err := shared.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if data.SearchLength != MaxSearchLength {
+		t.Fatalf("the browser cuts searches at %d, the server at %d", data.SearchLength, MaxSearchLength)
+	}
+	for text, want := range map[string]string{
+		"  zel   lin ":                "zel lin",
+		strings.Repeat("a", 150):      strings.Repeat("a", 100),
+		strings.Repeat("a", 99) + "😀": strings.Repeat("a", 99),
+		strings.Repeat("é", 100):      strings.Repeat("é", 100),
+	} {
+		if got := CleanSearch(text); got != want {
+			t.Errorf("CleanSearch(%q) = %q, want %q", text, got, want)
+		}
 	}
 }

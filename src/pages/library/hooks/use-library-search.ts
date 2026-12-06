@@ -1,13 +1,14 @@
 import { useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { routes } from '#@/pages/routes.ts'
+import { maxSearchLength } from '#@/utils/isomorphic/search.ts'
 import { useSearchQuery } from '../components/library-layout/atoms.ts'
 
 /** The sort and order each list had before a search started there, to go back to when it's cleared */
 const sortsBeforeSearch = new Map<string, { direction: null | string; sort: null | string }>()
 
 export function normalizeSearch(text: string) {
-  return text.trim().replaceAll(/\s+/gu, ' ').slice(0, 100)
+  return text.trim().replaceAll(/\s+/gu, ' ').slice(0, maxSearchLength)
 }
 
 /** The pages a search filters: Games, Favorites, History and each console's games */

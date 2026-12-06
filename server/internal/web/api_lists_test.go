@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -147,6 +148,15 @@ func TestSearchAndPicks(t *testing.T) {
 		t.Fatalf("search on SNES: %+v", found)
 	}
 	player.expect(http.StatusBadRequest, player.get("/api/v1/roms/search"))
+	// Only spaces is no search; a search longer than the browser sends is cut as the browser cuts it, on every path
+	player.expect(http.StatusBadRequest, player.get("/api/v1/roms/search?query=%20%20"))
+	player.expect(http.StatusBadRequest, player.get("/api/v1/roms/search_counts?query=%20%20"))
+	long := url.QueryEscape("quest" + strings.Repeat(" ", 200) + strings.Repeat("x", 300))
+	player.expectJSON(http.StatusOK, &found, player.get("/api/v1/roms/search?query="+long))
+	if len(found.Roms) != 0 {
+		t.Fatalf("long search: %+v", found)
+	}
+	player.expect(http.StatusOK, player.get("/api/v1/roms/search_counts?query="+long))
 	other.expectJSON(http.StatusOK, &found, other.get("/api/v1/roms/search?query=quest"))
 	if len(found.Roms) != 1 {
 		t.Fatalf("the other player's search: %+v", found)

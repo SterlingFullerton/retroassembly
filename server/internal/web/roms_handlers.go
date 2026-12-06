@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"retroassembly/server/internal/files"
+	"retroassembly/server/internal/jsnum"
 	"retroassembly/server/internal/library"
 	"retroassembly/server/internal/preference"
 )
@@ -98,7 +99,7 @@ func (v *validation) number(name string, values map[string][]string, fallback fl
 		return fallback
 	}
 	text, _ := value.(string)
-	number := jsNumber(text)
+	number := jsnum.Number(text)
 	if math.IsNaN(number) {
 		v.issues = append(v.issues, nanIssue{
 			Expected: "number", Code: "invalid_type", Received: "NaN", Path: []string{name},

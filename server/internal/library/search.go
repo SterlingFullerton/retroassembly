@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf16"
 
 	"retroassembly/server/internal/db"
 	"retroassembly/server/internal/search"
@@ -57,6 +58,20 @@ type searchResult struct {
 }
 
 // A search being run, which other requests for it wait for
+// MaxSearchLength is the longest search, in UTF-16 code units as the browser counts them (maxSearchLength in
+// src/utils/isomorphic/search.ts, checked by a test)
+const MaxSearchLength = 100
+
+// CleanSearch is a search as the browser sends it: spaces collapsed and trimmed, and cut to MaxSearchLength. Every
+// search the server runs goes through it, so a longer one costs no more and is kept once
+func CleanSearch(text string) string {
+	text = strings.Join(strings.Fields(text), " ")
+	if units := utf16.Encode([]rune(text)); len(units) > MaxSearchLength {
+		text = strings.TrimRight(string(utf16.Decode(units[:MaxSearchLength])), " \uFFFD")
+	}
+	return text
+}
+
 type searchRun struct {
 	done    chan struct{}
 	version int64
@@ -86,6 +101,7 @@ func libraryVersion(ctx context.Context, database *sql.DB) (version int64, err e
 // searched. The quick search and a game list's search box both use it, so they find the same games in the same order.
 // The matches are shared between the requests of one search, and must not be changed
 func FindSearchMatches(ctx context.Context, scope Scope, narrow SearchScope, query string) ([]*search.Candidate, int, error) {
+	query = CleanSearch(query)
 	key := searchKey{
 		database: scope.Database, favorite: narrow.Favorite, owner: scope.LibraryOwnerID, platform: narrow.Platform,
 		platforms: strings.Join(narrow.Platforms, ","), query: query, user: scope.User.ID,

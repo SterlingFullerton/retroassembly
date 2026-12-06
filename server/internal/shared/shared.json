@@ -3695,5 +3695,6 @@
     "wonderswan",
     "wonderswancolor"
   ],
+  "searchLength": 100,
   "threadedConsoles": ["psp"]
 }

@@ -8,8 +8,9 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/url"
-	"strconv"
 	"strings"
+
+	"retroassembly/server/internal/jsnum"
 )
 
 // The issues zod reports, with their fields in zod's order, so a request the Node server refuses is refused in the same
@@ -174,14 +175,7 @@ func (v *validation) OptionalInt(name string, value any, present bool, minimum i
 		return 0, false
 	}
 	text, _ := value.(string)
-	number := 0.0
-	if trimmed := strings.TrimSpace(text); trimmed != "" {
-		parsed, err := strconv.ParseFloat(trimmed, 64)
-		if err != nil {
-			parsed = math.NaN()
-		}
-		number = parsed
-	}
+	number := jsnum.Number(text)
 	switch {
 	case math.IsNaN(number):
 		v.issues = append(v.issues, nanIssue{

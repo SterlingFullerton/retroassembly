@@ -21,11 +21,11 @@ import (
 	"sync"
 	"time"
 
-	"retroassembly/server/internal/config"
 	"retroassembly/server/internal/failure"
 	"retroassembly/server/internal/files"
 	"retroassembly/server/internal/gameinfo"
 	"retroassembly/server/internal/ids"
+	"retroassembly/server/internal/jsnum"
 	"retroassembly/server/internal/library"
 	"retroassembly/server/internal/psp"
 )
@@ -231,7 +231,7 @@ func jsTruncNumber(value any) float64 {
 	case float64:
 		return math.Trunc(v)
 	case string:
-		return math.Trunc(jsNumber(v))
+		return math.Trunc(jsnum.Number(v))
 	}
 	return math.NaN()
 }
@@ -290,15 +290,6 @@ func releaseYearOf(launchbox, libretro library.Object) any {
 	return nil
 }
 
-// maxRomCount is how many games a library may hold, Math.trunc(Number(...)) || Infinity: zero for no limit
-func maxRomCount() float64 {
-	count := jsTruncNumber(config.Get("MAX_ROMS"))
-	if math.IsNaN(count) {
-		return 0
-	}
-	return count
-}
-
 // POST /api/v1/roms: a game added to the library, as createRom adds it: looked up in the game info database, stored
 // under its digest, and, for a PSP ISO, compressed afterwards
 func (s *Server) createRom(w http.ResponseWriter, r *http.Request, scope library.Scope) {
@@ -349,14 +340,14 @@ func (s *Server) addRom(ctx context.Context, scope library.Scope, file *upload, 
 	if err := library.AssertCanWrite(scope); err != nil {
 		return nil, err
 	}
-	if limit := maxRomCount(); limit != 0 {
+	if limit := s.config.MaxRomCount; limit != 0 {
 		count, err := library.CountRoms(ctx, scope)
 		if err != nil {
 			return nil, err
 		}
-		if float64(count+1) > limit {
+		if count+1 > int64(limit) {
 			return nil, failure.New(http.StatusUnprocessableEntity,
-				scope.T("error.exceedMaxRomCount", map[string]any{"maxRomCount": strconv.FormatFloat(limit, 'f', -1, 64)}))
+				scope.T("error.exceedMaxRomCount", map[string]any{"maxRomCount": strconv.Itoa(limit)}))
 		}
 	}
 	extensions, known := s.fileExtensions[platform]

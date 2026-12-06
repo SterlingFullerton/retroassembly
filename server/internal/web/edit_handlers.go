@@ -4,50 +4,17 @@ import (
 	"math"
 	"net/http"
 	"path"
-	"strconv"
 	"strings"
 
 	"retroassembly/server/internal/i18n"
 	"retroassembly/server/internal/ids"
+	"retroassembly/server/internal/jsnum"
 	"retroassembly/server/internal/library"
 	"retroassembly/server/internal/preference"
 )
 
 // The most players a game's details may say it has
 const maxGamePlayers = 16
-
-// jsNumber reads text as JavaScript's Number() does: blank is 0, 0x, 0o and 0b prefixes are hexadecimal, octal and
-// binary, and anything else that isn't a number is NaN
-func jsNumber(text string) float64 {
-	trimmed := strings.TrimSpace(text)
-	if trimmed == "" {
-		return 0
-	}
-	if len(trimmed) > 2 && trimmed[0] == '0' {
-		bases := map[byte]int{'x': 16, 'X': 16, 'o': 8, 'O': 8, 'b': 2, 'B': 2}
-		if base, ok := bases[trimmed[1]]; ok {
-			if n, err := strconv.ParseUint(trimmed[2:], base, 64); err == nil {
-				return float64(n)
-			}
-			return math.NaN()
-		}
-	}
-	switch trimmed {
-	case "Infinity", "+Infinity":
-		return math.Inf(1)
-	case "-Infinity":
-		return math.Inf(-1)
-	}
-	lower := strings.ToLower(trimmed)
-	if strings.Contains(lower, "inf") || strings.Contains(lower, "nan") || strings.Contains(lower, "_") || strings.Contains(lower, "p") {
-		return math.NaN()
-	}
-	n, err := strconv.ParseFloat(trimmed, 64)
-	if err != nil {
-		return math.NaN()
-	}
-	return n
-}
 
 // The fields a player can edit, in the order the schema checks them
 var editFields = []string{
@@ -98,7 +65,7 @@ func (s *Server) updateRom(w http.ResponseWriter, r *http.Request, scope library
 	}
 	// "Unknown" is stored as none. Otherwise it's a whole number of players, 1 to 16: no game has more, and a number
 	// such as Infinity couldn't be written in the game's details
-	players := jsNumber(given["gamePlayers"])
+	players := jsnum.Number(given["gamePlayers"])
 	if _, ok := given["gamePlayers"]; !ok || math.IsNaN(players) || players == 0 {
 		fields["gamePlayers"] = nil
 	} else if players != math.Trunc(players) || players < 1 || players > maxGamePlayers {

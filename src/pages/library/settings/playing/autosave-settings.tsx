@@ -8,7 +8,7 @@ import { SettingsTitle } from '../settings-title.tsx'
 const INTERVAL_OPTIONS = [0, 10, 20, 30, 40, 50, 60] as const
 
 export function AutosaveSettings() {
-  const { env } = useGlobalLoaderData()
+  const { limits } = useGlobalLoaderData()
   const { t } = useTranslation()
   const { isLoading, preference, update } = usePreference()
   const interval = preference.emulator.autoSaveInterval
@@ -45,7 +45,7 @@ export function AutosaveSettings() {
             </SettingsTitle>
             <div className='text-xs text-(--gray-11)'>
               {t('emulator.autoSaveSlotsDescription', {
-                count: Number(env.MAX_AUTO_STATES),
+                count: limits.autoStatesPerGame,
               })}
             </div>
           </div>

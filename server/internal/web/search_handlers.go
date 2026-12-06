@@ -2,6 +2,7 @@ package web
 
 import (
 	"net/http"
+	"net/url"
 
 	"retroassembly/server/internal/library"
 )
@@ -17,8 +18,7 @@ func (s *Server) searchRoms(w http.ResponseWriter, r *http.Request, scope librar
 		text, _ := check.OptionalString("platform", value, present, 0, 0)
 		platform = &text
 	}
-	searchValue, searchPresent := field(query, "query")
-	text := check.String("query", searchValue, searchPresent, 1)
+	text := searchQuery(&check, query)
 	if check.Failed(w) {
 		return
 	}
@@ -42,11 +42,7 @@ func (s *Server) searchRoms(w http.ResponseWriter, r *http.Request, scope librar
 // GET /api/v1/roms/search_counts: how many games match a search, in all and on each console, for the sidebar
 func (s *Server) searchCounts(w http.ResponseWriter, r *http.Request, scope library.Scope) {
 	var check validation
-	value, present := field(r.URL.Query(), "query")
-	text, _ := check.OptionalString("query", value, present, 1, 100)
-	if !present {
-		check.String("query", value, present, 1)
-	}
+	text := searchQuery(&check, r.URL.Query())
 	if check.Failed(w) {
 		return
 	}
@@ -61,4 +57,14 @@ func (s *Server) searchCounts(w http.ResponseWriter, r *http.Request, scope libr
 		return
 	}
 	writeJSON(w, http.StatusOK, counts)
+}
+
+// searchQuery is the required search, cleaned as every search is (library.CleanSearch); one longer than
+// library.MaxSearchLength is cut, as the browser cuts it, rather than refused
+func searchQuery(check *validation, values url.Values) string {
+	value, present := field(values, "query")
+	if text, ok := value.(string); ok {
+		value = library.CleanSearch(text)
+	}
+	return check.String("query", value, present, 1)
 }

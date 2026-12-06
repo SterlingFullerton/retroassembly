@@ -62,6 +62,8 @@ type Data struct {
 	PlatformPlayers map[string]int `json:"platformPlayers"`
 	// Every console, in the app's usual order
 	Platforms []string `json:"platforms"`
+	// The longest search, in UTF-16 code units
+	SearchLength int `json:"searchLength"`
 	// The consoles whose game pages are sent with cross-origin isolation headers
 	ThreadedConsoles []string `json:"threadedConsoles"`
 }

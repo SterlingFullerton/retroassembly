@@ -10,9 +10,10 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"time"
+
+	"retroassembly/server/internal/jsnum"
 )
 
 // Directories are where each kind of stored file is kept. A kind with no folder of its own set is kept where it always
@@ -124,8 +125,8 @@ type OIDC struct {
 // sessionMaxAge reads milliseconds as the Node server does, Math.trunc(Number(value)), with 8 hours for anything that
 // isn't above zero
 func sessionMaxAge(value string) time.Duration {
-	parsed, err := strconv.ParseFloat(strings.TrimSpace(value), 64)
-	if err != nil || math.IsNaN(parsed) || math.Trunc(parsed) <= 0 {
+	parsed := jsnum.Number(value)
+	if math.IsNaN(parsed) || math.Trunc(parsed) <= 0 {
 		return 8 * time.Hour
 	}
 	if math.IsInf(parsed, 1) || parsed > float64(math.MaxInt64/int64(time.Millisecond)) {
@@ -149,8 +150,13 @@ type Config struct {
 	// The built browser app, dist/client
 	ClientRoot  string
 	Directories Directories
-	// How many automatic save states are kept for each game
+	// How many automatic save states are kept for each game (MAX_AUTO_STATES, 20 unless a whole number from 1)
 	MaxAutoStatesPerRom int
+	// How many games a library may hold (MAX_ROMS), 0 for no limit, which is also what anything but a whole number
+	// from 1 means
+	MaxRomCount int
+	// How many files one upload may pick (MAX_UPLOAD, 1000 unless a whole number from 1); the browser keeps to it
+	MaxUploadAtOnce int
 	// The SQL migrations Drizzle writes, src/databases/migrations
 	MigrationsDirectory string
 	OIDC                OIDC
@@ -210,9 +216,8 @@ func trustedProxies(value string) []netip.Prefix {
 
 // savesQuota reads SAVES_QUOTA_GB, in GiB: 10 when unset or unreadable, and 0 (no limit) only when set to 0
 func savesQuota(value string) int64 {
-	value = strings.TrimSpace(value)
-	gigabytes, err := strconv.ParseFloat(value, 64)
-	if value == "" || err != nil || math.IsNaN(gigabytes) || math.IsInf(gigabytes, 0) || gigabytes < 0 {
+	gigabytes := jsnum.Number(value)
+	if strings.TrimSpace(value) == "" || math.IsNaN(gigabytes) || math.IsInf(gigabytes, 0) || gigabytes < 0 {
 		gigabytes = 10
 	}
 	return int64(gigabytes * (1 << 30))
@@ -220,11 +225,10 @@ func savesQuota(value string) int64 {
 
 // signInAttempts reads SIGN_IN_ATTEMPTS: 10 when unset or unreadable, and 0 (no limit) only when set to 0
 func signInAttempts(value string) int {
-	value = strings.TrimSpace(value)
-	if value == "" {
+	if strings.TrimSpace(value) == "" {
 		return 10
 	}
-	if attempts, err := strconv.Atoi(value); err == nil && attempts >= 0 {
+	if attempts, ok := jsnum.Whole(value); ok && attempts >= 0 {
 		return attempts
 	}
 	return 10
@@ -250,17 +254,17 @@ func setOr(name, fallback string) string {
 // fallback for nothing, zero or anything that isn't a number. Below 1, where the Node server would misbehave, is the
 // fallback too
 func positiveInteger(value string, fallback int) int {
-	parsed, err := strconv.ParseFloat(strings.TrimSpace(value), 64)
-	if err != nil || math.IsNaN(parsed) || math.IsInf(parsed, 0) || int(parsed) < 1 {
+	parsed, ok := jsnum.Whole(value)
+	if !ok || parsed < 1 {
 		return fallback
 	}
-	return int(parsed)
+	return parsed
 }
 
 // recheckDays reads CDN_RECHECK_DAYS: a number of days, 0 for never; 30 when it's unset or isn't a number of days
 func recheckDays(value string) float64 {
-	parsed, err := strconv.ParseFloat(strings.TrimSpace(value), 64)
-	if err != nil || math.IsNaN(parsed) || math.IsInf(parsed, 0) || parsed < 0 {
+	parsed := jsnum.Number(value)
+	if strings.TrimSpace(value) == "" || math.IsNaN(parsed) || math.IsInf(parsed, 0) || parsed < 0 {
 		return 30
 	}
 	return parsed
@@ -286,7 +290,7 @@ func Load() Config {
 	}
 
 	port := 8000
-	if parsed := jsNumber(Get("PORT")); parsed != 0 {
+	if parsed, _ := jsnum.Whole(Get("PORT")); parsed != 0 {
 		port = parsed
 	}
 
@@ -309,6 +313,8 @@ func Load() Config {
 			Storage:     storageDirectory,
 		},
 		MaxAutoStatesPerRom: positiveInteger(Get("MAX_AUTO_STATES"), 20),
+		MaxRomCount:         positiveInteger(Get("MAX_ROMS"), 0),
+		MaxUploadAtOnce:     positiveInteger(Get("MAX_UPLOAD"), 1000),
 		MigrationsDirectory: env("MIGRATIONS_DIR", absolute("src", "databases", "migrations")),
 		OIDC: OIDC{
 			ClientID:             Get("OIDC_CLIENT_ID"),
@@ -431,22 +437,4 @@ func (c Config) FilePath(id string) (string, bool) {
 		return StoragePath(directory, rest)
 	}
 	return StoragePath(c.Directories.Storage, id)
-}
-
-// jsNumber reads a whole number as Math.trunc(Number(value)) did on the Node server: spaces around it, a fraction or an
-// exponent ("8080.0", "8e3") and a 0x, 0o or 0b prefix are all accepted. Anything else is 0
-func jsNumber(value string) int {
-	value = strings.TrimSpace(value)
-	if len(value) > 2 && value[0] == '0' && strings.ContainsRune("xXoObB", rune(value[1])) {
-		parsed, err := strconv.ParseInt(value, 0, 64)
-		if err != nil {
-			return 0
-		}
-		return int(parsed)
-	}
-	parsed, err := strconv.ParseFloat(value, 64)
-	if err != nil || math.IsNaN(parsed) || math.IsInf(parsed, 0) || strings.ContainsAny(value, "xXpP_") {
-		return 0
-	}
-	return int(math.Trunc(parsed))
 }

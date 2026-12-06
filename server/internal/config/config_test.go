@@ -4,6 +4,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"retroassembly/server/internal/jsnum"
 )
 
 func TestFilePath(t *testing.T) {
@@ -58,13 +60,14 @@ func TestAuthMode(t *testing.T) {
 	}
 }
 
-func TestJSNumber(t *testing.T) {
+// Whole numbers are read as the Node server read them, Math.trunc(Number(value)), and nothing for anything else
+func TestWholeNumber(t *testing.T) {
 	for value, want := range map[string]int{
 		"8080": 8080, " 8080 ": 8080, "8080.9": 8080, "8e3": 8000, "0x1f40": 8000, "010": 10, "": 0, "abc": 0,
 		"80 80": 0, "1_000": 0, "Infinity": 0,
 	} {
-		if got := jsNumber(value); got != want {
-			t.Errorf("jsNumber(%q) = %d, want %d", value, got, want)
+		if got, _ := jsnum.Whole(value); got != want {
+			t.Errorf("Whole(%q) = %d, want %d", value, got, want)
 		}
 	}
 }
@@ -146,5 +149,25 @@ func TestConsoleOrigins(t *testing.T) {
 	}
 	if len(consoleOrigins("")) != 0 {
 		t.Error("none set, some read")
+	}
+}
+
+// The limits are read once, as whole numbers, and sent to the browser as they are: an odd value is the default
+func TestLimits(t *testing.T) {
+	for value, want := range map[string][3]int{
+		"":    {20, 0, 1000},
+		"5":   {5, 5, 5},
+		"2.5": {2, 2, 2},
+		"0":   {20, 0, 1000},
+		"-3":  {20, 0, 1000},
+		"abc": {20, 0, 1000},
+	} {
+		t.Setenv("MAX_AUTO_STATES", value)
+		t.Setenv("MAX_ROMS", value)
+		t.Setenv("MAX_UPLOAD", value)
+		c := Load()
+		if got := [3]int{c.MaxAutoStatesPerRom, c.MaxRomCount, c.MaxUploadAtOnce}; got != want {
+			t.Errorf("%q: auto states, games, upload = %v, want %v", value, got, want)
+		}
 	}
 }

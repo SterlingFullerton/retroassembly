@@ -7,9 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf16"
 
-	"retroassembly/server/internal/config"
+	"retroassembly/server/internal/jsnum"
 	"retroassembly/server/internal/library"
 	"retroassembly/server/internal/preference"
 )
@@ -54,13 +53,6 @@ func (s *Server) librarySettings(r *http.Request, scope library.Scope) (library.
 	return scope, resolved, platforms, nil
 }
 
-func envOr(name, fallback string) string {
-	if value, ok := config.Lookup(name); ok {
-		return value
-	}
-	return fallback
-}
-
 // GET /api/v1/pages/common: what every page shares; path is the page's, which decides its language
 func (s *Server) commonPageData(w http.ResponseWriter, r *http.Request) {
 	current := stateOf(r)
@@ -87,11 +79,11 @@ func (s *Server) commonPageData(w http.ResponseWriter, r *http.Request) {
 	}
 	data = append(data,
 		library.Field{Key: "detectedLanguage", Value: current.language},
-		// The limits the browser checks, as they're set: the Node server sends the settings' text, not numbers
-		library.Field{Key: "env", Value: obj(
-			"MAX_AUTO_STATES", envOr("MAX_AUTO_STATES", "20"),
-			"MAX_ROMS", envOr("MAX_ROMS", ""),
-			"MAX_UPLOAD", envOr("MAX_UPLOAD", "1000"),
+		// The limits the browser shows and keeps to, as the server reads them (config); games 0 is no limit
+		library.Field{Key: "limits", Value: obj(
+			"autoStatesPerGame", s.config.MaxAutoStatesPerRom,
+			"games", s.config.MaxRomCount,
+			"uploadAtOnce", s.config.MaxUploadAtOnce,
 		)},
 		library.Field{Key: "isLikelyDesktop", Value: r.Header.Get("Sec-Ch-Ua-Mobile") != "?1"},
 		library.Field{Key: "language", Value: s.pageLanguage(current.language, pagePath, settings)},
@@ -178,17 +170,14 @@ func (s *Server) libraryLayoutData(w http.ResponseWriter, r *http.Request, scope
 // listQuery is a game list's sort, order, page, search and players, from the page's address, as getRomsQuery reads them
 func (s *Server) listQuery(r *http.Request) library.ListQuery {
 	values := r.URL.Query()
-	search := strings.Join(strings.Fields(values.Get("q")), " ")
-	if units := utf16.Encode([]rune(search)); len(units) > 100 {
-		search = string(utf16.Decode(units[:100]))
-	}
+	search := library.CleanSearch(values.Get("q"))
 	order := library.ListOrder(values.Get("sort"), search != "")
 	direction := values.Get("direction")
 	if direction != "asc" && direction != "desc" {
 		direction = library.DefaultDirection(order)
 	}
 	// A page the address can't mean, such as Infinity or 2.5, is the first
-	page := jsNumber(values.Get("page"))
+	page := jsnum.Number(values.Get("page"))
 	if !(page >= 1) || page > maxPage || page != math.Trunc(page) {
 		page = 1
 	}

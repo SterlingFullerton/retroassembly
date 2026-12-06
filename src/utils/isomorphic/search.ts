@@ -2,6 +2,9 @@
 // Link to the Past" but "mario" doesn't find every title that happens to contain an m, an a, an r, an i and an o.
 // Names are compared without accents, punctuation, case or region tags, and with "&" read as "and"
 
+/** The longest search the app sends or the server reads, in UTF-16 code units; longer text is cut to this */
+export const maxSearchLength = 100
+
 export interface SearchableRom {
   fileName: null | string
   gameDeveloper?: null | string

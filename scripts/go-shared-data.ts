@@ -18,6 +18,7 @@ import { repositoryVersions } from '#@/utils/isomorphic/cdn.ts'
 import { getShaderUrls, plainShaderUrl } from '#@/utils/isomorphic/emulator-files.ts'
 import { fonts, getFontUrl } from '#@/utils/isomorphic/fonts.ts'
 import { dateFormatMap, defaultLanguage } from '#@/utils/isomorphic/i18n.ts'
+import { maxSearchLength } from '#@/utils/isomorphic/search.ts'
 import { gameInfoPlatforms } from './game-info/platforms.ts'
 
 // The messages the server writes itself: its errors, the titles of pages, and why logging in with OIDC failed
@@ -149,6 +150,8 @@ export function getGoSharedData() {
     ),
     // Every console, in the app's usual order (src/constants/platform.ts)
     platforms: platforms.map(({ name }) => name),
+    // The longest search, in UTF-16 code units (src/utils/isomorphic/search.ts)
+    searchLength: maxSearchLength,
     threadedConsoles,
   }
 }
