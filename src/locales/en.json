@@ -47,6 +47,7 @@
   "auth.updatePassword": "Update password",
   "auth.username": "Username",
   "auth.usernameExamples": "E.g., johnsmith, admin",
+  "auth.usernameRule": "2 to 32 letters (a to z), digits, dots, dashes or underscores",
   "bios.description": "A BIOS is the console's own system software, and some emulators need it to run games. {{title}} doesn't include BIOS files. Add your own where the law allows.",
   "bios.expectedFile": "Expected BIOS file: ",
   "bios.expectedFile_other": "Expected BIOS files: ",

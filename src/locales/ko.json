@@ -47,6 +47,7 @@
   "auth.updatePassword": "비밀번호 업데이트",
   "auth.username": "사용자 이름",
   "auth.usernameExamples": "예: johnsmith, admin",
+  "auth.usernameRule": "영문자(a~z), 숫자, 마침표, 하이픈, 밑줄로 2~32자",
   "bios.description": "BIOS 파일은 우리가 에뮬레이션하는 하드웨어에서 사용되는 운영체제의 사본입니다. 일부 에뮬레이터는 콘텐츠에 따라 필요한 하드웨어 및/또는 소프트웨어를 정확하게 에뮬레이션하기 위해 BIOS 파일이 필요합니다. {{title}}는 저작권이 있는 시스템 파일이나 게임 콘텐츠를 제공하지 않습니다. 적용되는 현지 법률에 따라 BIOS와 콘텐츠는 직접 준비해야 합니다.",
   "bios.expectedFile": "필요한 BIOS 파일: ",
   "bios.expectedFile_other": "예상되는 BIOS 파일들: ",

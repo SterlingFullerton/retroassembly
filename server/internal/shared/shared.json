@@ -1,4 +1,12 @@
 {
+  "auth": {
+    "minPasswordLength": 8,
+    "username": {
+      "maxLength": 32,
+      "minLength": 2,
+      "pattern": "[A-Za-z0-9._\\-]+"
+    }
+  },
   "cdn": {
     "fontPaths": [
       "/fontsource/fonts/inter:vf@5.2.8/latin-wght-normal.woff2",

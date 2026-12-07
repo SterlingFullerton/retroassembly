@@ -47,6 +47,7 @@
   "auth.updatePassword": "Mettre à jour le mot de passe",
   "auth.username": "Nom d'utilisateur",
   "auth.usernameExamples": "Par exemple, johnsmith, admin",
+  "auth.usernameRule": "2 à 32 lettres (a à z), chiffres, points, tirets ou traits de soulignement",
   "bios.description": "Un fichier BIOS est une copie du système d'exploitation utilisé par le matériel que nous émulons. Certains émulateurs ont besoin de fichiers BIOS pour émuler correctement le matériel et/ou les logiciels requis par le contenu. {{title}} ne partage aucun fichier système ni contenu de jeu protégé par le droit d'auteur. Vous devez fournir vos propres BIOS et contenus conformément aux lois locales applicables.",
   "bios.expectedFile": "Fichier BIOS attendu : ",
   "bios.expectedFile_other": "Fichiers BIOS attendus : ",

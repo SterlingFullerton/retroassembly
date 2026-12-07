@@ -10,6 +10,7 @@ import { emulators } from '#@/consoles/emulators.ts'
 import { consoles } from '#@/consoles/registry.ts'
 import { shaders } from '#@/consoles/shaders.ts'
 import type { ConsoleDefinition, EmulatorDefinition } from '#@/consoles/types.ts'
+import { minPasswordLength, usernameRule } from '#@/constants/auth.ts'
 import { coreOptionsMap } from '#@/constants/core-options/index.ts'
 import { platforms } from '#@/constants/platform.ts'
 import { defaultPreference } from '#@/constants/preference.ts'
@@ -118,6 +119,8 @@ export function getGoSharedData() {
     .map(([name]) => name)
     .toSorted()
   return {
+    // What a new account's name and password may be (src/constants/auth.ts)
+    auth: { minPasswordLength, username: usernameRule },
     cdn: getCDNData(),
     // The settings a player may give each emulator, for the games the server runs (src/constants/core-options)
     coreOptions: getCoreOptions(),

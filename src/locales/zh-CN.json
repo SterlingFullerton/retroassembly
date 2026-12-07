@@ -47,6 +47,7 @@
   "auth.updatePassword": "更新密码",
   "auth.username": "用户名",
   "auth.usernameExamples": "例如：johnsmith、admin",
+  "auth.usernameRule": "2 到 32 个字母（a 到 z）、数字、点、连字符或下划线",
   "bios.description": "BIOS文件是用于我们所模拟硬件的操作系统副本。某些模拟器需要BIOS文件才能按内容需求正确模拟硬件和/或软件。{{title}}不会提供任何受版权保护的系统文件或游戏内容。您必须根据适用的当地法律自行提供BIOS和内容。",
   "bios.expectedFile": "所需BIOS文件：",
   "bios.expectedFile_other": "期望的BIOS文件: ",

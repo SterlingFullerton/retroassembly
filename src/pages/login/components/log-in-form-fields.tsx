@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
+import { minPasswordLength, usernameRule } from '#@/constants/auth.ts'
 import { AccountFormField } from '#@/pages/components/account-form-field.tsx'
-import { minPasswordLength } from '#@/pages/components/min-password-length.ts'
 
 export function LoginFormFields({ register = false }: Readonly<{ register?: boolean }>) {
   const { t } = useTranslation()
@@ -14,6 +14,7 @@ export function LoginFormFields({ register = false }: Readonly<{ register?: bool
         iconClass='icon-[mdi--user-card-details]'
         label={t('auth.username')}
         name='username'
+        {...(register ? { ...usernameRule, title: t('auth.usernameRule') } : {})}
       />
 
       <AccountFormField

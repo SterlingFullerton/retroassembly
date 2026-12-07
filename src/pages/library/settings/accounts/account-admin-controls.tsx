@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useSWRConfig } from 'swr'
 import { client } from '#@/api/client.ts'
 import type { Account } from '#@/api/types.ts'
+import { usernameRule } from '#@/constants/auth.ts'
 import { RolePicker } from './role-picker.tsx'
 
 function messageOf(error: unknown, fallback: string) {
@@ -52,13 +53,13 @@ export function AccountAdminControls({ own = false, user }: Readonly<{ own?: boo
             autoComplete='off'
             defaultValue={user.username}
             key={user.username}
-            maxLength={32}
-            minLength={2}
             name='username'
             // Typing again puts away what was said about the last name tried
             onChange={() => setError(null)}
             required
             size='2'
+            title={t('auth.usernameRule')}
+            {...usernameRule}
           >
             <TextField.Slot>
               <span className='icon-[mdi--user-card-details]' />

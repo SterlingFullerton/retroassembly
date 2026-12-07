@@ -47,6 +47,7 @@
   "auth.updatePassword": "Aktualizovat heslo",
   "auth.username": "Uživatelské jméno",
   "auth.usernameExamples": "Např.: johnsmith, admin",
+  "auth.usernameRule": "2 až 32 písmen (a až z), číslic, teček, pomlček nebo podtržítek",
   "bios.description": "Soubor BIOS je kopie operačního systému používaného hardwarem, který emulujeme. Některé emulátory potřebují soubory BIOS, aby správně emulovaly hardware a software podle potřeby. {{title}} nesdílí žádné chráněné systémové soubory ani obsah her. Musíte poskytnout vlastní BIOS a obsah v souladu s platnými zákony.",
   "bios.expectedFile": "Očekávaný soubor BIOS: ",
   "bios.expectedFile_few": "Očekávané soubory BIOS: ",

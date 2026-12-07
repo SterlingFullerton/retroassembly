@@ -47,6 +47,7 @@
   "auth.updatePassword": "Passwort aktualisieren",
   "auth.username": "Benutzername",
   "auth.usernameExamples": "Z.B. johnsmith, admin",
+  "auth.usernameRule": "2 bis 32 Buchstaben (a bis z), Ziffern, Punkte, Bindestriche oder Unterstriche",
   "bios.description": "Eine BIOS-Datei ist eine Kopie des Betriebssystems der Hardware, die wir emulieren. Einige Emulatoren benötigen BIOS-Dateien, um Hardware und/oder Software korrekt nachzubilden. {{title}} stellt keine urheberrechtlich geschützten Systemdateien oder Spielinhalte bereit. Sie müssen Ihr eigenes BIOS und Ihre Inhalte gemäß den für Sie geltenden Gesetzen bereitstellen.",
   "bios.expectedFile": "Erwartete BIOS-Datei: ",
   "bios.expectedFile_other": "Erwartete BIOS-Dateien: ",
