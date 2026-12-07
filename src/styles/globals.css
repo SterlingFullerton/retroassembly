@@ -282,6 +282,17 @@ body {
   --default-font-family: var(--global-font-family);
 }
 
+/* Elevation for surfaces that lift on hover: a card that lifts without a shadow reads as a card sliding upward, so
+   the shadow deepens beneath it and the lift reads as depth. Always black, as a shadow is: the gray ramp turns white
+   in dark mode, which glows. A dark page needs it deeper to show */
+:root {
+  --elevation-raised: 0 0.5rem 1.5rem rgb(0 0 0 / 0.14), 0 0.125rem 0.5rem rgb(0 0 0 / 0.1);
+}
+
+.dark {
+  --elevation-raised: 0 0.5rem 1.5rem rgb(0 0 0 / 0.55), 0 0.125rem 0.5rem rgb(0 0 0 / 0.4);
+}
+
 .hero-bg {
   background-size: 10px 10px;
   animation: move 1s linear infinite;
