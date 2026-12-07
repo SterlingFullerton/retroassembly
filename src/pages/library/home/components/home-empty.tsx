@@ -14,7 +14,9 @@ export function HomeEmpty() {
         })}
       </div>
       <div className='inline-flex items-center gap-2.5 text-(--gray-11)'>
-        <GetStartedLine button={<UploadSelectButton variant='soft' />} />
+        {/* The button is the sentence's verb, sitting inside it in every locale's word order, so it's the solid
+            variant — a clear call to action, not a washed-out chip that reads as a glitch mid-sentence */}
+        <GetStartedLine button={<UploadSelectButton variant='solid' />} />
       </div>
     </div>
   )
