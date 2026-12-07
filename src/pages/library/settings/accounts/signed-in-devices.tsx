@@ -89,7 +89,7 @@ export function SignedInDevices() {
   }
   const groups = groupDevices(devices)
   return (
-    <div className='flex flex-col gap-2 lg:w-xl'>
+    <div className='flex flex-col gap-2 lg:max-w-xl'>
       <Flex align='center' className='pt-4' gap='2'>
         <span className='icon-[mdi--devices]' />
         <Text size='3' weight='bold'>

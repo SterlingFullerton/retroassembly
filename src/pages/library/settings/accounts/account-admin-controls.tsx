@@ -44,7 +44,7 @@ export function AccountAdminControls({ own = false, user }: Readonly<{ own?: boo
   }
 
   return (
-    <div className='flex flex-col gap-4 lg:w-xl'>
+    <div className='flex flex-col gap-4 lg:max-w-xl'>
       <form className='flex items-end gap-2' onSubmit={handleRename}>
         <label className='min-w-0 flex-1'>
           <div className='mb-2 text-sm font-medium'>{t('auth.username')}</div>

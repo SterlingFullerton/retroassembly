@@ -8,11 +8,20 @@ import { minPasswordLength } from '#@/constants/auth.ts'
 import { AccountFormField } from '#@/pages/components/account-form-field.tsx'
 import { useGlobalLoaderData } from '#@/pages/hooks/use-global-loader-data.ts'
 import { useAgo } from '#@/pages/library/platform/rom/components/use-ago.ts'
+import { SettingsTitle } from '../settings-title.tsx'
 import { AccountAdminControls } from './account-admin-controls.tsx'
 import { DeleteOwnAccount } from './delete-own-account.tsx'
 import { SignedInDevices } from './signed-in-devices.tsx'
 
 const { $patch } = client.auth.password
+
+/** What deleting an account takes with it, said above the button that does it */
+const deletionTakes = [
+  'auth.deletesSaveStates',
+  'auth.deletesGameSaves',
+  'auth.deletesFavoritesAndHistory',
+  'auth.deletesSettings',
+] as const
 
 interface UserTabContentProps {
   /** The account as the admins' list has it, for an admin: its name and role can then be changed */
@@ -117,8 +126,10 @@ export function UserTabContent({
 
   return (
     <Flex className={showOwn ? '' : 'py-4'} direction='column' gap='4'>
+      {/* For an admin, whose account this is: the list beside it names it too, but not on a phone */}
+      {account ? <SettingsTitle className='mb-0 text-xl'>{account.username}</SettingsTitle> : null}
       {user.createdAt ? (
-        <Text className='flex flex-wrap gap-x-4 opacity-70' size='2'>
+        <Text className='-mt-2 flex flex-wrap gap-x-4 opacity-70' size='2'>
           <span>
             {t('common.created')}: {ago(user.createdAt)}
           </span>
@@ -134,16 +145,13 @@ export function UserTabContent({
       {canDelete ? (
         <>
           {authMode === 'local' && !isCurrentUser ? (
-            <form className='flex flex-col gap-2 lg:w-xl' onSubmit={handleReset}>
+            <form className='flex flex-col gap-2 lg:max-w-xl' onSubmit={handleReset}>
               <Flex align='center' gap='2'>
                 <span className='icon-[mdi--lock-reset]' />
                 <Text size='3' weight='bold'>
                   {t('auth.setNewPassword')}
                 </Text>
               </Flex>
-              <Text className='opacity-70' size='1'>
-                {t('auth.setNewPasswordNote')}
-              </Text>
               <div className='grid-cols-2 gap-4 lg:grid'>
                 <AccountFormField
                   autoComplete='new-password'
@@ -188,19 +196,35 @@ export function UserTabContent({
             </form>
           ) : null}
 
-          <div className='lg:w-xl'>
-            <Button
-              className='w-full!'
-              color='red'
-              disabled={isCurrentUser}
-              onClick={onDelete}
-              type='button'
-              variant='soft'
-            >
-              <span className='icon-[mdi--delete]' />
-              {t('auth.deleteUser')}
-            </Button>
-          </div>
+          {/* Deleting, with exactly what goes with it and what stays. Not the signed-in account: that's under Account */}
+          {isCurrentUser ? null : (
+            <div className='flex flex-col gap-2 lg:max-w-xl'>
+              <Flex align='center' className='text-(--red-11)' gap='2'>
+                <span className='icon-[mdi--alert-outline]' />
+                <Text size='3' weight='bold'>
+                  {t('accounts.dangerZone')}
+                </Text>
+              </Flex>
+              <div className='flex flex-col gap-3 rounded-(--radius-3) border border-(--red-a6) p-4'>
+                <ul className='flex flex-col gap-1 text-sm'>
+                  {deletionTakes.map((key) => (
+                    <li className='flex items-center gap-2' key={key}>
+                      <span className='icon-[mdi--close] shrink-0 text-(--red-11)' />
+                      {t(key)}
+                    </li>
+                  ))}
+                  <li className='flex items-center gap-2 text-(--gray-11)'>
+                    <span className='icon-[mdi--check] shrink-0' />
+                    {t('auth.deletesKeepsLibrary')}
+                  </li>
+                </ul>
+                <Button className='w-full!' color='red' onClick={onDelete} type='button' variant='soft'>
+                  <span className='icon-[mdi--delete]' />
+                  {t('auth.deleteUser')}
+                </Button>
+              </div>
+            </div>
+          )}
         </>
       ) : null}
 
@@ -214,7 +238,7 @@ export function UserTabContent({
             </Text>
           </Flex>
 
-          <form className='flex flex-col gap-2 lg:w-xl' onSubmit={handleSubmit}>
+          <form className='flex flex-col gap-2 lg:max-w-xl' onSubmit={handleSubmit}>
             <div className='grid-cols-2 grid-rows-2 gap-4 lg:grid'>
               <AccountFormField
                 autoComplete='current-password'

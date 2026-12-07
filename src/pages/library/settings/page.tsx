@@ -9,6 +9,7 @@ import { usePreference } from '#@/pages/library/hooks/use-preference.ts'
 import { getPlatformIcon } from '#@/utils/client/library.ts'
 import { AccountSettings } from './accounts/account-settings.tsx'
 import { AccountsSettings } from './accounts/accounts-settings.tsx'
+import { AddAccount } from './accounts/add-account.tsx'
 import { AppearanceSettings } from './appearance/appearance-settings.tsx'
 import { ChooseConsoles } from './consoles/choose-consoles.tsx'
 import { ConsoleList } from './consoles/console-list.tsx'
@@ -24,7 +25,7 @@ const contents: Record<SettingsSectionName, { actions?: () => ReactNode; content
   consoles: { actions: ChooseConsoles, content: ConsoleList },
   controls: { content: InputsSettings },
   playing: { content: PlayingSettings },
-  server: { content: AccountsSettings },
+  server: { actions: AddAccount, content: AccountsSettings },
 }
 
 /**
