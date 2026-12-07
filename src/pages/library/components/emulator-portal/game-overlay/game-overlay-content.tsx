@@ -11,15 +11,9 @@ import {
 } from '#@/emulator/linked-ds/linked-consoles.ts'
 import { getPausedBy, subscribeCountdown } from '#@/emulator/play-together-pause.ts'
 import { useSession } from '#@/pages/library/components/emulator-portal/emulator-session-provider.tsx'
-import {
-  FitToWidth,
-  focusPauseMenu,
-  PauseMenu,
-  type PauseMenuAction,
-} from '#@/pages/library/components/pause-menu/pause-menu.tsx'
-import { useNotice } from '#@/pages/library/hooks/use-notice.ts'
+import { useExitActions } from '#@/pages/library/components/pause-menu/menu-parts.tsx'
+import { FitToWidth, focusPauseMenu, PauseMenu } from '#@/pages/library/components/pause-menu/pause-menu.tsx'
 import { useSharing } from '#@/pages/library/hooks/use-play-together.ts'
-import { usePreference } from '#@/pages/library/hooks/use-preference.ts'
 import { useRomCover } from '#@/pages/library/hooks/use-rom-cover.ts'
 import { useRom } from '#@/pages/library/hooks/use-rom.ts'
 import { offCancel, onCancel } from '#@/pages/library/utils/spatial-navigation.ts'
@@ -56,8 +50,6 @@ function GameOverlayControls() {
 /** The pause menu of a game played on this device */
 export function GameOverlayContent() {
   const { t } = useTranslation()
-  const { preference } = usePreference()
-  const notify = useNotice()
   const rom = useRom()
   if (!rom) {
     throw new Error('No rom found')
@@ -104,64 +96,20 @@ export function GameOverlayContent() {
     }
   }
 
-  async function exitGame() {
-    if (isPending) {
-      return
-    }
-    // Under way: nothing else closes the menu or runs the game meanwhile, a friend's resume included
-    setIsPending(true)
-    try {
-      // A linked game's friends get their consoles' last saves first, which can take a few seconds: the menu stays up
-      // for it, with the exit under way, rather than leave the game on screen with nothing said
+  // Out of the game. A linked game's friends get their consoles' last saves first, which can take a few seconds: the
+  // menu stays up for it, with the exit under way, rather than leave the game on screen with nothing said. Meanwhile
+  // nothing else closes the menu or runs the game, a friend's resume included
+  const exitActions = useExitActions({
+    busy: isPending,
+    async exit() {
       await finishLinkedConsoles()
       await hide({ leaving: true })
       await exit({ reloadAfterExit: true })
-    } finally {
-      setIsPending(false)
-    }
-  }
-
-  async function saveAndExit() {
-    if (isPending) {
-      return
-    }
-    setIsPending(true)
-    try {
-      await saveManualState()
-    } catch {
-      setIsPending(false)
-      notify(t('emulator.snapshotFailed'))
-      return
-    }
-    try {
-      await hide({ leaving: true })
-      await exit({ reloadAfterExit: true })
-    } finally {
-      setIsPending(false)
-    }
-  }
-
-  // The ways out. A snapshot is kept on the way: with snapshots taken as the game is played (Settings), that's the one
-  // way, as leaving without one would still leave those. With them off, the player chooses. A linked game has no
-  // snapshots (every console would have to be saved and loaded at once), and only its own save is kept
-  const saveAndExitAction: PauseMenuAction = {
-    icon: 'icon-[mdi--content-save-move]',
-    label: t('pauseMenu.saveAndExit'),
-    onClick: saveAndExit,
-    testId: 'pause-save-exit',
-  }
-  const exitAction: PauseMenuAction = {
-    icon: 'icon-[mdi--exit-to-app]',
-    label: linkable ? t('common.exit') : t('pauseMenu.exitWithoutSaving'),
-    onClick: exitGame,
-    testId: 'pause-exit-now',
-  }
-  let exitActions = [saveAndExitAction, exitAction]
-  if (linkable) {
-    exitActions = [exitAction]
-  } else if (preference.emulator.autoSaveInterval > 0) {
-    exitActions = [saveAndExitAction]
-  }
+    },
+    linked: linkable,
+    saveSnapshot: saveManualState,
+    setBusy: setIsPending,
+  })
 
   return (
     <AnimatePresence>

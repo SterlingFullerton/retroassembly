@@ -1,15 +1,17 @@
-import { clsx } from 'clsx'
 import { delay } from 'es-toolkit'
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
-import { isAlwaysFullscreen } from '#@/constants/preference.ts'
 import { getNASStatePicture, listNASStates, loadNASState, type NASState, saveNASState } from '#@/emulator/nas-games.ts'
 import type { PadKeys } from '#@/input/pad.ts'
 import { GameInputMessageItem } from '#@/pages/library/components/emulator-portal/game-overlay/game-input-message-item.tsx'
-import { PerfOverlaySwitch } from '#@/pages/library/components/emulator-portal/game-overlay/game-overlay-settings.tsx'
-import { GameOverlayVolume } from '#@/pages/library/components/emulator-portal/game-overlay/game-overlay-volume.tsx'
 import { GuestLookPicker } from '#@/pages/library/components/emulator-portal/game-overlay/guest-look-picker.tsx'
 import { PadView } from '#@/pages/library/components/emulator-portal/game-overlay/keyboard-pad.tsx'
+import {
+  FullscreenSwitch,
+  MenuSettings,
+  menuSettingsPage,
+  useExitActions,
+} from '#@/pages/library/components/pause-menu/menu-parts.tsx'
 import {
   FitToWidth,
   focusPauseMenu,
@@ -20,8 +22,6 @@ import {
 import { useDate } from '#@/pages/library/hooks/use-date.ts'
 import { useGamepads } from '#@/pages/library/hooks/use-gamepads.ts'
 import { useKeyboardMapping } from '#@/pages/library/hooks/use-keyboard-mapping.ts'
-import { useNotice } from '#@/pages/library/hooks/use-notice.ts'
-import { usePreference } from '#@/pages/library/hooks/use-preference.ts'
 import { useKeyboardHints } from '#@/pages/library/hooks/use-touch-controls.ts'
 import { offCancel, onCancel } from '#@/pages/library/utils/spatial-navigation.ts'
 import { inFullscreen, onFullscreenChange, toggleFullscreen } from '#@/utils/client/fullscreen.ts'
@@ -31,42 +31,59 @@ import { ServerShaderPicker } from './server-shader.tsx'
 // in it while it's open. Its save states are the server's own, kept for whoever started the game: the server's
 // emulators are other builds than the browser's, and their states don't load in each other
 
-/** Fullscreen, as the switch in a game on this device's settings: the whole page goes fullscreen, the game with it */
-function FullscreenSwitch() {
-  const { t } = useTranslation()
+/** Fullscreen's switch, for the page the game is on: the whole page goes fullscreen, the game with it */
+function PageFullscreen() {
   const fullscreen = useSyncExternalStore(onFullscreenChange, inFullscreen, () => false)
-  if (!globalThis.document?.fullscreenEnabled || isAlwaysFullscreen()) {
-    return null
+  return <FullscreenSwitch fullscreen={fullscreen} onToggle={toggleFullscreen} testId='nas-fullscreen' />
+}
+
+/** The menu's pages, opened and left as a game on this device's are: a gamepad's back button goes back from a page,
+ * and closes the menu from the menu */
+function useMenuPages(onClose: () => void) {
+  const [page, setPage] = useState<PauseMenuPage>('main')
+
+  async function open(next: Exclude<PauseMenuPage, 'main'>) {
+    setPage(next)
+    await delay(0)
+    focusPauseMenu(next)
   }
+
+  async function back() {
+    const from = page
+    setPage('main')
+    await delay(0)
+    focusPauseMenu('main', from)
+  }
+
+  useEffect(() => {
+    onCancel(page === 'main' ? onClose : back)
+    return offCancel
+  })
+
+  return { back, open, page }
+}
+
+/** The Controls page of a game joined: the pause key, and the console's controller drawn as the keys that play it */
+function JoinedControls({ pad }: Readonly<{ pad?: PadKeys }>) {
+  const { t } = useTranslation()
+  const keyboard = useKeyboardMapping()
+  const { connected } = useGamepads()
+  const keyboardHints = useKeyboardHints()
   return (
-    <div className='flex'>
-      <button
-        aria-checked={fullscreen}
-        className='flex h-12 shrink-0 items-center gap-3 rounded-full border border-solid border-white bg-black/30 pr-3 pl-4 text-white transition-colors hover:bg-white/15'
-        data-sn-enabled
-        data-sn-focus-style={JSON.stringify({ backgroundColor: 'rgba(255, 255, 255, 0.2)', borderRadius: '24px' })}
-        data-testid='nas-fullscreen'
-        onClick={toggleFullscreen}
-        role='switch'
-        type='button'
-      >
-        <span className={clsx('size-5', fullscreen ? 'icon-[mdi--fullscreen-exit]' : 'icon-[mdi--fullscreen]')} />
-        <span className='text-[15px]'>{t('emulator.fullscreen')}</span>
-        <span
-          className={clsx(
-            'relative h-5 w-9 shrink-0 rounded-full transition-colors',
-            fullscreen ? 'bg-white' : 'bg-white/25',
-          )}
-        >
-          <span
-            className={clsx(
-              'absolute top-0.5 size-4 rounded-full transition-all',
-              fullscreen ? 'left-4.5 bg-black' : 'left-0.5 bg-white',
-            )}
-          />
-        </span>
-      </button>
-    </div>
+    <>
+      {keyboardHints ? (
+        <div className='flex flex-wrap gap-x-4 gap-y-2 text-sm'>
+          <GameInputMessageItem keyNames={[keyboard.$pause]}>{t('emulator.pause')}</GameInputMessageItem>
+        </div>
+      ) : null}
+      {pad && !connected && keyboardHints ? (
+        <div>
+          <FitToWidth>
+            <PadView pad={pad} />
+          </FitToWidth>
+        </div>
+      ) : null}
+    </>
   )
 }
 
@@ -159,15 +176,8 @@ export function ServerPauseMenu({
   title: string
 }>) {
   const { t } = useTranslation()
-  const { preference } = usePreference()
-  const notify = useNotice()
-  const keyboard = useKeyboardMapping()
-  const { connected } = useGamepads()
-  const keyboardHints = useKeyboardHints()
-  // An exit under way, which a second press doesn't start again
-  const exiting = useRef(false)
-  const [page, setPage] = useState<PauseMenuPage>('main')
   const [states, setStates] = useState<NASState[]>()
+  const { back, open, page } = useMenuPages(onClose)
 
   async function reloadStates() {
     try {
@@ -202,87 +212,16 @@ export function ServerPauseMenu({
     }
   }, [code, linked])
 
-  async function open(next: Exclude<PauseMenuPage, 'main'>) {
-    setPage(next)
-    await delay(0)
-    focusPauseMenu(next)
-  }
-
-  async function back() {
-    const from = page
-    setPage('main')
-    await delay(0)
-    focusPauseMenu('main', from)
-  }
-
-  // A gamepad's back button goes back from a page, and closes the menu from the menu
-  useEffect(() => {
-    onCancel(page === 'main' ? onClose : back)
-    return offCancel
-  })
-
   async function save() {
     await saveNASState(code)
     await reloadStates()
   }
 
-  // Saved first, as a game on this device is: a snapshot that fails is said, and the game goes on, to be ended without
-  // saving from the same page if the player chooses
-  async function saveAndEnd() {
-    if (exiting.current) {
-      return
-    }
-    exiting.current = true
-    try {
-      await saveNASState(code)
-    } catch {
-      exiting.current = false
-      notify(t('emulator.snapshotFailed'))
-      return
-    }
-    try {
-      await onEnd()
-    } finally {
-      exiting.current = false
-    }
-  }
-
-  async function end() {
-    if (exiting.current) {
-      return
-    }
-    exiting.current = true
-    try {
-      await onEnd()
-    } finally {
-      exiting.current = false
-    }
-  }
-
-  // The ways out, as for a game on this device: with snapshots taken as the game is played (Settings), Save and exit is
-  // the one way; with them off, the player chooses. A linked game has no snapshots, and keeps only its own save
-  const saveAndExitAction: PauseMenuAction = {
-    icon: 'icon-[mdi--content-save-move]',
-    label: t('pauseMenu.saveAndExit'),
-    onClick: saveAndEnd,
-    testId: 'pause-save-exit',
-  }
-  const exitAction: PauseMenuAction = {
-    icon: 'icon-[mdi--exit-to-app]',
-    label: linked ? t('common.exit') : t('pauseMenu.exitWithoutSaving'),
-    onClick: end,
-    testId: 'pause-exit-now',
-  }
-  let exitActions: PauseMenuAction[] = [
-    { icon: 'icon-[mdi--exit-to-app]', label: t('pauseMenu.leave'), onClick: onLeave, testId: 'pause-leave' },
-  ]
-  if (startedHere && linked) {
-    exitActions = [exitAction]
-  } else if (startedHere && preference.emulator.autoSaveInterval > 0) {
-    exitActions = [saveAndExitAction]
-  } else if (startedHere) {
-    exitActions = [saveAndExitAction, exitAction]
-  }
+  // The ways out, as a game on this device's; a player who didn't start the game only leaves it
+  const ownExits = useExitActions({ exit: onEnd, linked, saveSnapshot: () => saveNASState(code) })
+  const exitActions: PauseMenuAction[] = startedHere
+    ? ownExits
+    : [{ icon: 'icon-[mdi--exit-to-app]', label: t('pauseMenu.leave'), onClick: onLeave, testId: 'pause-leave' }]
 
   return (
     <div className='game-overlay absolute inset-0'>
@@ -295,34 +234,14 @@ export function ServerPauseMenu({
         page={page}
         snapshots={!linked}
         pages={{
-          controls: (
-            <>
-              {keyboardHints ? (
-                <div className='flex flex-wrap gap-x-4 gap-y-2 text-sm'>
-                  <GameInputMessageItem keyNames={[keyboard.$pause]}>{t('emulator.pause')}</GameInputMessageItem>
-                </div>
-              ) : null}
-              {pad && !connected && keyboardHints ? (
-                <div>
-                  <FitToWidth>
-                    <PadView pad={pad} />
-                  </FitToWidth>
-                </div>
-              ) : null}
-            </>
-          ),
+          controls: <JoinedControls pad={pad} />,
           load: <ServerStates code={code} onLoaded={onClose} states={states} />,
           settings: (
-            <div className='flex w-full flex-col gap-6'>
-              <section className='flex flex-col gap-2'>
-                <h3 className='text-sm font-semibold tracking-wide text-white/70 uppercase'>{t('emulator.volume')}</h3>
-                <div className='flex'>
-                  <GameOverlayVolume />
-                </div>
-              </section>
-              {platform ? <ServerShaderPicker platform={platform} /> : null}
-              <PerfOverlaySwitch />
-              <FullscreenSwitch />
+            <div className={menuSettingsPage}>
+              <MenuSettings
+                fullscreen={<PageFullscreen />}
+                shader={platform ? <ServerShaderPicker platform={platform} /> : undefined}
+              />
             </div>
           ),
           together: (
@@ -378,33 +297,11 @@ export function GuestPauseMenu({
   title: string
 }>) {
   const { t } = useTranslation()
-  const keyboard = useKeyboardMapping()
-  const { connected } = useGamepads()
-  const keyboardHints = useKeyboardHints()
-  const [page, setPage] = useState<PauseMenuPage>('main')
+  const { back, open, page } = useMenuPages(onClose)
 
   useEffect(() => {
     focusPauseMenu('main')
   }, [])
-
-  async function open(next: Exclude<PauseMenuPage, 'main'>) {
-    setPage(next)
-    await delay(0)
-    focusPauseMenu(next)
-  }
-
-  async function back() {
-    const from = page
-    setPage('main')
-    await delay(0)
-    focusPauseMenu('main', from)
-  }
-
-  // A gamepad's back button goes back from a page, and closes the menu from the menu
-  useEffect(() => {
-    onCancel(page === 'main' ? onClose : back)
-    return offCancel
-  })
 
   const exitActions: PauseMenuAction[] = [
     { icon: 'icon-[mdi--exit-to-app]', label: t('pauseMenu.leave'), onClick: onLeave, testId: 'pause-leave' },
@@ -421,34 +318,11 @@ export function GuestPauseMenu({
         onSave={() => Promise.resolve()}
         page={page}
         pages={{
-          controls: (
-            <>
-              {keyboardHints ? (
-                <div className='flex flex-wrap gap-x-4 gap-y-2 text-sm'>
-                  <GameInputMessageItem keyNames={[keyboard.$pause]}>{t('emulator.pause')}</GameInputMessageItem>
-                </div>
-              ) : null}
-              {pad && !connected && keyboardHints ? (
-                <div>
-                  <FitToWidth>
-                    <PadView pad={pad} />
-                  </FitToWidth>
-                </div>
-              ) : null}
-            </>
-          ),
+          controls: <JoinedControls pad={pad} />,
           load: null,
           settings: (
-            <div className='flex w-full flex-col gap-6'>
-              <section className='flex flex-col gap-2'>
-                <h3 className='text-sm font-semibold tracking-wide text-white/70 uppercase'>{t('emulator.volume')}</h3>
-                <div className='flex'>
-                  <GameOverlayVolume />
-                </div>
-              </section>
-              <GuestLookPicker />
-              <PerfOverlaySwitch />
-              <FullscreenSwitch />
+            <div className={menuSettingsPage}>
+              <MenuSettings fullscreen={<PageFullscreen />} shader={<GuestLookPicker />} />
             </div>
           ),
           together: player ? (
