@@ -81,7 +81,7 @@ export function CreateUserDialog({ onOpenChange, onSuccess, open }: Readonly<Cre
             {authMode === 'local' ? (
               <>
                 <AccountFormField
-                  autocomplete='new-password'
+                  autoComplete='new-password'
                   description={t('auth.passwordRecommendation')}
                   iconClass='icon-[mdi--password]'
                   label={t('auth.password')}
@@ -91,7 +91,7 @@ export function CreateUserDialog({ onOpenChange, onSuccess, open }: Readonly<Cre
                   type='password'
                 />
                 <AccountFormField
-                  autocomplete='new-password'
+                  autoComplete='new-password'
                   iconClass='icon-[mdi--password-check]'
                   label={t('auth.repeatPassword')}
                   name='repeat_password'
