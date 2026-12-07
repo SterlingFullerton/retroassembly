@@ -35,7 +35,7 @@ export function SidebarLink({ active, children, state, title, to }: Readonly<Sid
     <div className='max-w-full flex-1' ref={ref}>
       <Button asChild size='2' variant='ghost'>
         <NavigatableLink
-          className={clsx('sidebar-link', 'group m-0! flex! h-auto! py-2.5!', {
+          className={clsx('sidebar-link', 'group m-0! flex! h-auto! rounded-lg! py-2.5!', {
             active,
             'bg-black/50! font-semibold! text-white!': active,
             'text-white! hover:bg-white/10!': !active,
