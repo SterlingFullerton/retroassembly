@@ -54,6 +54,23 @@
   }
 }
 
+/* A sideways row whose edges fade into nothing where more row waits beyond, so a card cut at the fold reads as "keep
+   scrolling" rather than a card the page failed to draw. use-scroll-fade sets the data attributes: only the edges
+   with cards past them fade, so the last card is never faded and a row that fits never fades at all. */
+@utility scroll-fade {
+  &[data-fade-start]:not([data-fade-end]) {
+    mask-image: linear-gradient(to right, transparent, #000 2rem);
+  }
+
+  &[data-fade-end]:not([data-fade-start]) {
+    mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent);
+  }
+
+  &[data-fade-start][data-fade-end] {
+    mask-image: linear-gradient(to right, transparent, #000 2rem, #000 calc(100% - 2rem), transparent);
+  }
+}
+
 /* Takes taps inside a box that's set to let them through (such as a game cover's heart, over the cover's link), except
    while a menu or dialog is open: the page behind one takes no taps then (it sets the page's pointer-events to none), and
    pointer-events-auto would bring this back, so a tap meant to close the menu could favourite a game */
