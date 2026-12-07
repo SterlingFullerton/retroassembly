@@ -34,13 +34,19 @@ body {
 }
 
 /*
- * A checked card takes a light accent tint inside its accent border. Radix draws selection and keyboard focus alike as
- * a thin accent border, so on a settings row both the chosen card and the one the ring happens to rest on looked
- * selected; the tint tells them apart. A tint rather than a solid fill keeps the icons on some cards legible, such as
- * the red Switch and green Xbox logos. The card's colour is its ::before sheet (BaseCard), so the tint goes there
+ * A checked card fills with the accent colour. Radix draws selection and keyboard focus alike as a thin accent border,
+ * so on a settings row both the chosen card and the one the ring happens to rest on looked selected. Filling the
+ * checked card keeps the two states legible side by side
  */
+.rt-RadioCardsItem[data-state='checked'] {
+  background-color: var(--accent-9);
+  color: var(--accent-contrast);
+}
+
+/* Radix lays an 85%-white sheet (BaseCard's ::before) over the card, which would wash the accent fill and its text
+   out to pink; the checked card doesn't need the sheet */
 .rt-RadioCardsItem[data-state='checked']::before {
-  background-color: var(--accent-3);
+  background-color: transparent;
 }
 
 .rt-BaseMenuContent.rt-r-size-1,
