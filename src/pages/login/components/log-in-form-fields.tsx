@@ -8,6 +8,7 @@ export function LoginFormFields({ register = false }: Readonly<{ register?: bool
   return (
     <>
       <AccountFormField
+        autoComplete='username'
         autoFocus
         description={register ? t('auth.usernameExamples') : ''}
         iconClass='icon-[mdi--user-card-details]'
@@ -16,6 +17,7 @@ export function LoginFormFields({ register = false }: Readonly<{ register?: bool
       />
 
       <AccountFormField
+        autoComplete={register ? 'new-password' : 'current-password'}
         description={register ? t('auth.passwordRecommendation') : ''}
         iconClass='icon-[mdi--password]'
         label={t('auth.password')}
@@ -26,6 +28,7 @@ export function LoginFormFields({ register = false }: Readonly<{ register?: bool
 
       {register ? (
         <AccountFormField
+          autoComplete='new-password'
           iconClass='icon-[mdi--password-check]'
           label={t('auth.repeatPassword')}
           name='repeat_password'
