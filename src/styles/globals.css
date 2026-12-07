@@ -87,6 +87,18 @@ button[disabled] {
   outline-offset: 2px;
 }
 
+/* A game in a list or row: the ring goes around the whole game, its console line and heart too, with the card's
+   rounded corners, rather than a square around the cover and title alone (the link) */
+.game-card:has(> .game-entry:focus-visible) {
+  border-radius: var(--radius-4);
+  outline: 2px solid var(--accent-9);
+  outline-offset: 2px;
+}
+
+.game-entry:focus-visible {
+  outline: none;
+}
+
 /* On the brand-red chrome — the sidebar, the phone's header and nav bar, the status bar — the accent ring would be
    red on red, so there the ring is white, matching the white text those surfaces carry. It's drawn just inside the
    item: outside, the sidebar's scrolling and the screen's edge under the phone's bar cut it off */
@@ -96,23 +108,26 @@ button[disabled] {
 }
 
 :root:is([data-focus-box='never'], [data-focus-box='shown'])
-  :is(a, button, [role='button'], [role='menuitem']):focus-visible {
+  :is(a, button, [role='button'], [role='menuitem']):focus-visible,
+:root:is([data-focus-box='never'], [data-focus-box='shown']) .game-card:has(> .game-entry:focus-visible) {
   outline: none;
 }
 
 /* Without a controller, the focus box shows on wide screens only */
 @media (width >= 64rem) {
-  :root[data-focus-box='wide'] :is(a, button, [role='button'], [role='menuitem']):focus-visible {
+  :root[data-focus-box='wide'] :is(a, button, [role='button'], [role='menuitem']):focus-visible,
+  :root[data-focus-box='wide'] .game-card:has(> .game-entry:focus-visible) {
     outline: none;
   }
 }
 
 /*
- * Scroll bars: a thin solid line riding a dotted line, always shown, in a 10px gutter of their own, so they never cover
- * what they scroll and nothing moves when one appears. Red on the page; white on the red bars and the red frame.
- * Chromium draws the window's own bar with the body's styles, and that bar sits on the red frame at the window's edge,
- * so the body takes the white and the app's root (.radix-themes) the red. Firefox draws only the line, without the
- * dots; iPhones and iPads keep their own bars
+ * Scroll bars: a thin solid line riding a dotted line, in a 10px gutter of their own, so they never cover what they
+ * scroll and nothing moves when one appears. With a mouse the gutter is always there, and the bar is drawn in it while
+ * the pointer is over what it scrolls. Red on the page; white on the red bars and the red frame. Chromium draws the
+ * window's own bar with the body's styles, and that bar sits on the red frame at the window's edge, so the body takes
+ * the white and the app's root (.radix-themes) the red. On a touch screen the browser's own bars show while scrolling,
+ * and rows swiped sideways have none (swipe-row). Firefox draws only the line, without the dots
  */
 html {
   scrollbar-gutter: stable;
@@ -138,50 +153,74 @@ body {
   --scrollbar-dot: rgb(255 255 255 / 0.4);
 }
 
-::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
-  background: transparent;
-}
-
-::-webkit-scrollbar-track {
-  background-image: radial-gradient(circle, var(--scrollbar-dot) 1px, transparent 1.5px);
-}
-
-::-webkit-scrollbar-track:vertical {
-  background-repeat: repeat-y;
-  background-position: center 2px;
-  background-size: 10px 6px;
-}
-
-::-webkit-scrollbar-track:horizontal {
-  background-repeat: repeat-x;
-  background-position: 2px center;
-  background-size: 6px 10px;
-}
-
-/* The line is the thumb's middle 4px: a transparent border fills the rest of the gutter */
-::-webkit-scrollbar-thumb {
-  border: 3px solid transparent;
-  border-radius: 9999px;
-  background: var(--scrollbar-thumb);
-  background-clip: padding-box;
-}
-
-::-webkit-scrollbar-corner {
-  background: transparent;
-}
-
-/* Firefox, which can't draw the dots: the line alone */
-@supports not selector(::-webkit-scrollbar) {
-  html {
-    scrollbar-color: rgb(255 255 255 / 0.95) transparent;
+@media (hover: hover) {
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+    background: transparent;
   }
 
-  .radix-themes,
-  .radix-themes * {
-    scrollbar-color: var(--scrollbar-thumb) transparent;
-    scrollbar-width: thin;
+  ::-webkit-scrollbar-track {
+    background-repeat: repeat-y;
+    background-position: center 2px;
+    background-size: 10px 6px;
+  }
+
+  ::-webkit-scrollbar-track:horizontal {
+    background-repeat: repeat-x;
+    background-position: 2px center;
+    background-size: 6px 10px;
+  }
+
+  /* The line is the thumb's middle 4px: a transparent border fills the rest of the gutter */
+  ::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    border-radius: 9999px;
+    background-clip: padding-box;
+  }
+
+  /* Chromium doesn't redraw a bar for a :hover on its own parts, but does when a variable they read changes: every
+     element's bar is clear, and the one under the pointer (with those around it) takes its colours */
+  * {
+    --scrollbar-thumb-now: transparent;
+    --scrollbar-dot-now: transparent;
+  }
+
+  :hover {
+    --scrollbar-thumb-now: var(--scrollbar-thumb);
+    --scrollbar-dot-now: var(--scrollbar-dot);
+  }
+
+  ::-webkit-scrollbar-track {
+    background-image: radial-gradient(circle, var(--scrollbar-dot-now) 1px, transparent 1.5px);
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background-color: var(--scrollbar-thumb-now);
+  }
+
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+}
+
+/* Firefox, which can't draw the dots: the line alone, while the pointer is over what it scrolls */
+@supports not selector(::-webkit-scrollbar) {
+  @media (hover: hover) {
+    html,
+    .radix-themes,
+    .radix-themes * {
+      scrollbar-color: transparent transparent;
+      scrollbar-width: thin;
+    }
+
+    html:hover {
+      scrollbar-color: rgb(255 255 255 / 0.95) transparent;
+    }
+
+    .radix-themes :hover {
+      scrollbar-color: var(--scrollbar-thumb) transparent;
+    }
   }
 }
 

@@ -71,7 +71,7 @@ export function Snapshots({ disabled, onPick }: Readonly<{ disabled: boolean; on
       </div>
       {states.length === 0 ? <p className='mt-1 text-sm text-(--gray-11)'>{t('empty.noSavedStates')}</p> : null}
       {states.length > 0 ? (
-        <div className='mt-2 flex gap-2.5 overflow-x-auto pb-1' data-snapshot-row=''>
+        <div className='swipe-row -mx-1 mt-1 flex gap-2.5 overflow-x-auto px-1 pt-1 pb-2' data-snapshot-row=''>
           {states.slice(0, shownInRow).map((snapshot) => (
             <SnapshotButton disabled={disabled} key={snapshot.id} onPick={onPick} snapshot={snapshot} />
           ))}

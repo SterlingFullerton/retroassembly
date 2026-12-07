@@ -33,7 +33,10 @@ export function HomeRow({
           ) : null}
         </div>
       </div>
-      <div {...fade} className='scroll-fade -mx-4 flex gap-3 overflow-x-auto px-4 pb-2 lg:mx-0 lg:gap-4 lg:px-0'>
+      <div
+        {...fade}
+        className='swipe-row scroll-fade -mx-4 flex gap-3 overflow-x-auto px-4 pt-1 pb-2 lg:-mx-1 lg:gap-4 lg:px-1'
+      >
         {children}
       </div>
     </section>

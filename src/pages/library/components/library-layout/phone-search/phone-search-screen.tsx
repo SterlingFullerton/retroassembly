@@ -197,7 +197,7 @@ export function PhoneSearchScreen() {
         {query ? (
           <>
             {chips.length > 2 ? (
-              <div className='-mx-3 mb-1 flex gap-2 overflow-x-auto px-3 py-1'>
+              <div className='swipe-row -mx-3 mb-1 flex gap-2 overflow-x-auto px-3 pt-1 pb-2'>
                 {chips.map(({ count, name, text: chipText }) => (
                   <button
                     className={clsx(
