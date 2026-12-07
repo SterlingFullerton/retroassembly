@@ -8,26 +8,32 @@ import { useCallback, useEffect, useRef, useState } from 'react'
  */
 export function useScrollFade<T extends HTMLElement>() {
   const ref = useRef<T | null>(null)
-  const [fade, setFade] = useState({ start: false, end: false })
+  const [fade, setFade] = useState({ end: false, start: false })
 
   const measure = useCallback(() => {
     const el = ref.current
-    if (!el) return
+    if (!el) {
+      return
+    }
     const max = el.scrollWidth - el.clientWidth
     const start = el.scrollLeft > 1
     const end = el.scrollLeft < max - 1
-    setFade((old) => (old.start === start && old.end === end ? old : { start, end }))
+    setFade((old) => (old.start === start && old.end === end ? old : { end, start }))
   }, [])
 
   useEffect(() => {
     const el = ref.current
-    if (!el) return
+    if (!el) {
+      return
+    }
     measure()
     el.addEventListener('scroll', measure, { passive: true })
     // The row's own box changes with the window; its children change as covers and cards load in
     const observer = new ResizeObserver(measure)
     observer.observe(el)
-    for (const child of el.children) observer.observe(child)
+    for (const child of el.children) {
+      observer.observe(child)
+    }
     return () => {
       el.removeEventListener('scroll', measure)
       observer.disconnect()
