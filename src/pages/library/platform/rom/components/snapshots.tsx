@@ -59,12 +59,19 @@ export function Snapshots({ disabled, onPick }: Readonly<{ disabled: boolean; on
 
   return (
     <section className='mt-6' data-sn-section=''>
-      {/* With none, the count of 0 says so, and there's no row */}
+      {/* With some, the count and See all sit beside the heading; with none, a quiet line below says so, rather than a bare 0 */}
       <div className='flex items-center gap-2' data-sn-heading=''>
         <h2 className='text-base font-semibold'>{t('emulator.snapshots')}</h2>
-        <span className='text-(--gray-11)'>{states.length}</span>
-        {states.length > 0 ? <SeeAllSnapshots disabled={disabled} onPick={onPick} /> : null}
+        {states.length > 0 ? (
+          <>
+            <span className='text-(--gray-11)'>{states.length}</span>
+            <SeeAllSnapshots disabled={disabled} onPick={onPick} />
+          </>
+        ) : null}
       </div>
+      {states.length === 0 ? (
+        <p className='mt-1 text-sm text-(--gray-11)'>{t('empty.noSavedStates')}</p>
+      ) : null}
       {states.length > 0 ? (
         <div className='scrollbar-on-hover mt-2 flex gap-2.5 overflow-x-auto pb-1' data-snapshot-row=''>
           {states.slice(0, shownInRow).map((snapshot) => (
