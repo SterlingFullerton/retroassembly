@@ -160,31 +160,34 @@ export function AccountsSettings() {
               </TextField.Slot>
             </TextField.Root>
           ) : null}
-          {/* A small table: each row a button, its three parts lined up in columns across the rows */}
-          <div className='-mx-1 grid min-h-0 grid-cols-[minmax(0,1fr)_auto_auto] content-start gap-x-4 overflow-y-auto px-1'>
-            <div className='sticky top-0 z-1 col-span-3 grid grid-cols-subgrid border-b border-(--gray-a5) bg-(--color-panel-solid) px-2 pb-2 text-xs font-medium text-(--gray-11)'>
+          {/* A small table: its headings, then the rows, which scroll on their own under them; each row a button, its
+              three parts lined up in the headings' columns */}
+          <div className='-mx-1 grid min-h-0 grid-cols-[minmax(0,1fr)_auto_auto] grid-rows-[auto_minmax(0,1fr)] gap-x-4 px-1'>
+            <div className='col-span-3 grid grid-cols-subgrid border-b border-(--gray-a5) px-2 pb-2 text-xs font-medium text-(--gray-11)'>
               <span>{t('auth.username')}</span>
               <span>{t('auth.role')}</span>
               <span>{t('auth.lastActive')}</span>
             </div>
-            {query && shown.length === 0 ? (
-              <div className='col-span-3 px-2 py-2 text-sm text-(--gray-11)'>
-                {t('accounts.noMatches', { query: filter.trim() })}
-              </div>
-            ) : null}
-            {shown.map((account) => (
-              <AccountRow
-                account={account}
-                ago={ago}
-                current={account.id === currentUser.id}
-                key={account.id}
-                onSelect={() => {
-                  setSelectedUserId(account.id)
-                  setPhoneShowsAccount(true)
-                }}
-                selected={account.id === selected?.id}
-              />
-            ))}
+            <div className='col-span-3 -mx-1 grid min-h-0 grid-cols-subgrid content-start gap-y-0.5 overflow-y-auto px-1 pt-1'>
+              {query && shown.length === 0 ? (
+                <div className='col-span-3 px-2 py-2 text-sm text-(--gray-11)'>
+                  {t('accounts.noMatches', { query: filter.trim() })}
+                </div>
+              ) : null}
+              {shown.map((account) => (
+                <AccountRow
+                  account={account}
+                  ago={ago}
+                  current={account.id === currentUser.id}
+                  key={account.id}
+                  onSelect={() => {
+                    setSelectedUserId(account.id)
+                    setPhoneShowsAccount(true)
+                  }}
+                  selected={account.id === selected?.id}
+                />
+              ))}
+            </div>
           </div>
         </nav>
 

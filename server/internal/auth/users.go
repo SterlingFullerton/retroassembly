@@ -227,9 +227,11 @@ func Accounts(ctx context.Context, database *sql.DB, user *User) ([]Account, err
 		return nil, err
 	}
 	rows, err := database.QueryContext(ctx, `
-		SELECT users.created_at, users.id, max(sessions.last_activity_at), users.library_mode, users.role, users.username
-		FROM users LEFT JOIN sessions ON sessions.user_id = users.id
-		WHERE users.status = ? GROUP BY users.id ORDER BY users.created_at ASC`, db.StatusNormal)
+		SELECT users.created_at, users.id, max(
+			coalesce((SELECT max(last_activity_at) FROM sessions WHERE sessions.user_id = users.id), 0),
+			coalesce((SELECT max(created_at) FROM launch_records WHERE launch_records.user_id = users.id), 0)
+		), users.library_mode, users.role, users.username
+		FROM users WHERE users.status = ? ORDER BY users.created_at ASC`, db.StatusNormal)
 	if err != nil {
 		return nil, err
 	}
@@ -251,7 +253,9 @@ func Accounts(ctx context.Context, database *sql.DB, user *User) ([]Account, err
 			account.LibraryMode = 1
 		}
 		account.IsSuper = account.ID == ownerID
-		if activity.Valid {
+		// The later of its last request in a session it's still signed in with and the last game it started: sessions are
+		// forgotten once they end, but what it played is kept
+		if activity.Valid && activity.Int64 > 0 {
 			when := JSTime(db.Time(activity.Int64))
 			account.LastActivityAt = &when
 		}

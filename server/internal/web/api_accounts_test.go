@@ -577,3 +577,36 @@ func TestSigningInAgainReplacesTheSession(t *testing.T) {
 	player.expect(http.StatusOK, player.get("/api/v1/preference"))
 	other.expect(http.StatusOK, other.get("/api/v1/preference"))
 }
+
+func TestLastActiveOutlivesTheSession(t *testing.T) {
+	api := newAPI(t)
+	admin := api.register(t, "admin")
+	player := api.register(t, "player")
+	game := admin.addGame("played.nes")
+	api.register(t, "idle")
+	idle := api.login(t, "idle")
+
+	// The player plays, then every session it had ends and is forgotten, as an expired one is
+	player.expect(http.StatusOK, player.form(http.MethodPost, "/api/v1/launch_records", url.Values{"core": {"fceumm"}, "rom": {game.ID}}))
+	if _, err := api.database.Exec(`DELETE FROM sessions WHERE user_id = ?`, player.id); err != nil {
+		t.Fatal(err)
+	}
+
+	var accounts []struct {
+		ID             string  `json:"id"`
+		LastActivityAt *string `json:"lastActivityAt"`
+	}
+	admin.expectJSON(http.StatusOK, &accounts, admin.get("/api/v1/users"))
+	seen := map[string]*string{}
+	for _, each := range accounts {
+		seen[each.ID] = each.LastActivityAt
+	}
+	// Still active when it last played, not never
+	if seen[player.id] == nil {
+		t.Fatalf("the player's last game was forgotten with its session: %+v", accounts)
+	}
+	// Signed in, without playing: active by its session
+	if seen[idle.id] == nil {
+		t.Fatalf("a signed-in account shows as never active: %+v", accounts)
+	}
+}
