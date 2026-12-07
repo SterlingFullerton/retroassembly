@@ -21,6 +21,7 @@ import { useGamepads } from '#@/pages/library/hooks/use-gamepads.ts'
 import { useKeyboardMapping } from '#@/pages/library/hooks/use-keyboard-mapping.ts'
 import { useNotice } from '#@/pages/library/hooks/use-notice.ts'
 import { usePreference } from '#@/pages/library/hooks/use-preference.ts'
+import { useKeyboardHints } from '#@/pages/library/hooks/use-touch-controls.ts'
 import { offCancel, onCancel } from '#@/pages/library/utils/spatial-navigation.ts'
 import { inFullscreen, onFullscreenChange, toggleFullscreen } from '#@/utils/client/fullscreen.ts'
 import { dateFormatMap } from '#@/utils/isomorphic/i18n.ts'
@@ -164,6 +165,7 @@ export function ServerPauseMenu({
   const notify = useNotice()
   const keyboard = useKeyboardMapping()
   const { connected } = useGamepads()
+  const keyboardHints = useKeyboardHints()
   // An exit under way, which a second press doesn't start again
   const exiting = useRef(false)
   const [page, setPage] = useState<PauseMenuPage>('main')
@@ -294,11 +296,13 @@ export function ServerPauseMenu({
         pages={{
           controls: (
             <>
-              <div className='flex flex-wrap gap-x-4 gap-y-2 text-sm'>
-                <GameInputMessageItem keyNames={[keyboard.$pause]}>{t('emulator.pause')}</GameInputMessageItem>
-              </div>
-              {pad && !connected ? (
-                <div className='[@media(hover:none)_and_(pointer:coarse)]:hidden'>
+              {keyboardHints ? (
+                <div className='flex flex-wrap gap-x-4 gap-y-2 text-sm'>
+                  <GameInputMessageItem keyNames={[keyboard.$pause]}>{t('emulator.pause')}</GameInputMessageItem>
+                </div>
+              ) : null}
+              {pad && !connected && keyboardHints ? (
+                <div>
                   <FitToWidth>
                     <PadView pad={pad} />
                   </FitToWidth>
@@ -374,6 +378,7 @@ export function GuestPauseMenu({
   const { t } = useTranslation()
   const keyboard = useKeyboardMapping()
   const { connected } = useGamepads()
+  const keyboardHints = useKeyboardHints()
   const [page, setPage] = useState<PauseMenuPage>('main')
 
   useEffect(() => {
@@ -416,11 +421,13 @@ export function GuestPauseMenu({
         pages={{
           controls: (
             <>
-              <div className='flex flex-wrap gap-x-4 gap-y-2 text-sm'>
-                <GameInputMessageItem keyNames={[keyboard.$pause]}>{t('emulator.pause')}</GameInputMessageItem>
-              </div>
-              {pad && !connected ? (
-                <div className='[@media(hover:none)_and_(pointer:coarse)]:hidden'>
+              {keyboardHints ? (
+                <div className='flex flex-wrap gap-x-4 gap-y-2 text-sm'>
+                  <GameInputMessageItem keyNames={[keyboard.$pause]}>{t('emulator.pause')}</GameInputMessageItem>
+                </div>
+              ) : null}
+              {pad && !connected && keyboardHints ? (
+                <div>
                   <FitToWidth>
                     <PadView pad={pad} />
                   </FitToWidth>

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { GameInputMessageItem } from '#@/pages/library/components/emulator-portal/game-overlay/game-input-message-item.tsx'
 import { useGamepads } from '#@/pages/library/hooks/use-gamepads.ts'
 import { useKeyboardMapping } from '#@/pages/library/hooks/use-keyboard-mapping.ts'
-import { useTouchControls } from '#@/pages/library/hooks/use-touch-controls.ts'
+import { useKeyboardHints, useTouchControls } from '#@/pages/library/hooks/use-touch-controls.ts'
 
 // The pause menu, the same for a game played on this device and one played on the server: a panel down the left with
 // the game beside it, or a sheet from the bottom on an upright screen. A short list, with the rest a step away in
@@ -138,16 +138,17 @@ const chevron = <span className='icon-[mdi--chevron-right] size-4' />
 
 type Saving = 'failed' | 'idle' | 'saved' | 'saving'
 
-/** The keys that move in the menu, at the foot of the panel. Not on a touch screen, which has none */
+/** The keys that move in the menu, at the foot of the panel. Not while used by touch, nor with a controller */
 function MenuKeys({ onPage }: Readonly<{ onPage: boolean }>) {
   const { t } = useTranslation()
   const keyboard = useKeyboardMapping()
   const { connected } = useGamepads()
-  if (connected) {
+  const keyboardHints = useKeyboardHints()
+  if (connected || !keyboardHints) {
     return null
   }
   return (
-    <div className='pause-keys mt-auto hidden shrink-0 flex-wrap gap-x-4 gap-y-2 pt-2 text-xs text-white/70 [@media(pointer:fine)]:flex'>
+    <div className='pause-keys mt-auto flex shrink-0 flex-wrap gap-x-4 gap-y-2 pt-2 text-xs text-white/70'>
       <GameInputMessageItem keyNames={['↑↓']}>{t('pauseMenu.move')}</GameInputMessageItem>
       <GameInputMessageItem keyNames={['enter']}>{t('pauseMenu.choose')}</GameInputMessageItem>
       <GameInputMessageItem keyNames={[keyboard.$pause]}>

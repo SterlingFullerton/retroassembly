@@ -8,6 +8,7 @@ import { useGamepads } from '#@/pages/library/hooks/use-gamepads.ts'
 import { useInputMapping } from '#@/pages/library/hooks/use-input-mapping.ts'
 import { usePreference } from '#@/pages/library/hooks/use-preference.ts'
 import { useRom } from '#@/pages/library/hooks/use-rom.ts'
+import { useKeyboardHints } from '#@/pages/library/hooks/use-touch-controls.ts'
 
 // The pause menu's picture of the console's controller for a keyboard: each button drawn as the key that plays it, in
 // its place on the controller, with the button's own name and colour beside it. Only the buttons the console has, and
@@ -237,8 +238,9 @@ export function KeyboardPad() {
   const { preference } = usePreference()
   const rom = useRom()
   const core = rom ? preference.emulator.platform[rom.platform]?.core : undefined
-  // With a gamepad the keys aren't what's played with
-  if (!rom || !core || connected) {
+  const keyboardHints = useKeyboardHints()
+  // With a gamepad, or by touch, the keys aren't what's played with
+  if (!rom || !core || connected || !keyboardHints) {
     return null
   }
 
@@ -246,7 +248,7 @@ export function KeyboardPad() {
     own: preference.input.consoleKeys?.[rom.platform],
   })
   return (
-    <div className='[@media(hover:none)_and_(pointer:coarse)]:hidden'>
+    <div>
       <PadView pad={pad} />
     </div>
   )

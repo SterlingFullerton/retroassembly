@@ -17,7 +17,22 @@ export function useTouchControls() {
   return touchControls
 }
 
-/** Follows which way the game is being played; used once, by the game's overlay */
+/**
+ * Whether to show which keys do what: not while the page or game is being used by touch (see useTouchControls), so a
+ * phone or a tablet without a keyboard never shows key hints, and one with a keyboard shows them once a key is pressed
+ */
+export function useKeyboardHints() {
+  return !useTouchControls()
+}
+
+/** Text typed into a field, which a tablet's on-screen keyboard sends as key presses too */
+function isTyping(target: EventTarget | null) {
+  return (
+    target instanceof HTMLElement && (target.isContentEditable || /^(?:INPUT|SELECT|TEXTAREA)$/u.test(target.tagName))
+  )
+}
+
+/** Follows which way the page or game is being used: by the library's layout, a game's overlay and the join page */
 export function useFollowTouchControls() {
   const [, setTouchControls] = useAtom(touchControlsAtom)
 
@@ -36,8 +51,9 @@ export function useFollowTouchControls() {
     globalThis.addEventListener(
       'keydown',
       (event) => {
-        // Only a key really pressed: the on-screen buttons send key presses of their own
-        if (event.isTrusted) {
+        // Only a key really pressed: the on-screen buttons send key presses of their own. Nor one typed into a field,
+        // which may come from a tablet's on-screen keyboard
+        if (event.isTrusted && !isTyping(event.target)) {
           setTouchControls(false)
         }
       },
