@@ -63,9 +63,17 @@ button[disabled] {
   cursor: default;
 }
 
-button:focus,
-a:focus {
-  outline: none;
+/* Keyboard focus stays visible everywhere: the ring rides :focus-visible, so mouse and touch stay quiet
+   while a keyboard or gamepad d-pad always lands on something the eye can find */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[role='button']:focus-visible,
+[role='menuitem']:focus-visible {
+  outline: 2px solid var(--accent-9);
+  outline-offset: 2px;
 }
 
 .radix-themes {
