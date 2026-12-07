@@ -134,6 +134,13 @@
       "when": 1796543000000,
       "tag": "0018_state_core_options",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1796610839677,
+      "tag": "0019_hash_session_tokens",
+      "breakpoints": true
     }
   ]
 }
