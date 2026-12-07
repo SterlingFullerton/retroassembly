@@ -57,8 +57,8 @@ export function GameEntry({ label, rom }: Readonly<{ label?: GameEntryLabel; rom
     ...(label ? [label] : []),
   ]
 
-  // The cover and name open the game; under them, the console line with any labels and the heart, then when it was
-  // last played
+  // The cover and name open the game; under them, the console line with any labels, the heart and the game's menu, then
+  // when it was last played
   return (
     <div className='group relative flex flex-col'>
       {/* The highlight, and scrolling into view, take in the whole game: its console line and labels too */}
@@ -98,12 +98,15 @@ export function GameEntry({ label, rom }: Readonly<{ label?: GameEntryLabel; rom
             {text}
           </span>
         ))}
-        <FavoriteButton rom={rom} variant='entry' />
+        {/* The heart, then the menu where the player has one, at the end of the line */}
+        <div className='-mr-1.5 ml-auto flex shrink-0 items-center'>
+          <FavoriteButton rom={rom} variant='entry' />
+          <GameEntryDropdownMenu rom={rom} />
+        </div>
       </div>
       {lastPlayed ? (
         <div className='-mt-1.5 text-xs text-(--gray-11) lg:px-1'>{t('game.played', { when: lastPlayed })}</div>
       ) : null}
-      <GameEntryDropdownMenu rom={rom} />
     </div>
   )
 }

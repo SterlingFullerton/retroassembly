@@ -96,7 +96,7 @@ export function FavoriteButton({ rom, variant }: Readonly<FavoriteButtonProps>) 
       <button
         aria-label={label}
         className={clsx(
-          'taps-in-pass-through -mr-1.5 ml-auto flex size-8 shrink-0 items-center justify-center rounded-full transition-opacity hover:bg-(--accent-3)',
+          'taps-in-pass-through flex size-8 shrink-0 items-center justify-center rounded-full transition-opacity hover:bg-(--accent-3)',
           optimisticIsFavorite
             ? 'text-(--accent-9)'
             : [

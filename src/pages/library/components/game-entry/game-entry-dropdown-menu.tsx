@@ -1,11 +1,11 @@
-import { Checkbox, DropdownMenu, IconButton } from '@radix-ui/themes'
+import { Checkbox, DropdownMenu } from '@radix-ui/themes'
 import { clsx } from 'clsx'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router'
 import { client, parseResponse } from '#@/api/client.ts'
 import { routes } from '#@/pages/routes.ts'
-import { useGameSelection } from '../../atoms.ts'
+import { useGameSelection, usePristine } from '../../atoms.ts'
 import { useGameActions } from '../../hooks/use-game-actions.ts'
 import { DeleteDialog } from '../delete-dialog.tsx'
 
@@ -14,6 +14,7 @@ export function GameEntryDropdownMenu({ rom }) {
   const { pathname } = useLocation()
   const { actions } = useGameActions()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [pristine] = usePristine()
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const { selected, selecting, setSelected } = useGameSelection(rom.id)
   // Deleting the game, or on the history page removing it from the history
@@ -66,24 +67,26 @@ export function GameEntryDropdownMenu({ rom }) {
     <>
       <DropdownMenu.Root onOpenChange={setMenuOpen} open={menuOpen}>
         <DropdownMenu.Trigger>
-          <div
-            // Above the game's cover, but below the red bars at the top and bottom of a phone's screen, so a tap on a bar
-            // never lands on it. With a mouse it shows while the pointer is over the game; on a touch screen, always
-            className={clsx('absolute top-1 right-1 z-1 transition-opacity group-hover:opacity-100', {
-              '[@media(hover:hover)]:opacity-0': !menuOpen,
-            })}
+          {/* Beside the heart on the console line, drawn as it is, so nothing covers the game's art. With a mouse it
+              shows while the pointer is over the game, or the game has the focus while moving with the keys; on a touch
+              screen, always */}
+          <button
+            aria-label={t('common.menu')}
+            className={clsx(
+              'taps-in-pass-through flex size-8 shrink-0 items-center justify-center rounded-full text-(--gray-9) transition-opacity hover:bg-(--accent-3) hover:text-(--accent-9)',
+              menuOpen
+                ? 'bg-(--accent-3) text-(--accent-9)'
+                : [
+                    '[@media(hover:hover)]:lg:opacity-0 [@media(hover:hover)]:lg:group-hover:opacity-100',
+                    { '[@media(hover:hover)]:lg:group-focus-within:opacity-100': !pristine },
+                  ],
+            )}
+            data-sn-skip=''
+            title={t('common.menu')}
+            type='button'
           >
-            <IconButton
-              aria-label={t('common.menu')}
-              className='bg-(--gray-1)!'
-              data-sn-skip=''
-              size='1'
-              title={t('common.menu')}
-              variant='ghost'
-            >
-              <span className='icon-[mdi--more-vert] font-bold text-(--accent-9)' />
-            </IconButton>
-          </div>
+            <span className='icon-[mdi--more-vert] size-5 lg:size-[18px]' />
+          </button>
         </DropdownMenu.Trigger>
         <DropdownMenu.Content>
           {actions.map((action) => (
