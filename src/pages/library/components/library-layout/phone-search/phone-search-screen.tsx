@@ -14,6 +14,7 @@ import { normalizeSearch, withSearch } from '#@/pages/library/hooks/use-library-
 import { useSearchCountsFor } from '#@/pages/library/hooks/use-search-counts.ts'
 import { useViewport } from '#@/pages/library/hooks/use-viewport.ts'
 import { routes } from '#@/pages/routes.ts'
+import { pagesClient } from '#@/utils/client/page-data.ts'
 import { PhoneSearchResult } from './phone-search-result.tsx'
 import { addRecentSearch, readRecentSearches } from './recent-searches.ts'
 
@@ -34,6 +35,28 @@ const textAtom = atomWithStorage('retroassembly:phone-search-text', '', sessionS
 const platformAtom = atomWithStorage('retroassembly:phone-search-platform', '', sessionStore, { getOnInit: true })
 
 const { $get } = client.roms.search
+
+/** Opened from Favorites or History, the screen searches that page's games rather than the whole library */
+const scopes = {
+  [routes.libraryFavorites]: {
+    i18nKey: 'search.inFavorites',
+    async load(q: string) {
+      const { pagination, roms } = await parseResponse(pagesClient.library.favorites.$get({ query: { q } }))
+      return { pagination, roms }
+    },
+  },
+  [routes.libraryHistory]: {
+    i18nKey: 'search.inHistory',
+    async load(q: string) {
+      const { pagination, roms } = await parseResponse(pagesClient.library.history.$get({ query: { q } }))
+      return { pagination, roms }
+    },
+  },
+} as const
+
+function getScope(pathname: string) {
+  return Object.hasOwn(scopes, pathname) ? scopes[pathname as keyof typeof scopes] : undefined
+}
 
 /** Opens the search screen, optionally with a search already typed */
 export function useOpenPhoneSearch() {
@@ -83,14 +106,27 @@ export function PhoneSearchScreen() {
     setSpatialNavigationPaused(open)
   }, [open, setSpatialNavigationPaused])
 
-  const counts = useSearchCountsFor(open ? query : '')
-  const { data, isLoading } = useSWR(
-    open && query
+  const scope = getScope(location.pathname)
+  const swrOptions = {
+    dedupingInterval: 60 * 1000,
+    keepPreviousData: true,
+    revalidateOnFocus: false,
+    revalidateOnReconnect: false,
+  }
+  const counts = useSearchCountsFor(open && !scope ? query : '')
+  const library = useSWR(
+    open && query && !scope
       ? { endpoint: 'roms/search', query: { page_size: '50', platform: platform || undefined, query } }
       : null,
     ({ query }) => parseResponse($get({ query })),
-    { dedupingInterval: 60 * 1000, keepPreviousData: true, revalidateOnFocus: false, revalidateOnReconnect: false },
+    swrOptions,
   )
+  const scoped = useSWR(
+    open && query && scope ? { endpoint: 'pages', path: location.pathname, query } : null,
+    async ({ path, query }) => ({ query, ...(await (getScope(path) ?? scopes[routes.libraryFavorites]).load(query)) }),
+    swrOptions,
+  )
+  const { data, isLoading } = scope ? scoped : library
 
   if (!open) {
     return null
@@ -121,24 +157,28 @@ export function PhoneSearchScreen() {
 
   async function seeAll() {
     remember()
-    const page = platform ? generatePath(routes.libraryPlatform, { platform }) : routes.libraryRoms
+    let page = platform ? generatePath(routes.libraryPlatform, { platform }) : routes.libraryRoms
+    if (scope) {
+      page = location.pathname
+    }
     // In place of the screen, so Back from the Games page goes back to where search was opened
     await navigate(withSearch(page, query), { replace: true })
   }
 
-  const chips = counts
-    ? [
-        { count: counts.games, name: '' as const, text: t('search.allGames') },
-        ...Object.entries(counts.platforms)
-          .filter(([name, count]) => count > 0 && name in platformMap)
-          .toSorted(([, a], [, b]) => b - a)
-          .map(([name, count]) => ({
-            count,
-            name: name as PlatformName,
-            text: t(platformMap[name as PlatformName].displayNameI18nKey),
-          })),
-      ]
-    : []
+  const chips =
+    counts && !scope
+      ? [
+          { count: counts.games, name: '' as const, text: t('search.allGames') },
+          ...Object.entries(counts.platforms)
+            .filter(([name, count]) => count > 0 && name in platformMap)
+            .toSorted(([, a], [, b]) => b - a)
+            .map(([name, count]) => ({
+              count,
+              name: name as PlatformName,
+              text: t(platformMap[name as PlatformName].displayNameI18nKey),
+            })),
+        ]
+      : []
   const results = query && data?.query === query ? data.roms : undefined
   const recentSearches = readRecentSearches()
 
@@ -194,6 +234,7 @@ export function PhoneSearchScreen() {
       </div>
 
       <div className='pb-safe-offset-4 flex-1 overflow-y-auto px-3 pt-2'>
+        {scope ? <p className='mt-1 mb-2 text-sm text-(--gray-11)'>{t(scope.i18nKey)}</p> : null}
         {query ? (
           <>
             {chips.length > 2 ? (
@@ -223,7 +264,9 @@ export function PhoneSearchScreen() {
                   ))}
                 </ul>
                 <button className='w-full py-4 text-sm font-semibold text-(--accent-11)' onClick={seeAll} type='button'>
-                  {t('search.seeAllOnGamesPage')}
+                  {scope && scoped.data
+                    ? t('search.seeAll', { count: scoped.data.pagination.total })
+                    : t('search.seeAllOnGamesPage')}
                 </button>
               </>
             ) : null}

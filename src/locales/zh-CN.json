@@ -561,6 +561,8 @@
   "platform.wonderswanColorNote": "万代WonderSwan Color，通常简称为WonderSwan Color，是由万代株式会社开发和发行的第五代（1993-2005）掌上游戏机。它于2000年12月9日在日本发行，零售价为6,900日元。该游戏机未在日本以外地区发行。WonderSwan Color向后兼容WonderSwan，并且仍然具有持久的电池寿命。该游戏机于2003年中至下旬停产。",
   "platform.wonderswanNote": "万代WonderSwan，通常简称为WonderSwan，是由万代株式会社开发和发行的第五代（1993-2005）掌上游戏机。它于1999年3月4日在日本发行，零售价为4,800日元。该游戏机未在日本以外地区发行。WonderSwan系统具有低价格点和长电池寿命，这使其成为日本任天堂的强大竞争对手。该游戏机于2003年中至下旬停产。",
   "search.allGames": "全部",
+  "search.inFavorites": "在收藏中",
+  "search.inHistory": "在历史中",
   "search.noMatches": "没有与“{{query}}”匹配的游戏",
   "search.recentSearches": "最近搜索",
   "search.recentlyPlayed": "最近玩过",
