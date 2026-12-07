@@ -69,9 +69,7 @@ export function Snapshots({ disabled, onPick }: Readonly<{ disabled: boolean; on
           </>
         ) : null}
       </div>
-      {states.length === 0 ? (
-        <p className='mt-1 text-sm text-(--gray-11)'>{t('empty.noSavedStates')}</p>
-      ) : null}
+      {states.length === 0 ? <p className='mt-1 text-sm text-(--gray-11)'>{t('empty.noSavedStates')}</p> : null}
       {states.length > 0 ? (
         <div className='scrollbar-on-hover mt-2 flex gap-2.5 overflow-x-auto pb-1' data-snapshot-row=''>
           {states.slice(0, shownInRow).map((snapshot) => (
