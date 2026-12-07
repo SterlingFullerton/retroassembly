@@ -53,6 +53,7 @@ import { dropFullscreen, enterGameFullscreen } from '#@/utils/client/fullscreen.
 import { Gamepad } from '#@/utils/client/gamepad.ts'
 import { holdsShortcut, remapController, serverGameTitle } from './controller.ts'
 import { GuestPauseMenu, ServerPauseMenu } from './server-pause-menu.tsx'
+import { getServerShader, ServerShaderLayer } from './server-shader.tsx'
 import { canSetVolume, closeSound, contextReady, playThroughContext, readySound } from './sound.ts'
 
 // A guest's side of a game played together: the host's game, as a picture and sound sent from their device, with this
@@ -669,7 +670,9 @@ export default function JoinPage() {
   // The game's console, where the host said: its keys are the ones the player plays it with in the browser, and its
   // controller is drawn with them in a NAS game's menu. Otherwise the shared keys play the standard buttons
   const platform = found?.invitation.platform
-  const lookStyle = guestLookStyle(guestLook, platform)
+  // A game on the server shows the player's own shader; a person's game, their look
+  const lookStyle = onNAS ? undefined : guestLookStyle(guestLook, platform)
+  const serverShader = onNAS ? getServerShader(preference, platform) : ''
   const core = found?.invitation.core
   const gameConsole = useMemo(() => (platform && core ? findConsole(platform, core) : undefined), [platform, core])
   const ownKeys = platform
@@ -1015,6 +1018,7 @@ export default function JoinPage() {
         {layout && lookStyle ? (
           <div className='pointer-events-none absolute inset-0' data-testid='guest-look' style={lookStyle} />
         ) : null}
+        {layout && area && onNAS ? <ServerShaderLayer area={area} shader={serverShader} video={video} /> : null}
       </div>
 
       {showControls && found ? (
@@ -1088,6 +1092,7 @@ export default function JoinPage() {
           onEnd={endGame}
           onLeave={leave}
           pad={padKeys}
+          platform={platform}
           players={nasNumbers?.players}
           startedHere={startedHere}
           title={title}

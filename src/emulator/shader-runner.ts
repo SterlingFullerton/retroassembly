@@ -425,6 +425,9 @@ export function createShaderRunner(output: HTMLCanvasElement, preset: LoadedPres
       }
       let unit = 0
       for (const [name, picture] of named) {
+        // Its sizes, which a shader may read without reading the picture itself
+        setUniform(uniforms.get(`${name}TextureSize`), picture.size.width, picture.size.height)
+        setUniform(uniforms.get(`${name}InputSize`), picture.size.width, picture.size.height)
         const textureUniform = uniforms.get(`${name}Texture`)
         if (name !== '' && !textureUniform) {
           continue
@@ -438,8 +441,6 @@ export function createShaderRunner(output: HTMLCanvasElement, preset: LoadedPres
         if (textureUniform) {
           gl.uniform1i(textureUniform.location, unit)
         }
-        setUniform(uniforms.get(`${name}TextureSize`), picture.size.width, picture.size.height)
-        setUniform(uniforms.get(`${name}InputSize`), picture.size.width, picture.size.height)
         unit += 1
       }
       setUniform(uniforms.get('MVPMatrix'))

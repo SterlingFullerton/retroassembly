@@ -24,6 +24,7 @@ import { useNotice } from '#@/pages/library/hooks/use-notice.ts'
 import { useKeyboardHints } from '#@/pages/library/hooks/use-touch-controls.ts'
 import { offCancel, onCancel } from '#@/pages/library/utils/spatial-navigation.ts'
 import { inFullscreen, onFullscreenChange, toggleFullscreen } from '#@/utils/client/fullscreen.ts'
+import { ServerShaderPicker } from './server-shader.tsx'
 
 // The pause menu of a game on the server: the same menu as a game on this device's, which pauses the game for everyone
 // in it while it's open. Its save states are the server's own, kept for whoever started the game: the server's
@@ -136,6 +137,7 @@ export function ServerPauseMenu({
   onEnd,
   onLeave,
   pad,
+  platform,
   players,
   startedHere,
   title,
@@ -149,6 +151,8 @@ export function ServerPauseMenu({
   onLeave: () => Promise<void>
   /** The console's controller with the keys that play it, drawn in Controls on a computer */
   pad?: PadKeys
+  /** The game's console, whose shader it shows */
+  platform?: string
   players?: number
   startedHere: boolean
   title: string
@@ -311,6 +315,7 @@ export function ServerPauseMenu({
                   <GameOverlayVolume />
                 </div>
               </section>
+              {platform ? <ServerShaderPicker platform={platform} /> : null}
               <PerfOverlaySwitch />
               <FullscreenSwitch />
             </div>
