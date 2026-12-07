@@ -35,6 +35,11 @@ export const consoles = {
 
 export type ConsoleName = keyof typeof consoles
 
+/** A console by its name, or undefined for one the app doesn't have */
+export function getConsole(platform: string): ConsoleDefinition | undefined {
+  return (consoles as Record<string, ConsoleDefinition>)[platform]
+}
+
 export interface ResolvedConsole {
   /** Select inserts a coin */
   coin: boolean

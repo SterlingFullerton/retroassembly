@@ -17,6 +17,10 @@ export interface LinkedKind {
   eager: boolean
   /** The most consoles a game has, the host's among them */
   maxConsoles: number
+  /** What Play with friends says it's for, under its name */
+  noteI18nKey: string
+  /** Whether the server can run its linked consoles too, as it can the DS's */
+  onServer: boolean
   /** How a player's save of the game is kept (see own-save.ts) */
   save: LinkedSaveKind
   /** A console's picture, in its own pixels */
@@ -57,6 +61,8 @@ const gameBoy: LinkedKind = {
   coreOptions: {},
   eager: true,
   maxConsoles: 2,
+  noteI18nKey: 'gameButtons.playWithFriendsNoteGameBoy',
+  onServer: false,
   save: {
     core: 'gambatte',
     fromLike: (like) => like,
@@ -77,6 +83,8 @@ const kinds: Partial<Record<string, LinkedKind>> = {
     coreOptions: { melonds_mac_address_mode: 'from-username' },
     eager: false,
     maxConsoles: 4,
+    noteI18nKey: 'gameButtons.playWithFriendsNote',
+    onServer: true,
     // melonDS DS reads and writes the plain save, kept as melonDS's; DeSmuME keeps the same save as a .dsv
     save: {
       core: linkedSaveCore,

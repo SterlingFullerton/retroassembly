@@ -20,7 +20,7 @@ export default function FavoritesPage() {
         formatted: pagination.total.toLocaleString(i18n.language),
       })}
     >
-      <h1 className='text-5xl font-semibold'>{t('nav.favorites')}</h1>
+      <h1 className='text-3xl font-semibold'>{t('nav.favorites')}</h1>
       <PageStats>
         <span className='icon-[mdi--heart] text-(--color-text)' />
         <span>

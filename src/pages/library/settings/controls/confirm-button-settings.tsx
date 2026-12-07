@@ -1,4 +1,5 @@
 import { RadioCards } from '@radix-ui/themes'
+import type { ReactNode } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { usePreference } from '#@/pages/library/hooks/use-preference.ts'
 import { SettingsTitle } from '../settings-title.tsx'
@@ -7,6 +8,16 @@ const rightButtonIcon = <span className='icon-[mdi--gamepad-circle-right] text-l
 const downButtonIcon = <span className='icon-[mdi--gamepad-circle-down] text-lg' />
 const switchIcon = <span className='icon-[mdi--nintendo-switch] img-saturate text-lg text-[#e60012]' />
 const xboxIcon = <span className='icon-[mdi--microsoft-xbox] img-saturate text-lg text-[#107c10]' />
+
+/** A console maker's logo on its card, on a white circle while the card is chosen: its own red or green would be lost on
+ * the chosen card's accent fill (globals.css) */
+function Logo({ icon }: Readonly<{ icon: ReactNode }>) {
+  return (
+    <span className='grid size-6 shrink-0 place-items-center rounded-full [[data-state=checked]>&]:bg-white'>
+      {icon}
+    </span>
+  )
+}
 
 export function ConfirmButtonSettings() {
   const { t } = useTranslation()
@@ -37,7 +48,7 @@ export function ConfirmButtonSettings() {
           </span>
 
           <RadioCards.Item value='nintendo'>
-            {switchIcon} {t('settings.nintendoStyle')}
+            <Logo icon={switchIcon} /> {t('settings.nintendoStyle')}
           </RadioCards.Item>
           <span className='-mt-2 flex flex-wrap items-center gap-1 text-sm'>
             <Trans
@@ -50,7 +61,7 @@ export function ConfirmButtonSettings() {
           </span>
 
           <RadioCards.Item value='xbox'>
-            {xboxIcon} {t('settings.xboxStyle')}
+            <Logo icon={xboxIcon} /> {t('settings.xboxStyle')}
           </RadioCards.Item>
           <span className='-mt-2 flex flex-wrap items-center gap-1 text-sm'>
             <Trans

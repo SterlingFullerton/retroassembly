@@ -1,11 +1,11 @@
 import { Badge, Callout } from '@radix-ui/themes'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useRouteLoaderData } from 'react-router'
 import useSWR, { useSWRConfig } from 'swr'
 import { client, parseResponse } from '#@/api/client.ts'
 import { Tabs } from '#@/pages/components/tabs.tsx'
 import { useGlobalLoaderData } from '#@/pages/hooks/use-global-loader-data.ts'
+import { usePermissions } from '#@/pages/library/hooks/use-permissions.ts'
 import { CreateUserDialog } from './create-user-dialog.tsx'
 import { DeleteUserDialog } from './delete-user-dialog.tsx'
 import { UserTabContent } from './user-tab-content.tsx'
@@ -22,7 +22,7 @@ export function AccountsSettings() {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
 
   // Only the admin may list every account, so no one else asks
-  const isAdmin = Boolean(useRouteLoaderData('library')?.isAdmin)
+  const { isAdmin } = usePermissions()
   const { data: users, error: usersError } = useSWR(isAdmin ? { endpoint: 'users', method: 'get' } : null, () =>
     parseResponse(client.users.$get()),
   )

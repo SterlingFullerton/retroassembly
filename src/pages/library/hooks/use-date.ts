@@ -1,6 +1,7 @@
 import { DateTime } from 'luxon'
 import { useTranslation } from 'react-i18next'
 import { dateFormatMap } from '#@/utils/isomorphic/i18n.ts'
+import { humanizeDate, usesTwelveHours } from '#@/utils/isomorphic/misc.ts'
 import { usePreference } from './use-preference.ts'
 
 type DateInput = Date | DateTime | string
@@ -56,9 +57,15 @@ export function useDate() {
     return getValidDateTime(dateInput)?.toFormat(dateFormat) || ''
   }
 
+  /** When a save or snapshot was made, as the app shows it: today's and yesterday's by the clock, in the player's 12- or
+   * 24-hour time, others by the date */
+  function formatSavedAt(date: Parameters<typeof humanizeDate>[0]) {
+    return humanizeDate(date, dateFormat, usesTwelveHours(preference.ui.timeFormat, i18n.language))
+  }
+
   function formatDateRelative(dateInput: DateInput) {
     return getValidDateTime(dateInput)?.toRelative({ locale: i18n.language }) || ''
   }
 
-  return { dateFormat, formatDate, formatDateRelative, isValidDate }
+  return { dateFormat, formatDate, formatDateRelative, formatSavedAt, isValidDate }
 }

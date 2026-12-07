@@ -47,6 +47,7 @@
   "auth.updatePassword": "パスワードを更新",
   "auth.username": "ユーザー名",
   "auth.usernameExamples": "例：johnsmith、admin",
+  "auth.usernameRule": "2〜32文字の英字(a〜z)、数字、ドット、ハイフン、アンダースコア",
   "bios.description": "BIOS ファイルは、私たちがエミュレートしているハードウェアで使用されているオペレーティングシステムのコピーです。コンテンツの要件に応じて、ハードウェアやソフトウェアを正しくエミュレートするために BIOS ファイルが必要なエミュレーターもあります。{{title}} は著作権で保護されたシステムファイルやゲームコンテンツを共有しません。適用される現地法に従って、ご自身で BIOS とコンテンツを用意してください。",
   "bios.expectedFile": "必要なBIOSファイル: ",
   "bios.expectedFile_other": "必要なBIOSファイル: ",

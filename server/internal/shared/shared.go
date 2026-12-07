@@ -37,8 +37,20 @@ type GameInfoPlatform struct {
 	Libretro  []string `json:"libretro"`
 }
 
+// Auth is what a new account's name and password may be
+type Auth struct {
+	MinPasswordLength int `json:"minPasswordLength"`
+	Username          struct {
+		MaxLength int `json:"maxLength"`
+		MinLength int `json:"minLength"`
+		// The input's pattern attribute, which the whole name must match
+		Pattern string `json:"pattern"`
+	} `json:"username"`
+}
+
 type Data struct {
-	CDN CDN `json:"cdn"`
+	Auth Auth `json:"auth"`
+	CDN  CDN  `json:"cdn"`
 	// Every emulator the app runs in the browser
 	Cores []string `json:"cores"`
 	// The settings a player may give each emulator, and the values each may have, for the games the server runs

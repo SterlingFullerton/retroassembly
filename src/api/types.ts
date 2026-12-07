@@ -171,7 +171,6 @@ export type LoginPageData =
   | { redirect: string }
 
 export interface LibraryLayoutData {
-  isAdmin: boolean
   recentlyLaunchedRoms: PlayedRom[]
 }
 

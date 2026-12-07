@@ -2,9 +2,10 @@ package library
 
 import (
 	"encoding/json"
-	"path"
 	"regexp"
 	"strings"
+
+	"retroassembly/server/internal/files"
 )
 
 // The cleaning goodcodes-parser does to a file name, keeping only the game's name
@@ -15,19 +16,6 @@ var (
 	spacedExtension = regexp.MustCompile(`\s+(\.[a-z0-9]+)$`)
 	extensionAtEnd  = regexp.MustCompile(`\.[a-z0-9]+$`)
 )
-
-// nameWithoutExtension is Node's path.parse(fileName).name: the file name without its last extension, if it has one
-// after its first character
-func nameWithoutExtension(fileName string) string {
-	base := path.Base(fileName)
-	if fileName == "" {
-		return ""
-	}
-	if dot := strings.LastIndex(base, "."); dot > 0 {
-		return base[:dot]
-	}
-	return base
-}
 
 // moveArticleToFront puts an article that file names put last first: "Legend of Zelda, The - Link's Awakening" is
 // "The Legend of Zelda - Link's Awakening"
@@ -51,7 +39,7 @@ func moveArticleToFront(name string) string {
 // its file name without tags and extension, or for an arcade game, its name in libretro's database
 func RomTitle(rom Object) string {
 	fileName, _ := rom.Get("fileName").(string)
-	name := nameWithoutExtension(fileName)
+	name, _ := files.SplitName(fileName)
 	if rom.Get("platform") == "arcade" {
 		if raw, ok := rom.Get("rawGameMetadata").(json.RawMessage); ok {
 			var metadata struct {

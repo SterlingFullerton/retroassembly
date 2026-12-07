@@ -3,8 +3,8 @@ import { useState, type SubmitEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import useSWRMutation from 'swr/mutation'
 import { client, parseResponse } from '#@/api/client.ts'
+import { minPasswordLength, usernameRule } from '#@/constants/auth.ts'
 import { AccountFormField } from '#@/pages/components/account-form-field.tsx'
-import { minPasswordLength } from '#@/pages/components/min-password-length.ts'
 import { useGlobalLoaderData } from '#@/pages/hooks/use-global-loader-data.ts'
 import { RolePicker } from './role-picker.tsx'
 
@@ -77,6 +77,8 @@ export function CreateUserDialog({ onOpenChange, onSuccess, open }: Readonly<Cre
               label={t('auth.username')}
               name='username'
               required
+              title={t('auth.usernameRule')}
+              {...usernameRule}
             />
             {authMode === 'local' ? (
               <>

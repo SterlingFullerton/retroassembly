@@ -47,6 +47,7 @@
   "auth.updatePassword": "更新密碼",
   "auth.username": "使用者名稱",
   "auth.usernameExamples": "例如：johnsmith、admin",
+  "auth.usernameRule": "2 到 32 個字母（a 到 z）、數字、點、連字號或底線",
   "bios.description": "BIOS 檔案是我們所模擬硬體的作業系統副本。部分模擬器需要 BIOS 檔案才能依內容需求正確模擬硬體或軟體。{{title}} 不會提供任何受著作權保護的系統檔案或遊戲內容。請依照適用的當地法律，自行提供 BIOS 與內容。",
   "bios.expectedFile": "預期的BIOS檔案：",
   "bios.expectedFile_other": "預期的BIOS檔案：",

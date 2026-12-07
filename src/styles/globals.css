@@ -33,6 +33,22 @@ body {
   --base-card-border-radius: var(--radius-4);
 }
 
+/*
+ * A checked card fills with the accent colour. Radix draws selection and keyboard focus alike as a thin accent border,
+ * so on a settings row both the chosen card and the one the ring happens to rest on looked selected. Filling the
+ * checked card keeps the two states legible side by side
+ */
+.rt-RadioCardsItem[data-state='checked'] {
+  background-color: var(--accent-9);
+  color: var(--accent-contrast);
+}
+
+/* Radix lays an 85%-white sheet (BaseCard's ::before) over the card, which would wash the accent fill and its text
+   out to pink; the checked card doesn't need the sheet */
+.rt-RadioCardsItem[data-state='checked']::before {
+  background-color: transparent;
+}
+
 .rt-BaseMenuContent.rt-r-size-1,
 .rt-SelectContent.rt-r-size-1 {
   border-radius: var(--radius-4);
@@ -71,6 +87,18 @@ button[disabled] {
   outline-offset: 2px;
 }
 
+/* A game in a list or row: the ring goes around the whole game, its console line and heart too, with the card's
+   rounded corners, rather than a square around the cover and title alone (the link) */
+.game-card:has(> .game-entry:focus-visible) {
+  border-radius: var(--radius-4);
+  outline: 2px solid var(--accent-9);
+  outline-offset: 2px;
+}
+
+.game-entry:focus-visible {
+  outline: none;
+}
+
 /* On the brand-red chrome — the sidebar, the phone's header and nav bar, the status bar — the accent ring would be
    red on red, so there the ring is white, matching the white text those surfaces carry. It's drawn just inside the
    item: outside, the sidebar's scrolling and the screen's edge under the phone's bar cut it off */
@@ -80,14 +108,164 @@ button[disabled] {
 }
 
 :root:is([data-focus-box='never'], [data-focus-box='shown'])
-  :is(a, button, [role='button'], [role='menuitem']):focus-visible {
+  :is(a, button, [role='button'], [role='menuitem']):focus-visible,
+:root:is([data-focus-box='never'], [data-focus-box='shown']) .game-card:has(> .game-entry:focus-visible) {
   outline: none;
 }
 
 /* Without a controller, the focus box shows on wide screens only */
 @media (width >= 64rem) {
-  :root[data-focus-box='wide'] :is(a, button, [role='button'], [role='menuitem']):focus-visible {
+  :root[data-focus-box='wide'] :is(a, button, [role='button'], [role='menuitem']):focus-visible,
+  :root[data-focus-box='wide'] .game-card:has(> .game-entry:focus-visible) {
     outline: none;
+  }
+}
+
+/* On what's already solid red, a red ring would vanish into it: there the ring is the text colour instead (white on
+   Home's dark Continue panel, which sets --solid-focus), outside it with the same small gap. A chosen settings card
+   clips what's drawn outside its border layer, so its ring goes on the card itself. The arrow keys' focus box reads
+   the same colour and gap (use-focus-indicator.ts), and the ring stands back while the box shows, as above */
+.radix-themes {
+  --solid-focus: var(--gray-12);
+}
+
+:is(.rt-variant-solid, [data-focus-solid], .rt-RadioCardsItem[data-state='checked']):focus-visible {
+  outline: 2px solid var(--solid-focus);
+  outline-offset: 2px;
+}
+
+.rt-RadioCardsItem[data-state='checked']:focus-visible::after {
+  outline-color: var(--accent-indicator);
+}
+
+.rt-RadioCardsItem[data-state='checked']:focus-visible::before {
+  background-image: none;
+}
+
+/* Continue and Start are a clear button around a solid face: the ring goes around the face */
+.launch-button:focus-visible:has(> .rt-variant-solid) {
+  outline: none;
+}
+
+.launch-button:focus-visible > .rt-variant-solid {
+  outline: 2px solid var(--solid-focus);
+  outline-offset: 2px;
+}
+
+:root:is([data-focus-box='never'], [data-focus-box='shown'])
+  :is(.rt-variant-solid, [data-focus-solid], .rt-RadioCardsItem[data-state='checked']):focus-visible,
+:root:is([data-focus-box='never'], [data-focus-box='shown']) .launch-button:focus-visible > .rt-variant-solid {
+  outline: none;
+}
+
+@media (width >= 64rem) {
+  :root[data-focus-box='wide']
+    :is(.rt-variant-solid, [data-focus-solid], .rt-RadioCardsItem[data-state='checked']):focus-visible,
+  :root[data-focus-box='wide'] .launch-button:focus-visible > .rt-variant-solid {
+    outline: none;
+  }
+}
+
+/*
+ * Scroll bars: a thin solid line riding a dotted line, in a 10px gutter of their own, so they never cover what they
+ * scroll and nothing moves when one appears. With a mouse the gutter is always there, and the bar is drawn in it while
+ * the pointer is over what it scrolls. Red on the page; white on the red bars and the red frame. Chromium draws the
+ * window's own bar with the body's styles, and that bar sits on the red frame at the window's edge, so the body takes
+ * the white and the app's root (.radix-themes) the red. On a touch screen the browser's own bars show while scrolling,
+ * and rows swiped sideways have none (swipe-row). Firefox draws only the line, without the dots
+ */
+html {
+  scrollbar-gutter: stable;
+}
+
+body {
+  --scrollbar-thumb: rgb(255 255 255 / 0.95);
+  --scrollbar-dot: rgb(255 255 255 / 0.45);
+}
+
+.radix-themes {
+  --scrollbar-thumb: var(--accent-9);
+  --scrollbar-dot: var(--gray-8);
+}
+
+:is(.dark .radix-themes, .dark.radix-themes) {
+  --scrollbar-thumb: var(--accent-10);
+  --scrollbar-dot: var(--gray-7);
+}
+
+.radix-themes :is([data-brand-surface], .pause-menu) {
+  --scrollbar-thumb: rgb(255 255 255 / 0.95);
+  --scrollbar-dot: rgb(255 255 255 / 0.4);
+}
+
+@media (hover: hover) {
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-track {
+    background-repeat: repeat-y;
+    background-position: center 2px;
+    background-size: 10px 6px;
+  }
+
+  ::-webkit-scrollbar-track:horizontal {
+    background-repeat: repeat-x;
+    background-position: 2px center;
+    background-size: 6px 10px;
+  }
+
+  /* The line is the thumb's middle 4px: a transparent border fills the rest of the gutter */
+  ::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    border-radius: 9999px;
+    background-clip: padding-box;
+  }
+
+  /* Chromium doesn't redraw a bar for a :hover on its own parts, but does when a variable they read changes: every
+     element's bar is clear, and the one under the pointer (with those around it) takes its colours */
+  * {
+    --scrollbar-thumb-now: transparent;
+    --scrollbar-dot-now: transparent;
+  }
+
+  :hover {
+    --scrollbar-thumb-now: var(--scrollbar-thumb);
+    --scrollbar-dot-now: var(--scrollbar-dot);
+  }
+
+  ::-webkit-scrollbar-track {
+    background-image: radial-gradient(circle, var(--scrollbar-dot-now) 1px, transparent 1.5px);
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background-color: var(--scrollbar-thumb-now);
+  }
+
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+}
+
+/* Firefox, which can't draw the dots: the line alone, while the pointer is over what it scrolls */
+@supports not selector(::-webkit-scrollbar) {
+  @media (hover: hover) {
+    html,
+    .radix-themes,
+    .radix-themes * {
+      scrollbar-color: transparent transparent;
+      scrollbar-width: thin;
+    }
+
+    html:hover {
+      scrollbar-color: rgb(255 255 255 / 0.95) transparent;
+    }
+
+    .radix-themes :hover {
+      scrollbar-color: var(--scrollbar-thumb) transparent;
+    }
   }
 }
 
@@ -228,7 +406,7 @@ a.pending:focus {
   .edit-game-dialog {
     display: flex;
     flex-direction: column;
-    width: 100vw !important;
+    width: 100% !important;
     max-width: none !important;
     height: 100dvh;
     border-radius: 0 !important;
@@ -261,14 +439,6 @@ a.pending:focus {
     top: max(var(--space-4), env(safe-area-inset-top));
     right: max(var(--space-4), env(safe-area-inset-right));
   }
-}
-
-/* The list of consoles only scrolls up and down: its content is as wide as the dialog, never wider */
-.settings-scroll [data-radix-scroll-area-viewport] > div {
-  display: block !important;
-  flex-shrink: 1;
-  width: 100%;
-  min-width: 0 !important;
 }
 
 /*

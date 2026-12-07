@@ -711,7 +711,7 @@ func (s *Server) stopNASGame(w http.ResponseWriter, r *http.Request, scope libra
 		writeError(w, err)
 		return
 	}
-	if game.StartedBy != scope.User.ID && scope.User.Role != auth.RoleAdmin {
+	if game.StartedBy != scope.User.ID && !scope.User.IsAdmin() {
 		writeError(w, errNASNotYours)
 		return
 	}
@@ -993,7 +993,7 @@ func (s *Server) nasGameFromCode(w http.ResponseWriter, r *http.Request, scope l
 // inNASGame is whether a player is in a game on the NAS: they started it, are an admin, were given its save, or
 // joined it
 func (s *Server) inNASGame(game nasgames.Game, user *auth.User) bool {
-	if game.StartedBy == user.ID || user.Role == auth.RoleAdmin || game.KeepFor != nil && game.KeepFor.User == user.ID {
+	if game.StartedBy == user.ID || user.IsAdmin() || game.KeepFor != nil && game.KeepFor.User == user.ID {
 		return true
 	}
 	joined, found := s.nas.joined.Load(game.ID + "|" + user.ID)

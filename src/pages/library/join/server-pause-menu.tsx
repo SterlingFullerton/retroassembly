@@ -17,14 +17,13 @@ import {
   type PauseMenuAction,
   type PauseMenuPage,
 } from '#@/pages/library/components/pause-menu/pause-menu.tsx'
+import { useDate } from '#@/pages/library/hooks/use-date.ts'
 import { useGamepads } from '#@/pages/library/hooks/use-gamepads.ts'
 import { useKeyboardMapping } from '#@/pages/library/hooks/use-keyboard-mapping.ts'
 import { useNotice } from '#@/pages/library/hooks/use-notice.ts'
-import { usePreference } from '#@/pages/library/hooks/use-preference.ts'
+import { useKeyboardHints } from '#@/pages/library/hooks/use-touch-controls.ts'
 import { offCancel, onCancel } from '#@/pages/library/utils/spatial-navigation.ts'
 import { inFullscreen, onFullscreenChange, toggleFullscreen } from '#@/utils/client/fullscreen.ts'
-import { dateFormatMap } from '#@/utils/isomorphic/i18n.ts'
-import { humanizeDate, usesTwelveHours } from '#@/utils/isomorphic/misc.ts'
 
 // The pause menu of a game on the server: the same menu as a game on this device's, which pauses the game for everyone
 // in it while it's open. Its save states are the server's own, kept for whoever started the game: the server's
@@ -75,14 +74,10 @@ function ServerStates({
   onLoaded,
   states,
 }: Readonly<{ code: string; onLoaded: () => void; states: NASState[] | undefined }>) {
-  const { i18n, t } = useTranslation()
-  const { preference } = usePreference()
+  const { t } = useTranslation()
   const [failed, setFailed] = useState(false)
-  // Saved times as the game's own snapshots show them: in the app's language and date format
-  const dateFormat =
-    preference.ui.dateFormat === 'auto'
-      ? dateFormatMap[i18n.language as keyof typeof dateFormatMap]
-      : preference.ui.dateFormat
+  // Saved times as the game's own snapshots show them
+  const { formatSavedAt } = useDate()
 
   async function load(state: NASState) {
     setFailed(false)
@@ -125,9 +120,7 @@ function ServerStates({
                 className='aspect-4/3 w-full rounded-md bg-black object-contain'
                 src={getNASStatePicture(code, state.id)}
               />
-              <span className='px-1 text-xs'>
-                {humanizeDate(state.created, dateFormat, usesTwelveHours(preference.ui.timeFormat, i18n.language))}
-              </span>
+              <span className='px-1 text-xs'>{formatSavedAt(state.created)}</span>
             </button>
           ))}
         </div>
@@ -164,6 +157,7 @@ export function ServerPauseMenu({
   const notify = useNotice()
   const keyboard = useKeyboardMapping()
   const { connected } = useGamepads()
+  const keyboardHints = useKeyboardHints()
   // An exit under way, which a second press doesn't start again
   const exiting = useRef(false)
   const [page, setPage] = useState<PauseMenuPage>('main')
@@ -294,11 +288,13 @@ export function ServerPauseMenu({
         pages={{
           controls: (
             <>
-              <div className='flex flex-wrap gap-x-4 gap-y-2 text-sm'>
-                <GameInputMessageItem keyNames={[keyboard.$pause]}>{t('emulator.pause')}</GameInputMessageItem>
-              </div>
-              {pad && !connected ? (
-                <div className='[@media(hover:none)_and_(pointer:coarse)]:hidden'>
+              {keyboardHints ? (
+                <div className='flex flex-wrap gap-x-4 gap-y-2 text-sm'>
+                  <GameInputMessageItem keyNames={[keyboard.$pause]}>{t('emulator.pause')}</GameInputMessageItem>
+                </div>
+              ) : null}
+              {pad && !connected && keyboardHints ? (
+                <div>
                   <FitToWidth>
                     <PadView pad={pad} />
                   </FitToWidth>
@@ -374,6 +370,7 @@ export function GuestPauseMenu({
   const { t } = useTranslation()
   const keyboard = useKeyboardMapping()
   const { connected } = useGamepads()
+  const keyboardHints = useKeyboardHints()
   const [page, setPage] = useState<PauseMenuPage>('main')
 
   useEffect(() => {
@@ -416,11 +413,13 @@ export function GuestPauseMenu({
         pages={{
           controls: (
             <>
-              <div className='flex flex-wrap gap-x-4 gap-y-2 text-sm'>
-                <GameInputMessageItem keyNames={[keyboard.$pause]}>{t('emulator.pause')}</GameInputMessageItem>
-              </div>
-              {pad && !connected ? (
-                <div className='[@media(hover:none)_and_(pointer:coarse)]:hidden'>
+              {keyboardHints ? (
+                <div className='flex flex-wrap gap-x-4 gap-y-2 text-sm'>
+                  <GameInputMessageItem keyNames={[keyboard.$pause]}>{t('emulator.pause')}</GameInputMessageItem>
+                </div>
+              ) : null}
+              {pad && !connected && keyboardHints ? (
+                <div>
                   <FitToWidth>
                     <PadView pad={pad} />
                   </FitToWidth>

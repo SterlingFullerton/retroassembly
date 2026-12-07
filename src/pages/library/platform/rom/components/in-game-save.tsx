@@ -9,14 +9,13 @@ import useSWRMutation from 'swr/mutation'
 import { client, parseResponse } from '#@/api/client.ts'
 import { resolveConsole } from '#@/consoles/registry.ts'
 import { DialogRoot } from '#@/pages/library/components/dialog-root.tsx'
+import { useDate } from '#@/pages/library/hooks/use-date.ts'
 import { useLibraryRefresh } from '#@/pages/library/hooks/use-library-refresh.ts'
 import { useNotice } from '#@/pages/library/hooks/use-notice.ts'
 import { usePreference } from '#@/pages/library/hooks/use-preference.ts'
 import { getFileUrl } from '#@/pages/library/utils/file.ts'
 import type { clientLoader as loader } from '#@/pages/routes/library-platform-rom.tsx'
 import { getRomGoodcodes } from '#@/utils/client/library.ts'
-import { dateFormatMap } from '#@/utils/isomorphic/i18n.ts'
-import { humanizeDate, usesTwelveHours } from '#@/utils/isomorphic/misc.ts'
 import { aimAtSnapshots } from './snapshots.tsx'
 import { useAgo } from './use-ago.ts'
 
@@ -115,13 +114,13 @@ export function InGameSave() {
 }
 
 function InGameSaveDialog({ rom }: Readonly<{ rom: Rom }>) {
-  const { i18n, t } = useTranslation()
+  const { t } = useTranslation()
   const { preference } = usePreference()
   const refresh = useLibraryRefresh()
   const notify = useNotice()
   const ago = useAgo()
   const core = preference.emulator.platform[rom.platform]?.core ?? ''
-  const dateFormat = preference.ui.dateFormat === 'auto' ? dateFormatMap[i18n.language] : preference.ui.dateFormat
+  const { formatSavedAt } = useDate()
   const name = getRomGoodcodes(rom).rom
 
   const {
@@ -165,7 +164,7 @@ function InGameSaveDialog({ rom }: Readonly<{ rom: Rom }>) {
               key={version.id}
             >
               <span className='flex-1'>
-                {humanizeDate(version.createdAt, dateFormat, usesTwelveHours(preference.ui.timeFormat, i18n.language))}
+                {formatSavedAt(version.createdAt)}
                 <span className='ml-2 text-xs text-(--gray-10)'>{ago(version.createdAt)}</span>
               </span>
               {index === 0 ? (

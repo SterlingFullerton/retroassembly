@@ -21,7 +21,7 @@ export default function HistoryPage() {
         <Trans components={{ 1: <span /> }} i18nKey='stats.playedGames' values={{ game: gameLabel, gameCount }} />
       }
     >
-      <h1 className='text-5xl font-semibold'>{title}</h1>
+      <h1 className='text-3xl font-semibold'>{title}</h1>
       <PageStats>
         <span className='icon-[mdi--bar-chart] text-(--color-text)' />
         <span>

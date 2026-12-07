@@ -4,8 +4,10 @@ import (
 	"math"
 	"net/http"
 	"path"
+	"strconv"
 	"strings"
 
+	"retroassembly/server/internal/files"
 	"retroassembly/server/internal/i18n"
 	"retroassembly/server/internal/ids"
 	"retroassembly/server/internal/jsnum"
@@ -69,7 +71,7 @@ func (s *Server) updateRom(w http.ResponseWriter, r *http.Request, scope library
 	if _, ok := given["gamePlayers"]; !ok || math.IsNaN(players) || players == 0 {
 		fields["gamePlayers"] = nil
 	} else if players != math.Trunc(players) || players < 1 || players > maxGamePlayers {
-		writeMessage(w, http.StatusBadRequest, "Players must be a whole number from 1 to 16")
+		writeMessage(w, http.StatusBadRequest, "Players must be a whole number from 1 to "+strconv.Itoa(maxGamePlayers))
 		return
 	} else {
 		fields["gamePlayers"] = players
@@ -103,7 +105,7 @@ func storeImage(r *http.Request, scope library.Scope, rom library.Rom, field str
 		return "", err
 	}
 	defer file.Close()
-	fileID := path.Join(library.PicturesFolder(scope.LibraryOwnerID, rom.Platform, rom.ID), ids.New()+extension(upload.Filename))
+	fileID := path.Join(library.PicturesFolder(scope.LibraryOwnerID, rom.Platform, rom.ID), ids.New()+files.Extension(upload.Filename))
 	return fileID, scope.Storage.Put(fileID, file)
 }
 

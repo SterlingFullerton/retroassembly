@@ -2,10 +2,11 @@ import { clsx } from 'clsx'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
+import { getConsole } from '#@/consoles/registry.ts'
 import { useEmulatorLaunched } from '#@/pages/library/atoms.ts'
 import { useSession } from '#@/pages/library/components/emulator-portal/emulator-session-provider.tsx'
 import { useRom } from '#@/pages/library/hooks/use-rom.ts'
-import { useTouchControls } from '#@/pages/library/hooks/use-touch-controls.ts'
+import { useKeyboardHints, useTouchControls } from '#@/pages/library/hooks/use-touch-controls.ts'
 import { useGameOverlay } from '../hooks/use-game-overlay.ts'
 import { useMouseIdle } from '../hooks/use-mouse-idle.ts'
 import { ControllerButton } from './controller-button.tsx'
@@ -32,12 +33,13 @@ export function GameOverlayController() {
   }
 
   const touchControls = useTouchControls()
+  const keyboardHints = useKeyboardHints()
   const controllerVisible = launched && !idle && !visible
 
-  // On DS the mouse is the stylus, so it always shows there, though the DS emulator hides it. Elsewhere it shows while
+  // On a touch-screen console the mouse is the stylus, so it always shows there, though the DS emulator hides it. Elsewhere it shows while
   // the mouse moves and hides once it's still, like the bar. Classes are used because the emulator keeps resetting the
   // canvas's own cursor style, and an important rule wins over it
-  const showCursor = rom.platform === 'nds' || !idle
+  const showCursor = Boolean(getConsole(rom.platform)?.touchscreen) || !idle
   useEffect(() => {
     const canvas = emulator?.getCanvas()
     canvas?.classList.toggle('cursor-default!', launched && showCursor)
@@ -76,7 +78,7 @@ export function GameOverlayController() {
                 <span className='icon-[mdi--pause]' />
               </ControllerButton>
               <div className='hidden flex-1 items-center justify-center gap-4 lg:flex'>
-                <GameInputMessage />
+                {keyboardHints ? <GameInputMessage /> : null}
               </div>
               {isFullscreen ? (
                 <ControllerButton onClick={toggleFullscreen} title={t('emulator.exitFullscreen')}>
