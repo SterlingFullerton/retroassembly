@@ -104,6 +104,13 @@ button[disabled] {
   --default-font-family: var(--global-font-family);
 }
 
+/* Elevation for surfaces that lift on hover: a card that lifts without a shadow reads as a card sliding upward, so
+   the shadow deepens beneath it and the lift reads as depth. The gray alpha ramp flips with the theme, so this one
+   value serves light and dark alike. */
+:root {
+  --elevation-raised: 0 0.5rem 1.5rem var(--gray-a5), 0 0.125rem 0.5rem var(--gray-a4);
+}
+
 .hero-bg {
   background-size: 10px 10px;
   animation: move 1s linear infinite;
