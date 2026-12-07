@@ -31,7 +31,7 @@ export default function LibraryROMsPage() {
       }
     >
       <div>
-        <h1 className='text-5xl font-semibold'>{t('common.games')}</h1>
+        <h1 className='text-3xl font-semibold'>{t('common.games')}</h1>
       </div>
 
       <PageStats
