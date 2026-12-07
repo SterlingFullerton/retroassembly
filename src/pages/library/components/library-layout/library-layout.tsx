@@ -1,4 +1,3 @@
-import { ScrollArea } from '@radix-ui/themes'
 import { clsx } from 'clsx'
 import type { PropsWithChildren } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -80,9 +79,11 @@ export default function LibraryLayout({ children }: Readonly<PropsWithChildren>)
             <>
               <SidebarLinks part='pinned' />
               <SidebarConsolesHeading />
-              <ScrollArea className='flex-1' size='2'>
+              {/* The page's own scroll bar, in a gutter of its own beside the consoles, so it never covers their game
+                  counts */}
+              <div className='-mr-2.5 min-h-0 flex-1 [scrollbar-gutter:stable] overflow-y-auto'>
                 <SidebarLinks part='rest' />
-              </ScrollArea>
+              </div>
             </>
           )}
         </SidebarContainer>

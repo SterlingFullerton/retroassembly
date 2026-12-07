@@ -107,6 +107,84 @@ button[disabled] {
   }
 }
 
+/*
+ * Scroll bars: a thin solid line riding a dotted line, always shown, in a 10px gutter of their own, so they never cover
+ * what they scroll and nothing moves when one appears. Red on the page; white on the red bars and the red frame.
+ * Chromium draws the window's own bar with the body's styles, and that bar sits on the red frame at the window's edge,
+ * so the body takes the white and the app's root (.radix-themes) the red. Firefox draws only the line, without the
+ * dots; iPhones and iPads keep their own bars
+ */
+html {
+  scrollbar-gutter: stable;
+}
+
+body {
+  --scrollbar-thumb: rgb(255 255 255 / 0.95);
+  --scrollbar-dot: rgb(255 255 255 / 0.45);
+}
+
+.radix-themes {
+  --scrollbar-thumb: var(--accent-9);
+  --scrollbar-dot: var(--gray-8);
+}
+
+:is(.dark .radix-themes, .dark.radix-themes) {
+  --scrollbar-thumb: var(--accent-10);
+  --scrollbar-dot: var(--gray-7);
+}
+
+.radix-themes :is([data-brand-surface], .pause-menu) {
+  --scrollbar-thumb: rgb(255 255 255 / 0.95);
+  --scrollbar-dot: rgb(255 255 255 / 0.4);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+  background: transparent;
+}
+
+::-webkit-scrollbar-track {
+  background-image: radial-gradient(circle, var(--scrollbar-dot) 1px, transparent 1.5px);
+}
+
+::-webkit-scrollbar-track:vertical {
+  background-repeat: repeat-y;
+  background-position: center 2px;
+  background-size: 10px 6px;
+}
+
+::-webkit-scrollbar-track:horizontal {
+  background-repeat: repeat-x;
+  background-position: 2px center;
+  background-size: 6px 10px;
+}
+
+/* The line is the thumb's middle 4px: a transparent border fills the rest of the gutter */
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 9999px;
+  background: var(--scrollbar-thumb);
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Firefox, which can't draw the dots: the line alone */
+@supports not selector(::-webkit-scrollbar) {
+  html {
+    scrollbar-color: rgb(255 255 255 / 0.95) transparent;
+  }
+
+  .radix-themes,
+  .radix-themes * {
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+    scrollbar-width: thin;
+  }
+}
+
 .radix-themes {
   --cursor-button: pointer;
   --cursor-checkbox: pointer;
@@ -244,7 +322,7 @@ a.pending:focus {
   .edit-game-dialog {
     display: flex;
     flex-direction: column;
-    width: 100vw !important;
+    width: 100% !important;
     max-width: none !important;
     height: 100dvh;
     border-radius: 0 !important;
@@ -277,14 +355,6 @@ a.pending:focus {
     top: max(var(--space-4), env(safe-area-inset-top));
     right: max(var(--space-4), env(safe-area-inset-right));
   }
-}
-
-/* The list of consoles only scrolls up and down: its content is as wide as the dialog, never wider */
-.settings-scroll [data-radix-scroll-area-viewport] > div {
-  display: block !important;
-  flex-shrink: 1;
-  width: 100%;
-  min-width: 0 !important;
 }
 
 /*

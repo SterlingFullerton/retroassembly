@@ -1,4 +1,3 @@
-import { ScrollArea } from '@radix-ui/themes'
 import { attemptAsync } from 'es-toolkit'
 import { useCallback, useMemo, useState } from 'react'
 import { flushSync } from 'react-dom'
@@ -115,7 +114,8 @@ export function GameMedia() {
 
   return (
     <>
-      <ScrollArea className='lg:pb-3' scrollbars='both' size='2'>
+      {/* The page's own scroll bars, each in a gutter of its own beside the pictures */}
+      <div className='[scrollbar-gutter:stable] overflow-auto lg:pb-1'>
         <div className='group flex flex-col gap-4 lg:flex-row lg:p-0'>
           {mediaItems.map((item, index) => (
             <MediaThumbnail
@@ -128,7 +128,7 @@ export function GameMedia() {
             />
           ))}
         </div>
-      </ScrollArea>
+      </div>
       <GameMediaCarousel
         ariaLabel={getRomGoodcodes(rom).rom}
         initialIndex={carouselInitialIndex}

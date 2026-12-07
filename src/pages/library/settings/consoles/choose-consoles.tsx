@@ -1,4 +1,4 @@
-import { Button, Dialog, ScrollArea } from '@radix-ui/themes'
+import { Button, Dialog } from '@radix-ui/themes'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DialogRoot } from '../../components/dialog-root.tsx'
@@ -26,12 +26,11 @@ export function ChooseConsoles() {
           <Dialog.Title>{t('settings.chooseConsoles')}</Dialog.Title>
 
           <div className='settings-fill'>
-            <div className='settings-scroll h-[60vh]'>
-              <ScrollArea scrollbars='vertical' size='2'>
-                <div className='p-1 pr-4'>
-                  <PlatformSettings />
-                </div>
-              </ScrollArea>
+            {/* The page's own scroll bar, in a gutter of its own beside the consoles */}
+            <div className='settings-scroll h-[60vh] [scrollbar-gutter:stable] overflow-y-auto'>
+              <div className='p-1 pr-2'>
+                <PlatformSettings />
+              </div>
             </div>
           </div>
 

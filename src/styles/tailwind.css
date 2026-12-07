@@ -21,53 +21,29 @@
   }
 }
 
-/* A row that scrolls sideways, such as Home's rows: its scroll bar is hidden until the pointer is over the row, and
-   never shown on a touch screen, where the row is swiped. Hidden by colour rather than size, so the row doesn't move
-   when it appears. Safari, which doesn't take scrollbar-color, gets the same from its own scroll bar styles. */
-@utility scrollbar-on-hover {
-  scrollbar-width: thin;
-  scrollbar-color: transparent transparent;
-
-  &:hover {
-    scrollbar-color: var(--gray-a8) transparent;
-  }
-
-  &::-webkit-scrollbar {
-    height: 6px;
-  }
-
-  &::-webkit-scrollbar-thumb {
-    background: transparent;
-    border-radius: 3px;
-  }
-
-  &:hover::-webkit-scrollbar-thumb {
-    background: var(--gray-a8);
-  }
-
-  @media (hover: none) {
-    scrollbar-width: none;
-
-    &::-webkit-scrollbar {
-      display: none;
-    }
-  }
-}
-
 /* A sideways row whose edges fade into nothing where more row waits beyond, so a card cut at the fold reads as "keep
    scrolling" rather than a card the page failed to draw. use-scroll-fade sets the data attributes: only the edges
    with cards past them fade, so the last card is never faded and a row that fits never fades at all. */
 @utility scroll-fade {
+  /* The fade is over the cards only: the row's scroll bar, the 10px under them, stays whole */
+  mask-position: top, bottom;
+  mask-repeat: no-repeat;
+  mask-size:
+    100% calc(100% - 10px),
+    100% 10px;
+
   &[data-fade-start]:not([data-fade-end]) {
-    mask-image: linear-gradient(to right, transparent, #000 2rem);
+    mask-image: linear-gradient(to right, transparent, #000 2rem), linear-gradient(#000, #000);
   }
 
   &[data-fade-end]:not([data-fade-start]) {
-    mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent), linear-gradient(#000, #000);
   }
 
   &[data-fade-start][data-fade-end] {
-    mask-image: linear-gradient(to right, transparent, #000 2rem, #000 calc(100% - 2rem), transparent);
+    mask-image:
+      linear-gradient(to right, transparent, #000 2rem, #000 calc(100% - 2rem), transparent),
+      linear-gradient(#000, #000);
   }
 }
 
