@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { type ReactNode, useLayoutEffect } from 'react'
+import { type ReactNode, useEffect, useLayoutEffect } from 'react'
 import { useLocation } from 'react-router'
 import { RadixThemePortal } from '#@/pages/components/radix-theme-portal.tsx'
 import { useFocusIndicator } from '../../hooks/use-focus-indicator.ts'
@@ -22,11 +22,28 @@ export function FocusIndicator({ children }: { readonly children?: ReactNode }) 
     }
   }, [location.pathname, syncStyle])
 
+  // Tells the page's own focus ring (globals.css) to stand back while this box shows, or when the player turned both off
+  let focusBox: 'never' | 'shown' | 'wide' | undefined
   if (preference.ui.showFocusIndicators === 'never') {
-    return
+    focusBox = 'never'
+  } else if (!pristine && style.width !== undefined) {
+    focusBox = connected ? 'shown' : 'wide'
   }
+  useEffect(() => {
+    if (focusBox) {
+      document.documentElement.dataset.focusBox = focusBox
+    } else {
+      delete document.documentElement.dataset.focusBox
+    }
+  }, [focusBox])
+  useEffect(
+    () => () => {
+      delete document.documentElement.dataset.focusBox
+    },
+    [],
+  )
 
-  if (pristine || style.width === undefined) {
+  if (focusBox !== 'shown' && focusBox !== 'wide') {
     return
   }
 

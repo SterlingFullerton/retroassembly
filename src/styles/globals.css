@@ -63,9 +63,24 @@ button[disabled] {
   cursor: default;
 }
 
-button:focus,
-a:focus {
+/* Keyboard focus stays visible everywhere: the ring rides :focus-visible, so mouse and touch stay quiet. Text fields
+   aren't in the list, as Radix rings their box already. In the library the app's own focus box (FocusIndicator) takes
+   over while it shows, and the player may turn both off; it says which on the page's root as data-focus-box */
+:is(a, button, [role='button'], [role='menuitem']):focus-visible {
+  outline: 2px solid var(--accent-9);
+  outline-offset: 2px;
+}
+
+:root:is([data-focus-box='never'], [data-focus-box='shown'])
+  :is(a, button, [role='button'], [role='menuitem']):focus-visible {
   outline: none;
+}
+
+/* Without a controller, the focus box shows on wide screens only */
+@media (width >= 64rem) {
+  :root[data-focus-box='wide'] :is(a, button, [role='button'], [role='menuitem']):focus-visible {
+    outline: none;
+  }
 }
 
 .radix-themes {
