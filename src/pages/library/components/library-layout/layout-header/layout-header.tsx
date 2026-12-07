@@ -103,7 +103,10 @@ export function LayoutHeader() {
   return (
     <>
       {/* Clear of the clock and the camera at the top of a phone, in the app added to its home screen */}
-      <header className='px-safe-offset-2 pt-safe-offset-1 fixed inset-x-0 top-0 z-2 flex items-center gap-1 bg-(--accent-9) pb-1 lg:hidden'>
+      <header
+        className='px-safe-offset-2 pt-safe-offset-1 fixed inset-x-0 top-0 z-2 flex items-center gap-1 bg-(--accent-9) pb-1 lg:hidden'
+        data-brand-surface
+      >
         <UploadBadge className='absolute inset-x-0 top-full flex items-center justify-center gap-2 bg-(--accent-9) py-1 text-xs text-white' />
 
         {/* The logo's side is as wide as the buttons' side, so what's between them is centred on the screen */}

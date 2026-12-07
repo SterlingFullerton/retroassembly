@@ -71,6 +71,13 @@ button[disabled] {
   outline-offset: 2px;
 }
 
+/* On the brand-red chrome — the sidebar, the phone's header and nav bar, the status bar — the accent ring would be
+   red on red, so there the ring is white, matching the white text those surfaces carry */
+[data-brand-surface]
+  :is(a, button, [role='button'], [role='menuitem']):focus-visible {
+  outline-color: white;
+}
+
 :root:is([data-focus-box='never'], [data-focus-box='shown'])
   :is(a, button, [role='button'], [role='menuitem']):focus-visible {
   outline: none;
