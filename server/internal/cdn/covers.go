@@ -77,7 +77,8 @@ func (m Metadata) launchboxName() string {
 }
 
 // nameWithoutExtension is a game's file name without its extension, keeping any full stops in the name: "Dr. Mario
-// (World).gb" is "Dr. Mario (World)"
+// (World).gb" is "Dr. Mario (World)". Unlike files.SplitName it keeps anything before a
+// slash, as the cover's name is made from the whole file name
 func nameWithoutExtension(fileName string) string {
 	if dot := strings.LastIndex(fileName, "."); dot > 0 {
 		return fileName[:dot]

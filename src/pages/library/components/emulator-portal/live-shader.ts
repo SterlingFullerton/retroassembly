@@ -1,5 +1,6 @@
 import type { Nostalgist } from 'nostalgist'
 import { shadersRepository } from '#@/consoles/assets.ts'
+import { fetchText } from '#@/utils/client/fetch-file.ts'
 import { toCDNCacheUrl } from '#@/utils/isomorphic/cdn.ts'
 
 // Changing a running game's shader, without starting it again: the pause menu's shader picker, and playing together,
@@ -21,11 +22,7 @@ function mkdirs(fs: any, directory: string) {
 
 /** A file from libretro's shaders, by its path there */
 export async function fetchShaderFile(path: string) {
-  const response = await fetch(toCDNCacheUrl(repository + path))
-  if (!response.ok) {
-    throw new Error(`${response.status} ${path}`)
-  }
-  return response.text()
+  return await fetchText(toCDNCacheUrl(repository + path), { what: path })
 }
 
 // The file RetroArch is pointed at: the only preset in its shader folder, so SHADER_NEXT always loads it again, whatever

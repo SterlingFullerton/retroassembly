@@ -164,7 +164,7 @@ func (s *Server) libraryLayoutData(w http.ResponseWriter, r *http.Request, scope
 		writeError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, obj("isAdmin", scope.User.IsAdmin(), "recentlyLaunchedRoms", recent.Roms))
+	writeJSON(w, http.StatusOK, obj("recentlyLaunchedRoms", recent.Roms))
 }
 
 // listQuery is a game list's sort, order, page, search and players, from the page's address, as getRomsQuery reads them

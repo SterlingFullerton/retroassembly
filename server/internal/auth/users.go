@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"retroassembly/server/internal/db"
 	"retroassembly/server/internal/failure"
@@ -435,12 +434,7 @@ func DeleteAccount(ctx context.Context, database *sql.DB, admin *User, id string
 	if id == ownerID {
 		return failure.New(http.StatusUnprocessableEntity, "Cannot delete the library's owner")
 	}
-	var found string
-	err = database.QueryRowContext(ctx, `SELECT id FROM users WHERE id = ? AND status = ? LIMIT 1`, id, db.StatusNormal).Scan(&found)
-	if errors.Is(err, sql.ErrNoRows) {
-		return failure.New(http.StatusNotFound, "User not found")
-	}
-	if err != nil {
+	if err := assertAccountExists(ctx, database, id); err != nil {
 		return err
 	}
 	return endAccount(ctx, database, id, removeData)
@@ -545,16 +539,11 @@ func ResetPassword(ctx context.Context, database *sql.DB, admin *User, id, newPa
 	if id == admin.ID || id == ownerID {
 		return failure.New(http.StatusUnprocessableEntity, "Change your own password with your current one")
 	}
-	var found string
-	err = database.QueryRowContext(ctx, `SELECT id FROM users WHERE id = ? AND status = ? LIMIT 1`, id, db.StatusNormal).Scan(&found)
-	if errors.Is(err, sql.ErrNoRows) {
-		return failure.New(http.StatusNotFound, "User not found")
-	}
-	if err != nil {
+	if err := assertAccountExists(ctx, database, id); err != nil {
 		return err
 	}
-	if utf8.RuneCountInString(newPassword) < MinPasswordLength {
-		return errPasswordTooShort
+	if err := checkNewPassword(newPassword); err != nil {
+		return err
 	}
 	hash, err := HashPassword(ctx, newPassword)
 	if err != nil {
@@ -574,4 +563,14 @@ func ResetPassword(ctx context.Context, database *sql.DB, admin *User, id, newPa
 		return err
 	}
 	return transaction.Commit()
+}
+
+// assertAccountExists refuses an account that isn't there, or was deleted, as not found
+func assertAccountExists(ctx context.Context, database *sql.DB, id string) error {
+	var found string
+	err := database.QueryRowContext(ctx, `SELECT id FROM users WHERE id = ? AND status = ? LIMIT 1`, id, db.StatusNormal).Scan(&found)
+	if errors.Is(err, sql.ErrNoRows) {
+		return failure.New(http.StatusNotFound, "User not found")
+	}
+	return err
 }

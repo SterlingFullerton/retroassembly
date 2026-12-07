@@ -10,6 +10,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -268,8 +269,16 @@ func InvalidateSession(ctx context.Context, database *sql.DB, token string) erro
 // was required still work
 const MinPasswordLength = 8
 
+// checkNewPassword refuses a password a new account, or a password change, may not have
+func checkNewPassword(password string) error {
+	if utf8.RuneCountInString(password) < MinPasswordLength {
+		return errPasswordTooShort
+	}
+	return nil
+}
+
 var (
-	errPasswordTooShort   = failure.New(http.StatusBadRequest, "Password must be at least 8 characters")
+	errPasswordTooShort   = failure.New(http.StatusBadRequest, "Password must be at least "+strconv.Itoa(MinPasswordLength)+" characters")
 	errRegistrationClosed = failure.New(http.StatusForbidden, "Registration is closed: ask the admin for an account")
 )
 
@@ -317,8 +326,10 @@ func createUser(ctx context.Context, database *sql.DB, username, password, role,
 	if authMode == "local" && password == "" {
 		return nil, failure.New(http.StatusBadRequest, "Password is required")
 	}
-	if authMode == "local" && utf8.RuneCountInString(password) < MinPasswordLength {
-		return nil, errPasswordTooShort
+	if authMode == "local" {
+		if err := checkNewPassword(password); err != nil {
+			return nil, err
+		}
 	}
 	if authMode == "oidc" && password != "" {
 		return nil, failure.New(http.StatusBadRequest, "Passwords are unavailable with OIDC authentication")
@@ -430,8 +441,8 @@ func UpdatePassword(ctx context.Context, database *sql.DB, user *User, token, cu
 	if !valid {
 		return failure.New(http.StatusUnauthorized, "Invalid current password")
 	}
-	if utf8.RuneCountInString(newPassword) < MinPasswordLength {
-		return errPasswordTooShort
+	if err := checkNewPassword(newPassword); err != nil {
+		return err
 	}
 	newHash, err := HashPassword(ctx, newPassword)
 	if err != nil {

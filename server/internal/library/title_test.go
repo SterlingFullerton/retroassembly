@@ -2,39 +2,39 @@ package library
 
 import (
 	"encoding/json"
+	"os"
 	"testing"
 )
 
-// What the TypeScript getRomGoodcodes(rom).rom gives each
-func TestRomTitle(t *testing.T) {
-	cases := []struct {
-		fileName, platform, rawGameMetadata, gameTitle, want string
-	}{
-		{"Legend of Zelda, The - Link's Awakening (USA) [!].gb", "gb", "", "", "The Legend of Zelda - Link's Awakening"},
-		{"Super Mario Bros. (World).nes", "nes", "", "", "Super Mario Bros."},
-		{"Final Fantasy VII (USA) (Disc 1).cue", "psx", "", "", "Final Fantasy VII"},
-		{"sf2.zip", "arcade", `{"libretro":{"name":"Street Fighter II: The World Warrior (World 910522)"}}`, "", "Street Fighter II: The World Warrior"},
-		{"sf2.zip", "arcade", "", "", "sf2"},
-		{"Game, A (Europe).sfc", "snes", "", "", "A Game"},
-		{"Thing, An - Story (USA).sfc", "snes", "", "", "An Thing - Story"},
-		{"Dr. Mario (World).gb", "gb", "", "  My Doctor  ", "My Doctor"},
-		{"01 - Track (Japan).nes", "nes", "", "", "01 - Track"},
-		{"Name [b1] (Hack) [T+Eng].nes", "nes", "", "", "Name"},
-		{"Spaced  .v1 .nes", "nes", "", "", "Spaced  "},
-		{".hidden", "nes", "", "", ""},
-		{"Mega Man X, The (USA)", "snes", "", "", "The Mega Man X"},
-		{"Pokémon - Red Version (USA, Europe).gb", "gb", "", "", "Pokémon - Red Version"},
+// The browser makes titles with getRomGoodcodes (src/utils/client/library.ts); testdata/titles.json is what it makes
+// for these games, held to it by a browser test (tests/unit/game-name.test.ts). The server must make the same
+func TestTitlesMatchTheBrowser(t *testing.T) {
+	content, err := os.ReadFile("testdata/titles.json")
+	if err != nil {
+		t.Fatal(err)
 	}
-	for _, test := range cases {
-		rom := Object{{"fileName", test.fileName}, {"platform", test.platform}}
-		if test.rawGameMetadata != "" {
-			rom = append(rom, Field{"rawGameMetadata", json.RawMessage(test.rawGameMetadata)})
+	var cases []struct {
+		Rom struct {
+			FileName        string          `json:"fileName"`
+			GameTitle       *string         `json:"gameTitle"`
+			Platform        string          `json:"platform"`
+			RawGameMetadata json.RawMessage `json:"rawGameMetadata"`
+		} `json:"rom"`
+		Title string `json:"title"`
+	}
+	if err := json.Unmarshal(content, &cases); err != nil {
+		t.Fatal(err)
+	}
+	for _, each := range cases {
+		rom := Object{{Key: "fileName", Value: each.Rom.FileName}, {Key: "platform", Value: each.Rom.Platform}}
+		if each.Rom.GameTitle != nil {
+			rom = append(rom, Field{Key: "gameTitle", Value: *each.Rom.GameTitle})
 		}
-		if test.gameTitle != "" {
-			rom = append(rom, Field{"gameTitle", test.gameTitle})
+		if each.Rom.RawGameMetadata != nil {
+			rom = append(rom, Field{Key: "rawGameMetadata", Value: each.Rom.RawGameMetadata})
 		}
-		if got := RomTitle(rom); got != test.want {
-			t.Errorf("RomTitle(%q) = %q, TypeScript %q", test.fileName, got, test.want)
+		if got := RomTitle(rom); got != each.Title {
+			t.Errorf("%q: the server makes %q, the browser %q", each.Rom.FileName, got, each.Title)
 		}
 	}
 }

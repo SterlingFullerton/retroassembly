@@ -1,4 +1,5 @@
-import { generatePath, useLocation, useParams, useRouteLoaderData } from 'react-router'
+import { generatePath, useLocation, useParams } from 'react-router'
+import { usePermissions } from '#@/pages/library/hooks/use-permissions.ts'
 import { routes } from '#@/pages/routes.ts'
 
 export type SettingsSectionName = 'account' | 'appearance' | 'consoles' | 'controls' | 'playing' | 'server'
@@ -35,7 +36,7 @@ export function getSettingsPath(section?: SettingsSectionName, console?: string)
  * and the list of them on a phone (`current` is then undefined)
  */
 export function useSettingsSections() {
-  const isAdmin = Boolean(useRouteLoaderData('library')?.isAdmin)
+  const { isAdmin } = usePermissions()
   const { section } = useParams()
   const shown = sections.filter(({ adminOnly }) => isAdmin || !adminOnly)
   const current = shown.find(({ name }) => name === section)

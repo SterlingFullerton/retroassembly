@@ -1,6 +1,8 @@
 package web
 
 import (
+	"retroassembly/server/internal/library"
+
 	"encoding/json"
 	"errors"
 	"io"
@@ -226,7 +228,7 @@ func (v *validation) pageNumber(name string, values url.Values, fallback float64
 
 // The most a page may hold, and the furthest page asked for, which no list comes near
 const (
-	maxPageSize = 100
+	maxPageSize = library.PageSize
 	maxPage     = 1 << 30
 )
 

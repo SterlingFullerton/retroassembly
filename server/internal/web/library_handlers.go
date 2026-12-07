@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"os"
 	"path"
-	"strings"
 
 	"retroassembly/server/internal/auth"
 	"retroassembly/server/internal/failure"
@@ -183,15 +182,6 @@ func (s *Server) bioses(r *http.Request, scope library.Scope, platform string) (
 	return bioses, nil
 }
 
-// extension is a file name's extension as Node's path.parse gives it: none for a name that only starts with a dot
-func extension(name string) string {
-	base := path.Base(name)
-	if dot := strings.LastIndex(base, "."); dot > 0 {
-		return base[dot:]
-	}
-	return ""
-}
-
 // addBIOS stores a BIOS file and adds it to the server's for its console, in place of one of the same name. Only for
 // admins
 func (s *Server) addBIOS(w http.ResponseWriter, r *http.Request, scope library.Scope) {
@@ -223,7 +213,7 @@ func (s *Server) addBIOS(w http.ResponseWriter, r *http.Request, scope library.S
 		writeError(w, err)
 		return
 	}
-	fileID := path.Join("bioses", platform, digest+extension(upload.Filename))
+	fileID := path.Join("bioses", platform, digest+files.Extension(upload.Filename))
 	// Held until it's in the user's settings, so another user's removal can't delete the file found here first
 	unlock := files.Lock(fileID)
 	defer func() { unlock() }()

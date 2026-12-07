@@ -1,8 +1,8 @@
 import { BlobReader, BlobWriter, HttpRangeReader, ZipReader } from '@zip.js/zip.js'
 import { useTranslation } from 'react-i18next'
 import useSWRImmutable from 'swr/immutable'
-
-const imageExtensions = ['.gif', '.jpg', '.jpeg', '.png', '.webp']
+import { fetchBlob } from '#@/utils/client/fetch-file.ts'
+import { isImageFile } from '../game-media-dialog/utils.ts'
 
 interface CbzCoverProps {
   src: string
@@ -21,17 +21,13 @@ export function CbzCover({ src }: Readonly<CbzCoverProps>) {
     try {
       entries = await new ZipReader(new HttpRangeReader(src)).getEntries()
     } catch {
-      const response = await fetch(src)
-      if (!response.ok) {
-        throw new Error(`Failed to fetch CBZ: ${response.status}`)
-      }
-      entries = await new ZipReader(new BlobReader(await response.blob())).getEntries()
+      entries = await new ZipReader(new BlobReader(await fetchBlob(src))).getEntries()
     }
     const firstImage = entries
       .filter((entry) => !entry.directory)
       .filter((entry) => {
         const name = entry.filename.toLowerCase()
-        return imageExtensions.some((ext) => name.toLowerCase().endsWith(ext))
+        return isImageFile(name)
       })
       .toSorted((a, b) => a.filename.localeCompare(b.filename, undefined, { numeric: true }))
       .at(0)

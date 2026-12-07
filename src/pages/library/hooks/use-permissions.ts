@@ -12,6 +12,8 @@ export function usePermissions() {
     canDeleteGames: role === 'admin',
     // The server's BIOS files, which everyone plays with
     canManageBioses: role === 'admin',
+    // Everyone's accounts, and the settings only for the server's admins
+    isAdmin: role === 'admin',
     role,
   }
 }

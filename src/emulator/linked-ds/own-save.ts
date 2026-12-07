@@ -2,6 +2,7 @@ import { attemptAsync } from 'es-toolkit'
 import { client, parseResponse } from '#@/api/client.ts'
 import { saveQueue } from '#@/emulator/save-queue.ts'
 import { getFileUrl } from '#@/pages/library/utils/file.ts'
+import { fetchBytes } from '#@/utils/client/fetch-file.ts'
 import { getLinkedKind, type LinkedSaveKind } from './kinds.ts'
 import { maxSaveSize, openSaveLink } from './save-link.ts'
 
@@ -23,11 +24,7 @@ async function read(fileId: string, size: number) {
   if (size > maxSaveSize) {
     throw new Error('The save is too large')
   }
-  const response = await fetch(getFileUrl(fileId))
-  if (!response.ok) {
-    throw new Error(`${response.status}`)
-  }
-  return new Uint8Array(await response.arrayBuffer())
+  return await fetchBytes(getFileUrl(fileId), { what: 'the save' })
 }
 
 /**

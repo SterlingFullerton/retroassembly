@@ -1,0 +1,128 @@
+[
+  {
+    "rom": {
+      "fileName": "Legend of Zelda, The - A Link to the Past (USA).sfc",
+      "platform": "snes"
+    },
+    "title": "The Legend of Zelda - A Link to the Past"
+  },
+  {
+    "rom": {
+      "fileName": "Dr. Mario (World).gb",
+      "platform": "gb"
+    },
+    "title": "Dr. Mario"
+  },
+  {
+    "rom": {
+      "fileName": "Super Mario Bros. (World) [!].nes",
+      "platform": "nes"
+    },
+    "title": "Super Mario Bros."
+  },
+  {
+    "rom": {
+      "fileName": "Pokemon - Red Version (UE) [S][!].gb",
+      "platform": "gb"
+    },
+    "title": "Pokemon - Red Version"
+  },
+  {
+    "rom": {
+      "fileName": "Final Fantasy VII (USA) (Disc 1).chd",
+      "platform": "psx"
+    },
+    "title": "Final Fantasy VII"
+  },
+  {
+    "rom": {
+      "fileName": "Boy and His Blob, A - Trouble on Blobolonia (USA).nes",
+      "platform": "nes"
+    },
+    "title": "A Boy and His Blob - Trouble on Blobolonia"
+  },
+  {
+    "rom": {
+      "fileName": "Adventure, An (USA).a26",
+      "platform": "atari2600"
+    },
+    "title": "An Adventure"
+  },
+  {
+    "rom": {
+      "fileName": "01 - Track One.nes",
+      "platform": "nes"
+    },
+    "title": "01 - Track One"
+  },
+  {
+    "rom": {
+      "fileName": "Spaced Game .gba",
+      "platform": "gba"
+    },
+    "title": "Spaced Game"
+  },
+  {
+    "rom": {
+      "fileName": "Pokémon Diamond (USA).nds",
+      "platform": "nds"
+    },
+    "title": "Pokémon Diamond"
+  },
+  {
+    "rom": {
+      "fileName": "Tetris.gb",
+      "platform": "gb"
+    },
+    "title": "Tetris"
+  },
+  {
+    "rom": {
+      "fileName": "No Extension",
+      "platform": "nes"
+    },
+    "title": "No Extension"
+  },
+  {
+    "rom": {
+      "fileName": "Game v1.1.nes",
+      "platform": "nes"
+    },
+    "title": "Game v1"
+  },
+  {
+    "rom": {
+      "fileName": "sf2.zip",
+      "platform": "arcade"
+    },
+    "title": "sf2"
+  },
+  {
+    "rom": {
+      "fileName": "sf2.zip",
+      "platform": "arcade",
+      "rawGameMetadata": {
+        "libretro": {
+          "name": "Street Fighter II - The World Warrior (World 910522)"
+        }
+      }
+    },
+    "title": "Street Fighter II - The World Warrior"
+  },
+  {
+    "rom": {
+      "fileName": "Some Game (USA).sfc",
+      "gameTitle": "  My Own Name  ",
+      "platform": "snes"
+    },
+    "title": "My Own Name"
+  },
+  {
+    "rom": {
+      "fileName": "Some Game (USA).sfc",
+      "gameTitle": "   ",
+      "platform": "snes"
+    },
+    "title": "Some Game"
+  }
+]

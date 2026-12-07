@@ -1,8 +1,8 @@
 import { BlobReader, BlobWriter, HttpRangeReader, ZipReader } from '@zip.js/zip.js'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-
-const imageExtensions = ['.gif', '.jpg', '.jpeg', '.png', '.webp']
+import { fetchBlob } from '#@/utils/client/fetch-file.ts'
+import { isImageFile } from '../game-media-dialog/utils.ts'
 
 interface CbzViewerProps {
   src: string
@@ -29,11 +29,7 @@ export function CbzViewer({ src }: Readonly<CbzViewerProps>) {
       try {
         return await new ZipReader(new HttpRangeReader(src)).getEntries()
       } catch {
-        const response = await fetch(src, { signal })
-        if (!response.ok) {
-          throw new Error(`Failed to fetch: ${response.status}`)
-        }
-        return await new ZipReader(new BlobReader(await response.blob())).getEntries()
+        return await new ZipReader(new BlobReader(await fetchBlob(src, { signal }))).getEntries()
       }
     }
 
@@ -44,7 +40,7 @@ export function CbzViewer({ src }: Readonly<CbzViewerProps>) {
           .filter((entry) => !entry.directory)
           .filter((entry) => {
             const name = entry.filename.toLowerCase()
-            return imageExtensions.some((ext) => name.toLowerCase().endsWith(ext))
+            return isImageFile(name)
           })
           .toSorted((a, b) => a.filename.localeCompare(b.filename, undefined, { numeric: true }))
 
