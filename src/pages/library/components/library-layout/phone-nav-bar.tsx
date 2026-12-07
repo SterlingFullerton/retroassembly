@@ -38,7 +38,8 @@ export function PhoneNavBar() {
         return (
           <Link
             aria-current={active ? 'page' : undefined}
-            className={clsx('flex h-14 flex-1 flex-col items-center justify-center gap-0.5 text-xs', {
+            // Rounded as the pill behind the icon, which the keyboard's focus ring then follows
+            className={clsx('flex h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-xs', {
               'font-bold': active,
               'opacity-75': !active,
             })}
