@@ -41,7 +41,9 @@ export function GameListEmpty() {
             })}
           </div>
           <div className='inline-flex items-center gap-1 text-(--gray-11)'>
-            <GetStartedLine button={<UploadSelectButton variant='soft' />} />
+            {/* The button is the sentence's verb, sitting inside it in every locale's word order, so it's the solid
+                variant — a clear call to action, not a washed-out chip that reads as a glitch mid-sentence */}
+            <GetStartedLine button={<UploadSelectButton variant='solid' />} />
           </div>
         </>
       ) : null}
@@ -79,7 +81,7 @@ export function GameListEmpty() {
           </div>
           {favorite ? null : (
             <div className='flex items-center gap-1 text-(--gray-11)'>
-              <GetStartedLine button={<UploadButton platform={platform?.name} variant='soft' />} />
+              <GetStartedLine button={<UploadButton platform={platform?.name} variant='solid' />} />
             </div>
           )}
         </>
