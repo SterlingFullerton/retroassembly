@@ -1,5 +1,6 @@
 import { Kbd } from '@radix-ui/themes'
 import { capitalize, uniq } from 'es-toolkit'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useConfirmButtonStyle } from '../../hooks/use-confirm-button-style.ts'
 import { useGamepads } from '../../hooks/use-gamepads.ts'
@@ -11,6 +12,9 @@ import { UploadBadge } from './upload-badge.tsx'
 const rightButtonIcon = <span className='icon-[mdi--gamepad-circle-right] text-white' />
 const downButtonIcon = <span className='icon-[mdi--gamepad-circle-down] text-white' />
 
+// Whether the keyboard hints are put away, kept on this device like the theme and the game rotations
+const hintsKey = 'retroassembly-keyboard-hints'
+
 export function StatusBar() {
   const { t } = useTranslation()
   const { connected } = useGamepads()
@@ -20,6 +24,29 @@ export function StatusBar() {
   const confirmButtonStyle = useConfirmButtonStyle()
   const keyboarMappingConfirm = navigationKeys.$confirm
   const keyboarMappingCancel = navigationKeys.$cancel
+
+  // The keyboard hints take a share of the bar every visit; the player may put them away, and a keyboard button brings
+  // them back. A connected controller's own status is never hidden — that's state, not instruction
+  const [hintsHidden, setHintsHidden] = useState(() => {
+    try {
+      return localStorage.getItem(hintsKey) === 'hidden'
+    } catch {
+      return false
+    }
+  })
+
+  function setHints(hidden: boolean) {
+    setHintsHidden(hidden)
+    try {
+      if (hidden) {
+        localStorage.setItem(hintsKey, 'hidden')
+      } else {
+        localStorage.removeItem(hintsKey)
+      }
+    } catch {
+      // Storage can be off; the hints then simply come back on the next visit
+    }
+  }
 
   return (
     <div
@@ -55,6 +82,18 @@ export function StatusBar() {
             {t('common.search')}
           </span>
         </>
+      ) : hintsHidden ? (
+        <button
+          aria-label={t('common.keyboard')}
+          className='grid size-8 shrink-0 place-items-center rounded-full text-white/90 hover:bg-white/15 hover:text-white'
+          onClick={() => {
+            setHints(false)
+          }}
+          title={t('common.keyboard')}
+          type='button'
+        >
+          <span className='icon-[mdi--keyboard] size-4' />
+        </button>
       ) : (
         <>
           {/* Browsers only report a controller once one of its buttons is pressed on the page. The hint is left out below
@@ -97,6 +136,19 @@ export function StatusBar() {
               {t('common.back')}
             </span>
           ) : null}
+
+          {/* Putting the hints away, for a player who has learned the keys and doesn't need the bar explaining them */}
+          <button
+            aria-label={t('common.close')}
+            className='grid size-8 shrink-0 place-items-center rounded-full text-white/90 hover:bg-white/15 hover:text-white'
+            onClick={() => {
+              setHints(true)
+            }}
+            title={t('common.close')}
+            type='button'
+          >
+            <span className='icon-[mdi--close] size-4' />
+          </button>
         </>
       )}
 
