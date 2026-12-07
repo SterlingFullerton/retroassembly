@@ -253,19 +253,19 @@ body {
 }
 
 /* Firefox, which can only colour or thin its own bar: the line alone, while the pointer is over what it scrolls. The
-   rows swiped sideways and the lists marked data-scroll-bar='y' hide it instead, keep 10px for a bar as Chromium does,
-   and utils/client/scroll-bars.ts draws the line on dots there */
+   window, the rows swiped sideways and the lists marked data-scroll-bar='y' hide it instead, keep 10px for a bar as
+   Chromium does, and utils/client/scroll-bars.ts draws the line on dots there */
 @supports not selector(::-webkit-scrollbar) {
   @media (hover: hover) {
-    html,
     .radix-themes,
     .radix-themes * {
       scrollbar-color: transparent transparent;
       scrollbar-width: thin;
     }
 
-    html:hover {
-      scrollbar-color: rgb(255 255 255 / 0.95) transparent;
+    html {
+      padding-right: 10px;
+      scrollbar-width: none;
     }
 
     .radix-themes :hover {
