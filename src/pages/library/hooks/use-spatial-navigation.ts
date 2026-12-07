@@ -2,6 +2,7 @@ import { off, on } from 'delegated-events'
 import { useEffect, useEffectEvent } from 'react'
 import { useNavigation } from 'react-router'
 import { Gamepad } from '#@/utils/client/gamepad.ts'
+import { markKeyFocus } from '#@/utils/client/global.ts'
 import { useEmulatorLaunched, usePristine, useShowGameOverlayContent, useSpatialNavigationPaused } from '../atoms.ts'
 import { useMouseIdle } from '../components/emulator-portal/hooks/use-mouse-idle.ts'
 import { getKeyNameFromCode } from '../utils/keyboard.ts'
@@ -205,6 +206,7 @@ export function useSpatialNavigation() {
     if (isPaused()) {
       return
     }
+    markKeyFocus()
     const gamepadDirectionMap = {
       [inputMapping.gamepad.input_player1_down_btn]: 'down',
       [inputMapping.gamepad.input_player1_left_btn]: 'left',

@@ -65,3 +65,47 @@ if (isBrowser()) {
   }
   globalThis.addEventListener('blur', release)
 }
+
+// Whether the keyboard or a controller is moving the focus, or the mouse is, on the page's root as data-focus-by. The
+// mouse moves the focus too (whatever it passes over takes it, for the controller's sake), and the browser can show
+// that as keyboard focus, so the focus rings (globals.css) are drawn only while it's the keys
+const navigationKeys = new Set([
+  'ArrowDown',
+  'ArrowLeft',
+  'ArrowRight',
+  'ArrowUp',
+  'End',
+  'Home',
+  'PageDown',
+  'PageUp',
+  'Tab',
+])
+
+/** Marks the focus as moved by the keyboard or a controller */
+export function markKeyFocus() {
+  document.documentElement.dataset.focusBy = 'keys'
+}
+
+if (isBrowser()) {
+  document.documentElement.dataset.focusBy = 'pointer'
+  document.addEventListener(
+    'keydown',
+    (event) => {
+      if (navigationKeys.has(event.key)) {
+        markKeyFocus()
+      }
+    },
+    { capture: true, passive: true },
+  )
+  for (const type of ['pointerdown', 'pointermove'] as const) {
+    document.addEventListener(
+      type,
+      (event) => {
+        if (event.pointerType === 'mouse' || event.pointerType === 'pen' || type === 'pointerdown') {
+          document.documentElement.dataset.focusBy = 'pointer'
+        }
+      },
+      { capture: true, passive: true },
+    )
+  }
+}

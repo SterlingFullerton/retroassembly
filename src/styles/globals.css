@@ -113,6 +113,23 @@ button[disabled] {
   outline: none;
 }
 
+/* The mouse moves the focus too, and the browser may show that as keyboard focus: no ring then (see
+   utils/client/global.ts) */
+:root[data-focus-by='pointer']
+  :is(
+    a,
+    button,
+    [role='button'],
+    [role='menuitem'],
+    .rt-variant-solid,
+    [data-focus-solid],
+    .rt-RadioCardsItem
+  ):focus-visible,
+:root[data-focus-by='pointer'] .game-card:has(> .game-entry:focus-visible),
+:root[data-focus-by='pointer'] .launch-button:focus-visible > .rt-variant-solid {
+  outline: none;
+}
+
 /* Without a controller, the focus box shows on wide screens only */
 @media (width >= 64rem) {
   :root[data-focus-box='wide'] :is(a, button, [role='button'], [role='menuitem']):focus-visible,
