@@ -106,3 +106,18 @@ in `scripts/go-shared-data.ts`; run `node scripts/go-shared-data.ts` after chang
 - `server/internal/web/server.go` - The Go server's routes
 - `server/internal/config/config.go` - The Go server's settings
 - `vite.config.ts` - The browser app's build, and the Go server in development
+
+## GitHub Interaction Policy
+
+Strict rules for any agent working in this repository:
+
+- The only repository this project writes to is the fork: `SterlingFullerton/retroassembly`. Issues, PRs, comments,
+  labels, repo settings (`gh repo edit`, ...), pushes and merges: fork only.
+- `arianrhodsandlot/retroassembly` (upstream) is READ-ONLY. Cloning, reading code, and viewing issues/PRs (`gh repo
+  view`, `gh pr view`, GET API calls) are fine. Never create, edit, close or delete anything there - no issues, PRs,
+  comments or reactions - without the user explicitly approving that exact action, beforehand, in the current
+  conversation.
+- Announce before writes: show the user the exact command before running anything that mutates GitHub state, and wait
+  for a go-ahead. Do not batch a write in with read-only commands. Stopping a chat does NOT recall an already
+  dispatched API call, so approval must come first.
+- If unsure whether an action is a write, treat it as a write and ask.
