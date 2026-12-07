@@ -423,10 +423,13 @@ var linkedOptions = map[string]string{
 
 // The settings an emulator always has on the NAS, whatever the player's, so that one game can't take what the others
 // need: the console's own resolution, or close to it, and the usual renderer and processor emulation. N64 games are
-// emulated by the dynamic recompiler, which the browser doesn't have
+// emulated by the dynamic recompiler, which the browser doesn't have. A DS's touch screen follows the player's own
+// pointer, as in the browser: in the emulators' own mouse mode, they draw a cursor of their own on it, left at its
+// corner
 var serverCoreOptions = map[string]map[string]string{
-	"desmume":     {"desmume_internal_resolution": "256x192"},
-	"desmume2015": {"desmume_internal_resolution": "256x192"},
+	"desmume":     {"desmume_internal_resolution": "256x192", "desmume_pointer_type": "touch"},
+	"desmume2015": {"desmume_internal_resolution": "256x192", "desmume_pointer_type": "touch"},
+	"melonds":     {"melonds_touch_mode": "Touch"},
 	"mame2003_plus": {
 		"mame2003-plus_art_resolution":    "1",
 		"mame2003-plus_vector_resolution": "640x480",

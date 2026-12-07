@@ -21,6 +21,7 @@ import { useDate } from '#@/pages/library/hooks/use-date.ts'
 import { useGamepads } from '#@/pages/library/hooks/use-gamepads.ts'
 import { useKeyboardMapping } from '#@/pages/library/hooks/use-keyboard-mapping.ts'
 import { useNotice } from '#@/pages/library/hooks/use-notice.ts'
+import { usePreference } from '#@/pages/library/hooks/use-preference.ts'
 import { useKeyboardHints } from '#@/pages/library/hooks/use-touch-controls.ts'
 import { offCancel, onCancel } from '#@/pages/library/utils/spatial-navigation.ts'
 import { inFullscreen, onFullscreenChange, toggleFullscreen } from '#@/utils/client/fullscreen.ts'
@@ -158,6 +159,7 @@ export function ServerPauseMenu({
   title: string
 }>) {
   const { t } = useTranslation()
+  const { preference } = usePreference()
   const notify = useNotice()
   const keyboard = useKeyboardMapping()
   const { connected } = useGamepads()
@@ -257,27 +259,30 @@ export function ServerPauseMenu({
     }
   }
 
-  const exitActions: PauseMenuAction[] = startedHere
-    ? [
-        ...(linked
-          ? []
-          : [
-              {
-                icon: 'icon-[mdi--content-save-move]',
-                label: t('pauseMenu.saveAndExit'),
-                onClick: saveAndEnd,
-                testId: 'pause-save-exit',
-              },
-            ]),
-        {
-          icon: 'icon-[mdi--exit-to-app]',
-          // A linked game has no snapshot to leave unsaved: its own save is kept all the same
-          label: linked ? t('common.exit') : t('pauseMenu.exitWithoutSaving'),
-          onClick: end,
-          testId: 'pause-exit-now',
-        },
-      ]
-    : [{ icon: 'icon-[mdi--exit-to-app]', label: t('pauseMenu.leave'), onClick: onLeave, testId: 'pause-leave' }]
+  // The ways out, as for a game on this device: with snapshots taken as the game is played (Settings), Save and exit is
+  // the one way; with them off, the player chooses. A linked game has no snapshots, and keeps only its own save
+  const saveAndExitAction: PauseMenuAction = {
+    icon: 'icon-[mdi--content-save-move]',
+    label: t('pauseMenu.saveAndExit'),
+    onClick: saveAndEnd,
+    testId: 'pause-save-exit',
+  }
+  const exitAction: PauseMenuAction = {
+    icon: 'icon-[mdi--exit-to-app]',
+    label: linked ? t('common.exit') : t('pauseMenu.exitWithoutSaving'),
+    onClick: end,
+    testId: 'pause-exit-now',
+  }
+  let exitActions: PauseMenuAction[] = [
+    { icon: 'icon-[mdi--exit-to-app]', label: t('pauseMenu.leave'), onClick: onLeave, testId: 'pause-leave' },
+  ]
+  if (startedHere && linked) {
+    exitActions = [exitAction]
+  } else if (startedHere && preference.emulator.autoSaveInterval > 0) {
+    exitActions = [saveAndExitAction]
+  } else if (startedHere) {
+    exitActions = [saveAndExitAction, exitAction]
+  }
 
   return (
     <div className='game-overlay absolute inset-0'>
