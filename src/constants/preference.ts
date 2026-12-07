@@ -1,4 +1,6 @@
 import { mapValues } from 'es-toolkit'
+import { emulators } from '../consoles/emulators.ts'
+import type { EmulatorDefinition } from '../consoles/types.ts'
 import type { GuestLook } from '../emulator/guest-look.ts'
 import type { CoreName } from './core'
 import { platformMap, type PlatformName } from './platform.ts'
@@ -179,12 +181,13 @@ export const defaultPreference: ResolvedPreference = {
       },
     },
     fullscreen: 'auto',
-    platform: mapValues(platformMap, ({ cores: [core] }, name) => ({
+    platform: mapValues(platformMap, ({ cores: [core] }) => ({
       bioses: [],
       core,
-      // Rewinding saves the console's whole state every few frames: for the PlayStation, N64, DS and PSP, whose states
-      // are large, that nearly doubles the work of each frame (Crash Bandicoot: 3.2 ms a frame without, 5.7 with)
-      rewindEnabled: !['n64', 'nds', 'psp', 'psx'].includes(name),
+      // Rewinding saves the console's whole state every few frames: for a heavy emulator (the PlayStation's, N64's, DS's
+      // and PSP's), whose states are large, that nearly doubles the work of each frame (Crash Bandicoot: 3.2 ms a frame
+      // without, 5.7 with)
+      rewindEnabled: !(emulators[core] as EmulatorDefinition | undefined)?.launch?.heavy,
       shader: 'inherit',
     })),
     playTogether: { guestLook: 'off', hostScreen: 'shader', pauseForEveryone: true, resumeCountdown: 3 },

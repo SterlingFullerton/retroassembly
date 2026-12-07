@@ -1,5 +1,6 @@
 import { parse } from 'goodcodes-parser'
 import { Nostalgist } from 'nostalgist'
+import { getConsole } from '#@/consoles/registry.ts'
 
 export { getLibretroThumbnail, getRomLibretroThumbnail } from '../isomorphic/libretro-thumbnail.ts'
 
@@ -43,7 +44,7 @@ export function getRomGoodcodes(rom: {
     name = rom.name ?? ''
   }
 
-  if (rom.platform === 'arcade' && rom.rawGameMetadata?.libretro?.name) {
+  if (getConsole(rom.platform ?? '')?.zipIsGame && rom.rawGameMetadata?.libretro?.name) {
     name = rom.rawGameMetadata.libretro.name
   }
   const goodcodes = parse(`0 - ${name}`)

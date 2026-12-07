@@ -68,6 +68,13 @@ export interface ConsoleDefinition {
   bioses?: Bios[]
   /** Select inserts a coin */
   coin?: boolean
+  /** It has a touch screen, played with the mouse as its stylus, so the pointer always shows over the game */
+  touchscreen?: boolean
+  /**
+   * A game is the whole zip, as an arcade set is: told apart by the zip itself, not a file inside, and named by the set's
+   * short name, so the game info database's name is shown instead
+   */
+  zipIsGame?: boolean
   /** Games come on several discs, named "… (Disc 1)", "… (Disc 2)" and so on, which are listed and played as one */
   multiDisc?: boolean
   /** The emulators that play it, the default first */

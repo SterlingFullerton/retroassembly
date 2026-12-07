@@ -102,5 +102,6 @@ export const arcadeConsoles = {
         keyboard: 'arcade',
       },
     ],
+    zipIsGame: true,
   },
 } as const satisfies Record<string, ConsoleDefinition>

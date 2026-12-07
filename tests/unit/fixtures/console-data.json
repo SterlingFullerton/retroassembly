@@ -278,7 +278,8 @@
         "releaseDate": "1971-10-15T00:00:00-07:00"
       },
       "libretroName": "MAME",
-      "players": 4
+      "players": 4,
+      "zipIsGame": true
     },
     "atari2600": {
       "name": "atari2600",
@@ -748,7 +749,8 @@
         "releaseDate": "2004-11-21T00:00:00-08:00"
       },
       "libretroName": "Nintendo - Nintendo DS",
-      "players": 1
+      "players": 1,
+      "touchscreen": true
     },
     "nes": {
       "name": "nes",
