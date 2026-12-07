@@ -121,6 +121,51 @@ button[disabled] {
   }
 }
 
+/* On what's already solid red, a red ring would vanish into it: there the ring is the text colour instead (white on
+   Home's dark Continue panel, which sets --solid-focus), outside it with the same small gap. A chosen settings card
+   clips what's drawn outside its border layer, so its ring goes on the card itself. The arrow keys' focus box reads
+   the same colour and gap (use-focus-indicator.ts), and the ring stands back while the box shows, as above */
+.radix-themes {
+  --solid-focus: var(--gray-12);
+}
+
+:is(.rt-variant-solid, [data-focus-solid], .rt-RadioCardsItem[data-state='checked']):focus-visible {
+  outline: 2px solid var(--solid-focus);
+  outline-offset: 2px;
+}
+
+.rt-RadioCardsItem[data-state='checked']:focus-visible::after {
+  outline-color: var(--accent-indicator);
+}
+
+.rt-RadioCardsItem[data-state='checked']:focus-visible::before {
+  background-image: none;
+}
+
+/* Continue and Start are a clear button around a solid face: the ring goes around the face */
+.launch-button:focus-visible:has(> .rt-variant-solid) {
+  outline: none;
+}
+
+.launch-button:focus-visible > .rt-variant-solid {
+  outline: 2px solid var(--solid-focus);
+  outline-offset: 2px;
+}
+
+:root:is([data-focus-box='never'], [data-focus-box='shown'])
+  :is(.rt-variant-solid, [data-focus-solid], .rt-RadioCardsItem[data-state='checked']):focus-visible,
+:root:is([data-focus-box='never'], [data-focus-box='shown']) .launch-button:focus-visible > .rt-variant-solid {
+  outline: none;
+}
+
+@media (width >= 64rem) {
+  :root[data-focus-box='wide']
+    :is(.rt-variant-solid, [data-focus-solid], .rt-RadioCardsItem[data-state='checked']):focus-visible,
+  :root[data-focus-box='wide'] .launch-button:focus-visible > .rt-variant-solid {
+    outline: none;
+  }
+}
+
 /*
  * Scroll bars: a thin solid line riding a dotted line, in a 10px gutter of their own, so they never cover what they
  * scroll and nothing moves when one appears. With a mouse the gutter is always there, and the bar is drawn in it while

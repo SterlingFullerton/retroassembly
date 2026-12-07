@@ -13,7 +13,7 @@ export function HomeEmpty() {
           title: metadata.title,
         })}
       </div>
-      <div className='inline-flex items-center gap-1 text-(--gray-11)'>
+      <div className='inline-flex items-center gap-2.5 text-(--gray-11)'>
         <GetStartedLine button={<UploadSelectButton variant='soft' />} />
       </div>
     </div>

@@ -580,6 +580,7 @@ function GameButtonsContent({
                   'flex w-12 shrink-0 items-center justify-center rounded-r-(--radius-4) border-l border-white/25 bg-(--accent-9) text-white transition-[filter] hover:brightness-110 disabled:opacity-50',
                   compact ? 'h-12' : 'h-16',
                 )}
+                data-focus-solid
                 data-sn-enabled
                 data-testid='play-more'
                 type='button'
