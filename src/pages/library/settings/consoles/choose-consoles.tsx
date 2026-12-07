@@ -27,7 +27,7 @@ export function ChooseConsoles() {
 
           <div className='settings-fill'>
             {/* The page's own scroll bar, in a gutter of its own beside the consoles */}
-            <div className='settings-scroll h-[60vh] [scrollbar-gutter:stable] overflow-y-auto'>
+            <div className='settings-scroll h-[60vh] [scrollbar-gutter:stable] overflow-y-auto' data-scroll-bar='y'>
               <div className='p-1 pr-2'>
                 <PlatformSettings />
               </div>

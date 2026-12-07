@@ -1,5 +1,6 @@
 import '#@/styles/index.ts'
 import '#@/utils/client/global.ts'
+import '#@/utils/client/scroll-bars.ts'
 import type { ReactNode } from 'react'
 import { Outlet } from 'react-router'
 import { getPageRequestOptions, pagesClient, readPageData } from '#@/utils/client/page-data.ts'

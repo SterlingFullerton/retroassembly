@@ -231,7 +231,10 @@ body {
     --scrollbar-dot-now: transparent;
   }
 
-  :hover {
+  /* The window's bar takes the body's styles, but on that bar only the page's root counts as hovered, so the body
+     shows it while the root is hovered */
+  :hover,
+  :root:hover > body {
     --scrollbar-thumb-now: var(--scrollbar-thumb);
     --scrollbar-dot-now: var(--scrollbar-dot);
   }
@@ -249,7 +252,9 @@ body {
   }
 }
 
-/* Firefox, which can't draw the dots: the line alone, while the pointer is over what it scrolls */
+/* Firefox, which can only colour or thin its own bar: the line alone, while the pointer is over what it scrolls. The
+   rows swiped sideways and the lists marked data-scroll-bar='y' hide it instead, keep 10px for a bar as Chromium does,
+   and utils/client/scroll-bars.ts draws the line on dots there */
 @supports not selector(::-webkit-scrollbar) {
   @media (hover: hover) {
     html,
@@ -266,6 +271,56 @@ body {
     .radix-themes :hover {
       scrollbar-color: var(--scrollbar-thumb) transparent;
     }
+
+    .radix-themes :is(.swipe-row, [data-scroll-bar='y']) {
+      scrollbar-width: none;
+    }
+
+    .swipe-row {
+      border-bottom: 10px solid transparent;
+    }
+
+    [data-scroll-bar='y'] {
+      border-right: 10px solid transparent;
+    }
+  }
+}
+
+.drawn-scroll-bar {
+  position: fixed;
+  z-index: 50;
+  opacity: 0;
+  pointer-events: none;
+  background-image: radial-gradient(circle, var(--scrollbar-dot) 1px, transparent 1.5px);
+  background-repeat: repeat-x;
+  background-position: 2px center;
+  background-size: 6px 10px;
+  transition: opacity 120ms;
+
+  &[data-axis='y'] {
+    background-repeat: repeat-y;
+    background-position: center 2px;
+    background-size: 10px 6px;
+  }
+
+  &[data-shown] {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  /* The thumb: the line, centred in the 10px */
+  & > div {
+    position: absolute;
+    top: 3px;
+    left: 0;
+    border-radius: 9999px;
+    background-color: var(--scrollbar-thumb);
+    cursor: default;
+  }
+
+  &[data-axis='y'] > div {
+    top: 0;
+    left: 3px;
   }
 }
 
