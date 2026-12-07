@@ -69,9 +69,14 @@ export function GameEntryDropdownMenu({ rom }) {
           <div
             // Above the game's cover, but below the red bars at the top and bottom of a phone's screen, so a tap on a bar
             // never lands on it. With a mouse it shows while the pointer is over the game; on a touch screen, always
-            className={clsx('absolute top-1 right-1 z-1 transition-opacity group-hover:opacity-100', {
-              '[@media(hover:hover)]:opacity-0': !menuOpen,
-            })}
+            className={clsx(
+              // The 24px button keeps its looks, but the 44px trigger around it gives a fingertip
+              // something to land on, as the menu is always showing on a touch screen
+              'absolute top-1 right-1 z-1 flex size-11 items-center justify-center transition-opacity group-hover:opacity-100',
+              {
+                '[@media(hover:hover)]:opacity-0': !menuOpen,
+              },
+            )}
           >
             <IconButton
               aria-label={t('common.menu')}
