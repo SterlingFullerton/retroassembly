@@ -80,8 +80,12 @@ export default function LibraryLayout({ children }: Readonly<PropsWithChildren>)
               <SidebarLinks part='pinned' />
               <SidebarConsolesHeading />
               {/* The page's own scroll bar, in a gutter of its own beside the consoles, so it never covers their game
-                  counts */}
-              <div className='-mr-2.5 min-h-0 flex-1 [scrollbar-gutter:stable] overflow-y-auto' data-scroll-bar='y'>
+                  counts. Scrolled to the end, the last console stops clear of the window's edge: level with the main
+                  panel's, above the status bar, on a large screen */}
+              <div
+                className='-mr-2.5 min-h-0 flex-1 [scrollbar-gutter:stable] overflow-y-auto pb-4 lg:pb-12'
+                data-scroll-bar='y'
+              >
                 <SidebarLinks part='rest' />
               </div>
             </>
