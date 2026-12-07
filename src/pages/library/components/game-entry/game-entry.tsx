@@ -60,7 +60,7 @@ export function GameEntry({ label, rom }: Readonly<{ label?: GameEntryLabel; rom
   // The cover and name open the game; under them, the console line with any labels, the heart and the game's menu, then
   // when it was last played
   return (
-    <div className='group relative flex flex-col'>
+    <div className='game-card group relative flex flex-col'>
       {/* The highlight, and scrolling into view, take in the whole game: its console line and labels too */}
       <NavigatableLink
         className='game-entry group flex flex-col gap-2 lg:p-1'

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { resolveConsole } from '#@/consoles/registry.ts'
+import { getLinkedKind } from '#@/emulator/linked-ds/kinds.ts'
 import { failureWordsFor, getNASCores, startNASGame } from '#@/emulator/nas-games.ts'
 import { getDeviceCoreOptions } from '#@/pages/library/hooks/device-settings.ts'
 import { usePreference } from '#@/pages/library/hooks/use-preference.ts'
@@ -45,7 +46,8 @@ export function useServerStart(rom: { id: string; platform: string }, enabled = 
       const cores = await getNASCores()
       if (current) {
         setAvailable(cores.includes(core) && playsOnServer(rom.platform, core))
-        setLinkable(rom.platform === 'nds' && cores.includes(linkedCore))
+        const kind = getLinkedKind(rom.platform)
+        setLinkable(Boolean(kind?.onServer) && cores.includes(kind?.core ?? ''))
       }
     }
     // oxlint-disable-next-line typescript/no-floating-promises -- getNASCores() never fails: no cores is its answer
@@ -95,6 +97,3 @@ export function useServerStart(rom: { id: string; platform: string }, enabled = 
 
   return { available, failure, linkable, start, starting }
 }
-
-/** The emulator the server runs a linked DS game with */
-const linkedCore = 'melondsds'

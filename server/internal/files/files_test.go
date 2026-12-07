@@ -167,3 +167,19 @@ func TestRemoveStaleTemporaries(t *testing.T) {
 		t.Errorf("removed %d at any depth, want the deeper one", removed)
 	}
 }
+
+// A file's name and extension, as Node's path.parse gives them
+func TestSplitName(t *testing.T) {
+	for fileName, want := range map[string][2]string{
+		"Dr. Mario (World).gb": {"Dr. Mario (World)", ".gb"},
+		"roms/nes/Game.zip":    {"Game", ".zip"},
+		"game.tar.gz":          {"game.tar", ".gz"},
+		".hidden":              {".hidden", ""},
+		"no extension":         {"no extension", ""},
+		"":                     {"", ""},
+	} {
+		if name, extension := SplitName(fileName); name != want[0] || extension != want[1] {
+			t.Errorf("SplitName(%q) = %q, %q, want %q, %q", fileName, name, extension, want[0], want[1])
+		}
+	}
+}

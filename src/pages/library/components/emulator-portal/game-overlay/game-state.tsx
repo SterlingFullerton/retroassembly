@@ -5,22 +5,19 @@ import { useTranslation } from 'react-i18next'
 import useSWRMutation from 'swr/mutation'
 import type { client, InferResponseType } from '#@/api/client.ts'
 import { useSession } from '#@/pages/library/components/emulator-portal/emulator-session-provider.tsx'
+import { useDate } from '#@/pages/library/hooks/use-date.ts'
 import { useNotice } from '#@/pages/library/hooks/use-notice.ts'
-import { usePreference } from '#@/pages/library/hooks/use-preference.ts'
 import { useRom } from '#@/pages/library/hooks/use-rom.ts'
 import { getFileUrl } from '#@/pages/library/utils/file.ts'
 import { getRomGoodcodes } from '#@/utils/client/library.ts'
-import { dateFormatMap } from '#@/utils/isomorphic/i18n.ts'
-import { humanizeDate, usesTwelveHours } from '#@/utils/isomorphic/misc.ts'
 import { useGameOverlay } from '../hooks/use-game-overlay.ts'
 import { GameStateDelete } from './game-state-delete.tsx'
 
 export function GameState({
   state,
 }: Readonly<{ state: Extract<InferResponseType<typeof client.states.$get>, any[]>[number] }>) {
-  const { i18n, t } = useTranslation()
+  const { t } = useTranslation()
   const notify = useNotice()
-  const { preference } = usePreference()
   const { hide, setIsPending } = useGameOverlay()
   const { core, discs, loadSnapshot } = useSession()
   const rom = useRom()
@@ -37,8 +34,8 @@ export function GameState({
 
   const loadable = core === state.core
   const disabled = !loadable || isMutating
-  const dateFormat = preference.ui.dateFormat === 'auto' ? dateFormatMap[i18n.language] : preference.ui.dateFormat
-  const date = humanizeDate(state.createdAt, dateFormat, usesTwelveHours(preference.ui.timeFormat, i18n.language))
+  const { formatSavedAt } = useDate()
+  const date = formatSavedAt(state.createdAt)
   // Downloaded under the game's name and when the state was made, so several downloads don't overwrite each other
   const fileName = `${rom ? getRomGoodcodes(rom).rom : 'state'} ${DateTime.fromJSDate(new Date(state.createdAt)).toFormat('yyyy-MM-dd HH-mm')}.state`
   const ids = { card: `state-${state.id}`, delete: `state-delete-${state.id}`, download: `state-download-${state.id}` }

@@ -9,6 +9,7 @@ type Placement = 'fixed' | 'page' | 'sticky'
 // A sticky box moves with the page only part of the way, so it's measured again as the page scrolls
 let placement: Placement = 'page'
 let frame = 0
+let choosing: MutationObserver | undefined
 
 function getPlacement(element: Element): Placement {
   for (let node: Element | null = element; node; node = node.parentElement) {
@@ -56,52 +57,84 @@ function getFocusCorners(box: Element, rect: DOMRect) {
   return (picture && getCorners(picture)) || 'var(--radius-2)'
 }
 
+// What's solid red takes a ring in the text colour with a small gap rather than the red box, as the page's own ring does
+// (globals.css). Continue and Start are a clear button around a solid face
+const solid = ".rt-variant-solid, [data-focus-solid], .rt-RadioCardsItem[data-state='checked']"
+const solidGap = 4
+
+function getSolidRing(box: Element) {
+  const face = box.matches(solid) ? box : box.querySelector(':scope > .rt-variant-solid')
+  return face ? getComputedStyle(face).getPropertyValue('--solid-focus').trim() || undefined : undefined
+}
+
 function prefersReducedMotion() {
   return globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+}
+
+// `follow` keeps up with something scrolling under it, with only a brief easing, so it doesn't trail behind
+function syncFocusStyle(setStyle: (style: CSSProperties) => void, transition: 'follow' | boolean) {
+  choosing?.disconnect()
+  const { activeElement } = document
+  if (!isNavigable(activeElement)) {
+    setStyle({})
+    return
+  }
+  // A control inside a larger one, such as the volume slider in its row, can have the indicator drawn around that
+  const box = (activeElement.dataset.snFocusParent && activeElement.parentElement) || activeElement
+  const rect = box.getBoundingClientRect()
+  const solidRing = getSolidRing(box)
+  const gap = solidRing ? solidGap : 0
+  const corners = getFocusCorners(box, rect)
+  const height = rect.height + gap * 2
+  const width = rect.width + gap * 2
+  placement = getPlacement(box)
+  const onPage = placement !== 'fixed'
+  const x = rect.left - gap + (onPage ? scrollX : 0)
+  const y = rect.top - gap + (onPage ? scrollY : 0)
+  const style: CSSProperties = {
+    borderRadius: gap
+      ? corners
+          .split(' ')
+          .map((corner) => `calc(${corner} + ${gap}px)`)
+          .join(' ')
+      : corners,
+    height,
+    left: 0,
+    position: onPage ? 'absolute' : 'fixed',
+    top: 0,
+    // Moved by transform, which the browser animates without laying out the page on every frame
+    transform: `translate(${x}px, ${y}px)`,
+    transition:
+      transition && !prefersReducedMotion()
+        ? ['transform', 'width', 'height', 'border-radius']
+            .map((property) => `${property} ${transition === 'follow' ? '60ms linear' : '150ms ease-out'}`)
+            .join(', ')
+        : 'none',
+    width,
+    // Its line drawn inside the box, leaving the gap clear
+    ...(solidRing && { backgroundColor: 'transparent', boxShadow: `inset 0 0 0 2px ${solidRing}` }),
+  }
+  try {
+    const customStyle = activeElement.dataset.snFocusStyle
+    if (customStyle) {
+      Object.assign(style, JSON.parse(customStyle))
+    }
+  } catch {}
+  setStyle(style)
+  // The arrow keys focus a radio card before it's chosen (once the setting saves), and a chosen card is solid: look
+  // again then
+  if (!solidRing && box.matches('[role=radio]')) {
+    choosing = new MutationObserver(() => syncFocusStyle(setStyle, transition))
+    choosing.observe(box, { attributeFilter: ['data-state'] })
+  }
 }
 
 export function useFocusIndicator() {
   const [focusIndicatorStyle, setFocusIndicatorStyle] = useFocusIndicatorStyle()
 
   const syncStyle = useCallback(
-    // `follow` keeps up with something scrolling under it, with only a brief easing, so it doesn't trail behind
     ({ transition = true }: { transition?: 'follow' | boolean } = {}) => {
-      const { activeElement } = document
-      if (!isNavigable(activeElement)) {
-        setFocusIndicatorStyle({})
-        return
-      }
-      // A control inside a larger one, such as the volume slider in its row, can have the indicator drawn around that
-      const box = (activeElement.dataset.snFocusParent && activeElement.parentElement) || activeElement
-      const rect = box.getBoundingClientRect()
-      const { height, left, top, width } = rect
-      placement = getPlacement(box)
-      const onPage = placement !== 'fixed'
-      const x = left + (onPage ? scrollX : 0)
-      const y = top + (onPage ? scrollY : 0)
-      const style: CSSProperties = {
-        borderRadius: getFocusCorners(box, rect),
-        height,
-        left: 0,
-        position: onPage ? 'absolute' : 'fixed',
-        top: 0,
-        // Moved by transform, which the browser animates without laying out the page on every frame
-        transform: `translate(${x}px, ${y}px)`,
-        transition:
-          transition && !prefersReducedMotion()
-            ? ['transform', 'width', 'height', 'border-radius']
-                .map((property) => `${property} ${transition === 'follow' ? '60ms linear' : '150ms ease-out'}`)
-                .join(', ')
-            : 'none',
-        width,
-      }
-      try {
-        const customStyle = activeElement.dataset.snFocusStyle
-        if (customStyle) {
-          Object.assign(style, JSON.parse(customStyle))
-        }
-      } catch {}
-      setFocusIndicatorStyle(style)
+      syncFocusStyle(setFocusIndicatorStyle, transition)
     },
     [setFocusIndicatorStyle],
   )

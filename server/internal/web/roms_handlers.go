@@ -116,7 +116,7 @@ func (s *Server) launchHistory(w http.ResponseWriter, r *http.Request, scope lib
 	page := check.pageNumber("page", query, 1, maxPage)
 	// Checked, but not used: the Node server passes it on under a name its list doesn't read, so pages are always 100
 	check.pageNumber("page_size", query, maxPageSize, maxPageSize)
-	const pageSize = 100
+	const pageSize = library.PageSize
 	if check.Failed(w) {
 		return
 	}

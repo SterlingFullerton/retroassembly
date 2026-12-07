@@ -88,11 +88,15 @@ var orderColumns = map[string]string{
 	"released": "roms.game_release_date",
 }
 
+// PageSize is how many games a page of a list holds: a game list's, a search's, a letter's place in a list, and the
+// most a page may be asked to hold
+const PageSize = 100
+
 // GetRoms is a page of the games in the library, as getRoms gives it: on the consoles shown (or one), each game on
 // several discs once (unless one game is asked for by id), with how many discs each has and whether it's a favorite
 func GetRoms(ctx context.Context, scope Scope, platforms []string, query ListQuery) (*RomList, error) {
 	if query.PageSize == 0 {
-		query.PageSize = 100
+		query.PageSize = PageSize
 	}
 	if query.Page == 0 {
 		query.Page = 1
@@ -349,8 +353,7 @@ func Letters(ctx context.Context, scope Scope, platforms []string, query Letters
 		return nil, err
 	}
 
-	const pageSize = 100
-	pageOf := func(position int) float64 { return math.Floor(float64(position)/pageSize) + 1 }
+	pageOf := func(position int) float64 { return math.Floor(float64(position)/PageSize) + 1 }
 	lettered := 0
 	letters := make([]LetterPage, 0, 27)
 	for letter := 'a'; letter <= 'z'; letter++ {

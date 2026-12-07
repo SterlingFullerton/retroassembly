@@ -1,6 +1,7 @@
 import { Kbd } from '@radix-ui/themes'
 import { capitalize, uniq } from 'es-toolkit'
 import { useTranslation } from 'react-i18next'
+import { useKeyboardHints } from '#@/pages/library/hooks/use-touch-controls.ts'
 import { useConfirmButtonStyle } from '../../hooks/use-confirm-button-style.ts'
 import { useGamepads } from '../../hooks/use-gamepads.ts'
 import { useInputMapping } from '../../hooks/use-input-mapping.ts'
@@ -14,6 +15,8 @@ const downButtonIcon = <span className='icon-[mdi--gamepad-circle-down] text-whi
 export function StatusBar() {
   const { t } = useTranslation()
   const { connected } = useGamepads()
+  // Not on a touch screen without a keyboard, as an iPad held sideways is wide enough for this bar
+  const keyboardHints = useKeyboardHints()
   const { navigationKeys } = useInputMapping()
   const { preference } = usePreference()
 
@@ -55,7 +58,8 @@ export function StatusBar() {
             {t('common.search')}
           </span>
         </>
-      ) : (
+      ) : null}
+      {!connected && keyboardHints ? (
         <>
           {/* Browsers only report a controller once one of its buttons is pressed on the page. The hint is left out below
               1280 points, where it would crowd the keys */}
@@ -98,7 +102,7 @@ export function StatusBar() {
             </span>
           ) : null}
         </>
-      )}
+      ) : null}
 
       {preference.ui.showSidebar ? null : <LayoutMenu />}
     </div>

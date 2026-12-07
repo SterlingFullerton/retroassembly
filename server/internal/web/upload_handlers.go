@@ -354,7 +354,7 @@ func (s *Server) addRom(ctx context.Context, scope library.Scope, file *upload, 
 		}
 	}
 	extensions := s.fileExtensions[platform]
-	_, extension := gameinfo.ParsePath(file.fileName)
+	extension := files.Extension(file.fileName)
 	extension = strings.ToLower(extension)
 	supported := false
 	for _, each := range extensions {

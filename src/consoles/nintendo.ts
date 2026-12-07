@@ -206,6 +206,7 @@ export const nintendoConsoles = {
         keyboard: 'ds',
       },
     ],
+    touchscreen: true,
   },
   nes: {
     cores: ['fceumm', 'nestopia', 'quicknes'],

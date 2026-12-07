@@ -3,7 +3,8 @@ import { delay, noop } from 'es-toolkit'
 import { type PointerEvent as ReactPointerEvent, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
-import { resolveConsole } from '#@/consoles/registry.ts'
+import { hasOnScreenKeypad } from '#@/consoles/pads.ts'
+import { resolveConsole, getConsole } from '#@/consoles/registry.ts'
 import { followVolume } from '#@/emulator/audio.ts'
 import { getPictureLayout, type PictureArea } from '#@/emulator/game-picture.ts'
 import { guestLookStyle } from '#@/emulator/guest-look.ts'
@@ -84,7 +85,6 @@ const pill =
 const focusStyle = JSON.stringify({ backgroundColor: 'rgba(255, 255, 255, 0.2)', borderRadius: '24px' })
 // The top bar's buttons, as a game on this device has them: squares a finger can hit
 const barIcon = 'absolute top-safe flex size-11 items-center justify-center rounded hover:bg-white/15'
-const keypadControls = new Set(['atari5200', 'colecovision'])
 
 /** The first real controller connected to this device */
 function getController() {
@@ -693,9 +693,9 @@ export default function JoinPage() {
     title = serverGameTitle(found.invitation.title, platform)
   }
 
-  // A DS game on the server takes the stylus, and so does a console of a linked DS game, which is this friend's alone.
-  // A game a person shares from their own console doesn't: its touch screen is theirs
-  const takesStylus = platform === 'nds' && (onNAS || Boolean(found?.invitation.save))
+  // A touch-screen game on the server takes the stylus, and so does a console of a linked DS game, which is this
+  // friend's alone. A game a person shares from their own console doesn't: its touch screen is theirs
+  const takesStylus = Boolean(getConsole(platform ?? '')?.touchscreen) && (onNAS || Boolean(found?.invitation.save))
   useEffect(() => {
     stylus.current = takesStylus ? { down: false, x: 0.5, y: 0.75 } : undefined
   }, [takesStylus])
@@ -962,7 +962,7 @@ export default function JoinPage() {
   } else if (found?.invitation.host) {
     connectingText = t('playTogether.connectingTo', { host: found.invitation.host })
   }
-  const keypad = Boolean(found && keypadControls.has(found.invitation.controls))
+  const keypad = Boolean(found && hasOnScreenKeypad(found.invitation.controls))
 
   return (
     <div

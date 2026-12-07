@@ -89,6 +89,7 @@ import { type Download, getLoadingProgress } from '#@/pages/library/utils/loadin
 import { getCoreFiles, onCoreDownloadProgress } from '#@/pages/library/utils/nostalgist.ts'
 import { focus, offCancel, onCancel } from '#@/pages/library/utils/spatial-navigation.ts'
 import type { clientLoader as loader } from '#@/pages/routes/library-platform-rom.tsx'
+import { fetchBytes } from '#@/utils/client/fetch-file.ts'
 import {
   inFullscreen,
   leaveFullscreen,
@@ -322,11 +323,7 @@ export function useEmulatorSessionController({
           }
         }
         if (!shown) {
-          const response = await fetch(getFileUrl(fileId))
-          if (!response.ok) {
-            throw new Error(`Downloading ${fileName} failed: ${response.status}`)
-          }
-          return new Uint8Array(await response.arrayBuffer())
+          return await fetchBytes(getFileUrl(fileId), { what: fileName })
         }
         return await download('game', 'game', getFileUrl(fileId))()
       },
@@ -904,13 +901,7 @@ export function useEmulatorSessionController({
     if (gameSave && gameSave.id !== known.from) {
       // The game has a save, so it isn't started without it: begun empty, its next save would replace the real one as
       // the newest. The launch fails instead, and can be tried again
-      const [error, content] = await attemptAsync(async () => {
-        const response = await fetch(getFileUrl(gameSave.fileId))
-        if (!response.ok) {
-          throw new Error(`${response.status}`)
-        }
-        return new Uint8Array(await response.arrayBuffer())
-      })
+      const [error, content] = await attemptAsync(() => fetchBytes(getFileUrl(gameSave.fileId), { what: 'the save' }))
       if (!content) {
         throw new DownloadError('files', error)
       }

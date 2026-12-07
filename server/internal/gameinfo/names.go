@@ -218,16 +218,3 @@ func NameForLaunchbox(name string) string {
 	name = revisionTag.ReplaceAllString(name, "")
 	return jsTrim(spaces.ReplaceAllString(name, " "))
 }
-
-// ParsePath is Node's path.parse(fileName) name and extension: the extension is from the last "." of the file's own
-// name, unless that's its first character
-func ParsePath(fileName string) (name, extension string) {
-	base := fileName
-	if slash := strings.LastIndex(base, "/"); slash >= 0 {
-		base = base[slash+1:]
-	}
-	if dot := strings.LastIndex(base, "."); dot > 0 {
-		return base[:dot], base[dot:]
-	}
-	return base, ""
-}

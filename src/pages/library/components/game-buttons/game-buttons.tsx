@@ -5,6 +5,7 @@ import { type MouseEvent, type ReactNode, useEffect, useRef, useState, useSyncEx
 import { useTranslation } from 'react-i18next'
 import { generatePath, useLoaderData, useLocation, useNavigate } from 'react-router'
 import { platformMap } from '#@/constants/platform.ts'
+import { getLinkedKind } from '#@/emulator/linked-ds/kinds.ts'
 import { useLaunchButton } from '#@/pages/library/atoms.ts'
 import { useSession } from '#@/pages/library/components/emulator-portal/emulator-session-provider.tsx'
 import { useFocusIndicator } from '#@/pages/library/hooks/use-focus-indicator.ts'
@@ -535,10 +536,7 @@ function GameButtonsContent({
     ...(linkable
       ? [
           {
-            detail:
-              rom.platform === 'nds'
-                ? t('gameButtons.playWithFriendsNote')
-                : t('gameButtons.playWithFriendsNoteGameBoy'),
+            detail: t(getLinkedKind(rom.platform)?.noteI18nKey ?? 'gameButtons.playWithFriendsNote'),
             icon: 'icon-[mdi--account-multiple-plus]',
             label: t('gameButtons.playWithFriends'),
             testId: 'play-with-friends',
@@ -582,6 +580,7 @@ function GameButtonsContent({
                   'flex w-12 shrink-0 items-center justify-center rounded-r-(--radius-4) border-l border-white/25 bg-(--accent-9) text-white transition-[filter] hover:brightness-110 disabled:opacity-50',
                   compact ? 'h-12' : 'h-16',
                 )}
+                data-focus-solid
                 data-sn-enabled
                 data-testid='play-more'
                 type='button'

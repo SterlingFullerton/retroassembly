@@ -2,6 +2,7 @@ import { clsx } from 'clsx'
 import { type ReactNode, type RefObject, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import { twMerge } from 'tailwind-merge'
+import { hasOnScreenKeypad } from '#@/consoles/pads.ts'
 import { resolveConsole } from '#@/consoles/registry.ts'
 import { isLinked, subscribeLinked } from '#@/emulator/linked-ds/linked-consoles.ts'
 import { useEmulatorLaunched } from '#@/pages/library/atoms.ts'
@@ -192,7 +193,7 @@ export function GameOverlayVirtualGamepad() {
           <span className='icon-[mdi--pause]' />
         </VirtualGamepadButton>
         {/* The ColecoVision's and Atari 5200's keypads open from beside pause */}
-        {controls === 'colecovision' || controls === 'atari5200' ? (
+        {hasOnScreenKeypad(controls) ? (
           <VirtualGamepadButton
             className={twMerge(
               barIcon,

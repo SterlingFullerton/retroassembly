@@ -67,7 +67,7 @@ export function GameEntryImage({
     )
     return (
       <div
-        className='relative aspect-square w-full rounded-lg bg-(--gray-a3) transition-[translate,filter] duration-150 group-hover:-translate-y-1 group-hover:brightness-105'
+        className='relative aspect-square w-full rounded-lg bg-(--gray-a3) transition-[translate,filter,box-shadow] duration-150 group-hover:-translate-y-1 group-hover:shadow-(--elevation-raised) group-hover:brightness-105'
         ref={frame}
       >
         {shouldShowskeleton ? (
@@ -128,7 +128,7 @@ export function GameEntryImage({
 
   return (
     <div
-      className='relative aspect-square w-9/10! overflow-hidden transition-[translate,filter] duration-150 group-hover:-translate-y-1 group-hover:brightness-105'
+      className='relative aspect-square w-9/10! overflow-hidden transition-[translate,filter,box-shadow] duration-150 group-hover:-translate-y-1 group-hover:shadow-(--elevation-raised) group-hover:brightness-105'
       ref={frame}
     >
       <AnimatePresence>

@@ -1,6 +1,7 @@
 import { fileOpen } from 'browser-fs-access'
 
-const imageExtensions = ['.jpg', '.jpeg', '.png', '.svg', '.gif']
+// The pictures a game's media may be, picked or inside a comic book (CBZ): what the server serves as images
+const imageExtensions = ['.gif', '.jpeg', '.jpg', '.png', '.svg', '.webp']
 const videoExtensions = ['.mp4', '.webm', '.ogv', '.avi', '.mkv', '.mov']
 
 export function selectImageFile() {

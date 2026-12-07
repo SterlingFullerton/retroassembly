@@ -34,6 +34,8 @@ export interface Pad {
   face: PadButton[][]
   /** The console has a keypad, played with the number keys */
   keypad?: boolean
+  /** An on-screen keypad opens from beside pause: the ColecoVision's and the Atari 5200's */
+  keypadOnScreen?: boolean
   /** More buttons under the left hand, such as the WonderSwan's Y pad */
   leftGroup?: PadGroup
   /** Under the left thumb, the main one first */
@@ -109,6 +111,7 @@ export const pads: Record<ControlsKind, Pad> = {
   atari5200: {
     center: [start, button('Pause', 'select')],
     face: [[button('1', 'a', '#ff5a5a'), button('2', 'b', '#ff5a5a')]],
+    keypadOnScreen: true,
     moves: [joystick],
   },
   atari7800: {
@@ -126,6 +129,7 @@ export const pads: Record<ControlsKind, Pad> = {
     center: [button('✱', 'start'), button('#', 'select')],
     face: [[button('Fire L', 'b', '#f5944a'), button('Fire R', 'a', '#f5944a')]],
     keypad: true,
+    keypadOnScreen: true,
     moves: [joystick],
   },
   // Blowing into the microphone is the RetroPad's L3
@@ -240,4 +244,9 @@ export const pads: Record<ControlsKind, Pad> = {
     },
     moves: [{ label: 'X pad', source: 'dpad' }],
   },
+}
+
+/** Whether a game played with these controls has an on-screen keypad, opened from beside pause */
+export function hasOnScreenKeypad(controls: string) {
+  return Boolean((pads as Partial<Record<string, Pad>>)[controls]?.keypadOnScreen)
 }

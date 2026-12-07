@@ -40,8 +40,10 @@ export function GameListEmpty() {
               title: metadata.title,
             })}
           </div>
-          <div className='inline-flex items-center gap-1 text-(--gray-11)'>
-            <GetStartedLine button={<UploadSelectButton variant='soft' />} />
+          <div className='inline-flex items-center gap-2.5 text-(--gray-11)'>
+            {/* The button is the sentence's verb, sitting inside it in every locale's word order, so it's the solid
+                variant — a clear call to action, not a washed-out chip that reads as a glitch mid-sentence */}
+            <GetStartedLine button={<UploadSelectButton variant='solid' />} />
           </div>
         </>
       ) : null}
@@ -49,7 +51,7 @@ export function GameListEmpty() {
       {isHistory ? (
         <>
           <div className='text-(--gray-11)'>{t('empty.noGamesPlayed')}</div>
-          <div className='inline-flex items-center gap-1 text-(--gray-11)'>
+          <div className='inline-flex items-center gap-2.5 text-(--gray-11)'>
             <Trans components={{ 1: <HomeLinkButton /> }} i18nKey='library.playSomeGamesFromLibrary' />
           </div>
         </>
@@ -78,8 +80,8 @@ export function GameListEmpty() {
             />
           </div>
           {favorite ? null : (
-            <div className='flex items-center gap-1 text-(--gray-11)'>
-              <GetStartedLine button={<UploadButton platform={platform?.name} variant='soft' />} />
+            <div className='flex items-center gap-2.5 text-(--gray-11)'>
+              <GetStartedLine button={<UploadButton platform={platform?.name} variant='solid' />} />
             </div>
           )}
         </>

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"retroassembly/server/internal/config"
+	filenames "retroassembly/server/internal/files"
 	"retroassembly/server/internal/jsnum"
 	"retroassembly/server/internal/library"
 	"retroassembly/server/internal/shared"
@@ -237,7 +238,7 @@ var columnNames = map[string]string{
 func (d *Database) identifyLibretroByColumns(database *sql.DB, keys []string, files []File, platform string) ([]library.Object, error) {
 	extended := make([]libretroFile, len(files))
 	for i, file := range files {
-		name, _ := ParsePath(file.Name)
+		name, _ := filenames.SplitName(file.Name)
 		extended[i] = libretroFile{
 			compactName: CompactName(name), goodcodesBaseCompactName: GoodcodesBaseCompactName(name), md5: file.MD5,
 			name: name, romName: file.Name,
@@ -309,7 +310,7 @@ func pickLibretroRow(rows []library.Object, fileName string) library.Object {
 	if len(rows) == 1 {
 		return rows[0]
 	}
-	baseName, _ := ParsePath(fileName)
+	baseName, _ := filenames.SplitName(fileName)
 	fileCountries := Countries(baseName)
 	wantsRevision := fileRevision.MatchString(baseName)
 	disc := strings.ToLower(discOfFile.FindString(baseName))
@@ -392,7 +393,7 @@ func (d *Database) identifyLaunchbox(database *sql.DB, platform string, files []
 	extended := make([]launchboxFile, len(files))
 	compactNames := make([]any, len(files))
 	for i, file := range files {
-		name, _ := ParsePath(file.Name)
+		name, _ := filenames.SplitName(file.Name)
 		restored := RestoreTitleForSorting(GoodcodesBase(name))
 		extended[i] = launchboxFile{compactName: CompactName(restored), goodcodesBaseCompactName: GoodcodesBaseCompactName(restored)}
 		compactNames[i] = extended[i].compactName
@@ -506,7 +507,7 @@ func (d *Database) Identify(files []File, platform string) ([]Result, error) {
 	for i, file := range files {
 		named[i] = file
 		if libretro[i] != nil {
-			_, extension := ParsePath(file.Name)
+			_, extension := filenames.SplitName(file.Name)
 			name, ok := text(libretro[i], "name")
 			if !ok {
 				name = "null"
@@ -527,7 +528,7 @@ func (d *Database) Identify(files []File, platform string) ([]Result, error) {
 // LaunchboxAgain is LaunchBox's info (with the description) for a game libretro knows but LaunchBox didn't match:
 // libretro's name, then the file's, each without the tags that stop the match
 func (d *Database) LaunchboxAgain(fileName, libretroName, platform string) library.Object {
-	name, extension := ParsePath(fileName)
+	name, extension := filenames.SplitName(fileName)
 	seen := map[string]bool{}
 	for _, candidate := range []string{libretroName, name} {
 		if candidate == "" {

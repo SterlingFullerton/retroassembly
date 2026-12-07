@@ -1,4 +1,3 @@
-import { ScrollArea } from '@radix-ui/themes'
 import { clsx } from 'clsx'
 import type { PropsWithChildren } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -6,6 +5,7 @@ import { Link, useMatch } from 'react-router'
 import { metadata } from '#@/constants/metadata.ts'
 import { Logo } from '#@/pages/components/logo.tsx'
 import { usePageTitle } from '#@/pages/library/hooks/use-library-data.ts'
+import { useFollowTouchControls } from '#@/pages/library/hooks/use-touch-controls.ts'
 import { routes } from '#@/pages/routes.ts'
 import { useCrossOriginIsolatedNavigation } from '../../hooks/use-cross-origin-isolated-navigation.ts'
 import { useFocusRestoration } from '../../hooks/use-focus-restoration.ts'
@@ -18,8 +18,8 @@ import { PendingMask } from '../pending-mask.tsx'
 import { FocusIndicator } from './focus-indicator.tsx'
 import { LayoutHeader } from './layout-header/layout-header.tsx'
 import { LayoutMain } from './layout-main.tsx'
-import { LayoutMenu } from './layout-menu/layout-menu.tsx'
 import '../../utils/nostalgist.ts'
+import { LayoutMenu } from './layout-menu/layout-menu.tsx'
 import { PhoneNavBar } from './phone-nav-bar.tsx'
 import { PhoneSearchScreen } from './phone-search/phone-search-screen.tsx'
 import { useSearchShortcut } from './search-field.tsx'
@@ -39,6 +39,8 @@ export default function LibraryLayout({ children }: Readonly<PropsWithChildren>)
   useUploadPendingSaves()
   useWarnBeforeLeavingUpload()
   const { isLargeScreen } = useViewport()
+  // Whether key hints show, by whether the page is being used by touch or with keys
+  useFollowTouchControls()
   // With the settings open the sidebar lists their sections in place of the library's pages and consoles
   const inSettings = Boolean(useMatch(`${routes.librarySettings}/*`))
   const inJoin = Boolean(useMatch(routes.libraryJoin))
@@ -77,9 +79,11 @@ export default function LibraryLayout({ children }: Readonly<PropsWithChildren>)
             <>
               <SidebarLinks part='pinned' />
               <SidebarConsolesHeading />
-              <ScrollArea className='flex-1' size='2'>
+              {/* The page's own scroll bar, in a gutter of its own beside the consoles, so it never covers their game
+                  counts */}
+              <div className='-mr-2.5 min-h-0 flex-1 [scrollbar-gutter:stable] overflow-y-auto'>
                 <SidebarLinks part='rest' />
-              </ScrollArea>
+              </div>
             </>
           )}
         </SidebarContainer>
