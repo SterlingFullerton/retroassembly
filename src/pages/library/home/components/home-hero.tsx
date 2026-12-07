@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { generatePath, Link, useLoaderData } from 'react-router'
 import { platformMap } from '#@/constants/platform.ts'
 import { useRomCover } from '#@/pages/library/hooks/use-rom-cover.ts'
+import { useScrollFade } from '#@/pages/library/hooks/use-scroll-fade.ts'
 import { routes } from '#@/pages/routes.ts'
 import type { clientLoader as loader } from '#@/pages/routes/library-home.tsx'
 import { getRomGoodcodes } from '#@/utils/client/library.ts'
@@ -38,6 +39,7 @@ function SmallCover({ rom }: Readonly<{ rom: InProgressRom }>) {
 function AlsoInProgress({ layout, roms }: Readonly<{ layout: 'panel' | 'row'; roms: InProgressRom[] }>) {
   const { t } = useTranslation()
   const ago = useAgo()
+  const fade = useScrollFade<HTMLDivElement>()
   if (layout === 'panel') {
     return (
       <div className='ml-auto hidden w-72 shrink-0 self-stretch rounded-lg bg-black/25 p-3 xl:block'>
@@ -61,7 +63,7 @@ function AlsoInProgress({ layout, roms }: Readonly<{ layout: 'panel' | 'row'; ro
   return (
     <div className='mt-3 xl:hidden' data-sn-section=''>
       <div className='mb-1.5 px-1 text-sm font-semibold'>{t('home.alsoInProgress')}</div>
-      <div className='scrollbar-on-hover -mx-4 flex gap-2 overflow-x-auto px-4 pb-1'>
+      <div {...fade} className='scrollbar-on-hover scroll-fade -mx-4 flex gap-2 overflow-x-auto px-4 pb-1'>
         {roms.map((rom) => (
           <Link
             className='flex w-52 shrink-0 items-center gap-2 rounded-lg border border-(--gray-5) p-1.5 pr-3 hover:border-(--accent-7)'
