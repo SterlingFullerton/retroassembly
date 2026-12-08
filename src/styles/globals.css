@@ -490,6 +490,8 @@ a.pending:focus {
   .rt-BaseDialogScrollPadding:has(> .settings-dialog),
   .rt-BaseDialogScrollPadding:has(> .device-storage-dialog),
   .rt-BaseDialogScrollPadding:has(> .edit-game-dialog) {
+    /* No wider than the screen: a long game name is cut short, not left to widen the page past it */
+    min-width: 0;
     padding: 0;
   }
   .settings-dialog,
