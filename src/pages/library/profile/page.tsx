@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { useGlobalLoaderData } from '#@/pages/hooks/use-global-loader-data.ts'
 import { getSettingsPath, useSettingsOrigin } from '../settings/sections.ts'
-import { consoleName, formatPlaytime, GameRow, Groups, StatsHeading, Total, useAccountStats } from './stats-parts.tsx'
+import { consoleName, formatPlaytime } from './stats-format.ts'
+import { GameRow, Groups, StatsHeading, Total, useAccountStats } from './stats-parts.tsx'
 
 // Genres shown, most played first; every console is
 const genreCount = 10

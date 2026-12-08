@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { useAgo } from '#@/pages/library/platform/rom/components/use-ago.ts'
-import { formatPlaytime, StatsHeading, Total, useAccountStats } from '#@/pages/library/profile/stats-parts.tsx'
+import { formatPlaytime } from '#@/pages/library/profile/stats-format.ts'
+import { StatsHeading, Total, useAccountStats } from '#@/pages/library/profile/stats-parts.tsx'
 
 /** For an admin, a short look at what an account has played: its full stats are the player's own, under History */
 export function AccountStatsSummary({ userId }: Readonly<{ userId: string }>) {
