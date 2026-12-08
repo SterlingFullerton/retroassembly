@@ -188,19 +188,18 @@ button[disabled] {
  * scroll and nothing moves when one appears. With a mouse the gutter is always there, and the bar is drawn in it while
  * the pointer is over what it scrolls. Red on the page; white on the red bars and the red frame. Chromium draws the
  * window's own bar with the body's styles, and that bar sits on the red frame at the window's edge, so the body takes
- * the white and the app's root (.radix-themes) the red. On a touch screen the browser's own bars show while scrolling,
- * and rows swiped sideways have none (swipe-row). Firefox draws only the line, without the dots
+ * the white and the app's root (.radix-themes) the red. On a touch screen the same bar is drawn over the edge while
+ * scrolling (scroll-bars.ts), and rows swiped sideways have none (swipe-row). Firefox draws only the line, without the dots
  */
 html {
   scrollbar-gutter: stable;
 }
 
-/* With a trackpad, scrolling past the top or bottom stretched the page and its bar along with it; the page stops at
-   its ends instead. Touch screens keep their pull-to-refresh */
-@media (hover: hover) {
-  html {
-    overscroll-behavior-y: none;
-  }
+/* Scrolling past the top or bottom stretched the page, or a dialog, and its bar along with it; they stop at their ends
+   instead. On a phone this also turns off pull-to-refresh */
+html,
+.rt-BaseDialogScroll {
+  overscroll-behavior-y: none;
 }
 
 body {
@@ -311,6 +310,18 @@ body {
   }
 }
 
+/* A touch screen draws its own bars whatever their styles, so they're hidden, and utils/client/scroll-bars.ts draws the
+   line on dots over the edge of whatever is being scrolled, while it scrolls */
+@media (hover: none) {
+  * {
+    scrollbar-width: none;
+  }
+
+  ::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 .drawn-scroll-bar {
   position: fixed;
   z-index: 50;
@@ -331,6 +342,13 @@ body {
   &[data-shown] {
     opacity: 1;
     pointer-events: auto;
+  }
+
+  /* Over the edge of what scrolls on a touch screen, it lets taps through */
+  @media (hover: none) {
+    &[data-shown] {
+      pointer-events: none;
+    }
   }
 
   /* The thumb: the line, centred in the 10px */
