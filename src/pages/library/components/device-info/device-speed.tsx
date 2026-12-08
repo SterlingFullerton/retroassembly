@@ -395,8 +395,14 @@ export function DeviceSpeed({ platform }: Readonly<{ platform: string }>) {
             </button>
           )}
         </div>
-        <div className='rounded-md bg-(--gray-a3) px-2 py-1.5' title={t('deviceSpeed.graph')}>
+        <div className='relative rounded-md bg-(--gray-a3) px-2 py-1.5' title={t('deviceSpeed.graph')}>
           <FrameGraph bars={bars} />
+          {/* Before a test the graph has only its dashed line, which on its own looks broken */}
+          {bars.length === 0 && !testing ? (
+            <span className='absolute inset-0 flex items-center justify-center px-2 text-center text-xs text-(--gray-11)'>
+              <span className='rounded bg-(--gray-3) px-1.5'>{t('deviceSpeed.graphEmpty')}</span>
+            </span>
+          ) : null}
         </div>
       </div>
 

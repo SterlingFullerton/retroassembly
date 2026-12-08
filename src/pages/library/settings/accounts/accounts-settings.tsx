@@ -30,17 +30,15 @@ function sortAccounts(accounts: Account[], currentUserId: string) {
   })
 }
 
-/** One account's row in the table: its initial and name with a badge if it's yours, its role, and when it was last used */
+/** One account's row in the table: its initial and name, its role, and when it was last used */
 function AccountRow({
   account,
   ago,
-  current,
   onSelect,
   selected,
 }: Readonly<{
   account: Account
   ago: (date: Date | string) => string
-  current: boolean
   onSelect: () => void
   selected: boolean
 }>) {
@@ -61,11 +59,6 @@ function AccountRow({
           {account.username.trim().charAt(0) || <span className='icon-[mdi--account]' />}
         </span>
         <span className='truncate font-medium'>{account.username}</span>
-        {current ? (
-          <Badge className='shrink-0' color='grass' size='1'>
-            {t('common.you')}
-          </Badge>
-        ) : null}
       </span>
       <span>
         {account.isSuper ? (
@@ -178,7 +171,6 @@ export function AccountsSettings() {
                 <AccountRow
                   account={account}
                   ago={ago}
-                  current={account.id === currentUser.id}
                   key={account.id}
                   onSelect={() => {
                     setSelectedUserId(account.id)

@@ -23,8 +23,10 @@ export function AutoTuneSettings() {
       </label>
       <div className='text-xs text-(--gray-11)'>{t('autoTune.note')}</div>
       <div className='mt-1 text-xs text-(--gray-11)'>{t('autoTune.testHint')}</div>
+      {/* On a phone the two share the row, lining up with the controls above */}
       <div className='mt-3 flex flex-wrap items-center gap-2'>
         <Button
+          className='max-sm:flex-auto!'
           disabled={!learned}
           onClick={() => {
             forgetTuning()
@@ -36,6 +38,7 @@ export function AutoTuneSettings() {
           {t('autoTune.forget')}
         </Button>
         <Button
+          className='max-sm:flex-auto!'
           color='gray'
           onClick={() => {
             resetDeviceSettings()
@@ -48,7 +51,7 @@ export function AutoTuneSettings() {
           {t('autoTune.resetDevice')}
         </Button>
         {done ? (
-          <output className='text-xs text-(--gray-11)'>
+          <output className='text-xs text-(--gray-11) max-sm:w-full'>
             {done === 'forgot' ? t('autoTune.forgotten') : t('autoTune.deviceReset')}
           </output>
         ) : null}
