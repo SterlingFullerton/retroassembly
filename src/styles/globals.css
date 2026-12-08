@@ -614,3 +614,10 @@ video,
 [data-virtual-gamepad-button-id] {
   -webkit-touch-callout: none;
 }
+
+/* A die-cut sticker: a white edge round the picture's own shape, lifted off the red by a soft shadow. Each drop-shadow
+   draws round the one before it, so four 1px ones make an even edge */
+.sticker {
+  filter: drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff)
+    drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.35));
+}
