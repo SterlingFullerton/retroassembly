@@ -6,36 +6,16 @@ import { generatePath, Link } from 'react-router'
 import useSWR from 'swr'
 import { client, parseResponse } from '#@/api/client.ts'
 import type { PlayedGame, PlayedGroup } from '#@/api/types.ts'
-import { platformMap, type PlatformName } from '#@/constants/platform.ts'
 import { useRomCover } from '#@/pages/library/hooks/use-rom-cover.ts'
 import { routes } from '#@/pages/routes.ts'
 import { getRomGoodcodes } from '#@/utils/client/library.ts'
+import { consoleName, formatPlaytime } from './stats-format.ts'
 
 /** An account's stats: `current` for the signed-in user's own */
 export function useAccountStats(userId: string) {
   return useSWR({ endpoint: `users/${userId}/stats`, method: 'get' }, () =>
     parseResponse(client.users[':id'].stats.$get({ param: { id: userId } })),
   )
-}
-
-/** Time played, as minutes under an hour and hours after, in the reader's language */
-export function formatPlaytime(seconds: number, language: string) {
-  if (seconds < 3600) {
-    return new Intl.NumberFormat(language, { style: 'unit', unit: 'minute', unitDisplay: 'short' }).format(
-      Math.floor(seconds / 60),
-    )
-  }
-  return new Intl.NumberFormat(language, {
-    maximumFractionDigits: 1,
-    style: 'unit',
-    unit: 'hour',
-    unitDisplay: 'short',
-  }).format(seconds / 3600)
-}
-
-export function consoleName(platform: string, t: (key: string) => string) {
-  const known = platformMap[platform as PlatformName]
-  return known ? t(known.displayNameI18nKey) : platform
 }
 
 export function StatsHeading({ children, icon }: Readonly<{ children: ReactNode; icon: string }>) {
