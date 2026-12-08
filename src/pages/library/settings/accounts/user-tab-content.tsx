@@ -10,6 +10,7 @@ import { useGlobalLoaderData } from '#@/pages/hooks/use-global-loader-data.ts'
 import { useAgo } from '#@/pages/library/platform/rom/components/use-ago.ts'
 import { SettingsTitle } from '../settings-title.tsx'
 import { AccountAdminControls } from './account-admin-controls.tsx'
+import { AccountStatsSummary } from './account-stats-summary.tsx'
 import { DeleteOwnAccount } from './delete-own-account.tsx'
 import { SignedInDevices } from './signed-in-devices.tsx'
 
@@ -140,6 +141,9 @@ export function UserTabContent({
       ) : null}
 
       {account ? <AccountAdminControls own={isCurrentUser} user={account} /> : null}
+
+      {/* For an admin, what the account has played: the user's own stats are under History */}
+      {account ? <AccountStatsSummary userId={isCurrentUser ? 'current' : user.id} /> : null}
 
       {/* What an admin does to someone else's account: a new password, and deleting it */}
       {canDelete ? (

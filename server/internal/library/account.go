@@ -28,7 +28,7 @@ func RemoveAccountRows(ctx context.Context, transaction *sql.Tx, userID string) 
 		}
 		fileIDs = append(fileIDs, removed...)
 	}
-	for _, table := range []string{"favorites", "launch_records"} {
+	for _, table := range []string{"favorites", "launch_records", "play_time"} {
 		if _, err := transaction.ExecContext(ctx, `DELETE FROM `+table+` WHERE user_id = ?`, userID); err != nil {
 			return nil, err
 		}

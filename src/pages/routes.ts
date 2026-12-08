@@ -9,6 +9,7 @@ export const routes = {
   libraryJoin: '/library/join',
   libraryPlatform: '/library/platform/:platform',
   libraryPlatformRom: '/library/platform/:platform/rom/:fileName',
+  libraryProfile: '/library/profile',
   libraryRoms: '/library/roms',
   librarySettings: '/library/settings',
   librarySettingsConsole: '/library/settings/consoles/:console',
@@ -32,6 +33,8 @@ export default [
     route('join', 'routes/library-join.tsx'),
     route('platform/:platform', 'routes/library-platform.tsx'),
     route('platform/:platform/rom/:fileName', 'routes/library-platform-rom.tsx'),
+    // The signed-in user's own page: what they've played
+    route('profile', 'routes/library-profile.tsx'),
     // The settings: on their own the first section, or on a phone the list of them. A console has a page of its own under
     // the consoles' section
     route('settings/:section?/:console?', 'routes/library-settings.tsx'),

@@ -71,6 +71,11 @@ func MergeLibraries(ctx context.Context, database *sql.DB, storage files.Storage
 			`UPDATE states SET rom_id = ?1 WHERE rom_id = ?2`,
 			`UPDATE game_saves SET rom_id = ?1 WHERE rom_id = ?2`,
 			`UPDATE launch_records SET rom_id = ?1 WHERE rom_id = ?2`,
+			// One row of playtime per player and game: time on this one is added to the kept one's, or moves to it
+			`UPDATE play_time SET seconds = seconds + coalesce((SELECT moved.seconds FROM play_time moved
+				WHERE moved.rom_id = ?2 AND moved.user_id = play_time.user_id), 0) WHERE rom_id = ?1`,
+			`UPDATE OR IGNORE play_time SET rom_id = ?1 WHERE rom_id = ?2`,
+			`DELETE FROM play_time WHERE rom_id = ?2`,
 			`UPDATE OR IGNORE favorites SET rom_id = ?1 WHERE rom_id = ?2`,
 			`DELETE FROM favorites WHERE rom_id = ?2`,
 		} {

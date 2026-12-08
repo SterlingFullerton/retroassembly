@@ -5,6 +5,7 @@ import type { PreferenceSnippet } from '#@/constants/preference.ts'
 import type { Endpoint, NoInput, UrlOf } from './request.ts'
 import type {
   Account,
+  AccountStats,
   CommonPageData,
   ConsolesPageData,
   Favorite,
@@ -68,6 +69,7 @@ export interface ApiRoutes {
     $get: Endpoint<{ query?: { page?: string; page_size?: string } }, { pagination: Pagination; roms: PlayedRom[] }>
     $post: Endpoint<{ form: { core: string; rom: string } }, null>
   }
+  play_time: { $post: Endpoint<{ form: { rom: string; seconds: string } }, null> }
   pages: {
     common: { $get: Endpoint<{ query?: { path?: string } }, CommonPageData> }
     library: {
@@ -227,6 +229,7 @@ export interface ApiRoutes {
       $delete: Endpoint<Id, { success: true }>
       $patch: Endpoint<Id & { form: { role?: string; username?: string } }, User>
       password: { $put: Endpoint<Id & { form: { new_password: string } }, { success: true }> }
+      stats: { $get: Endpoint<Id, AccountStats> }
     }
     $get: Endpoint<NoInput, Account[]>
     $post: Endpoint<{ form: { password?: string; role?: string; username: string } }, User>

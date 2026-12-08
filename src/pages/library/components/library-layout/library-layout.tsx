@@ -44,8 +44,10 @@ export default function LibraryLayout({ children }: Readonly<PropsWithChildren>)
   // With the settings open the sidebar lists their sections in place of the library's pages and consoles
   const inSettings = Boolean(useMatch(`${routes.librarySettings}/*`))
   const inJoin = Boolean(useMatch(routes.libraryJoin))
-  // These two have no loader to name them
-  const ownTitle = (inSettings && t('nav.settings')) || (inJoin && t('nav.joinGame'))
+  const inProfile = Boolean(useMatch(routes.libraryProfile))
+  // These have no loader to name them
+  const ownTitle =
+    (inSettings && t('nav.settings')) || (inJoin && t('nav.joinGame')) || (inProfile && t('profile.title'))
   const title = ownTitle || pageTitle
 
   useFocusRestoration()

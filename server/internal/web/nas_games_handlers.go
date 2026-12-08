@@ -241,11 +241,17 @@ func (s *Server) findNASInvitation(w http.ResponseWriter, r *http.Request, scope
 		Controls: game.Controls, Core: game.Core, Host: s.nasStarter(r.Context(), game), Linked: game.LinkedWith != "",
 		Offer: offer, Platform: game.Platform, StartedHere: game.StartedBy == scope.User.ID, Title: game.Title,
 	}
+	playRom := ""
+	if game.LibraryOwner == scope.LibraryOwnerID {
+		playRom = game.Rom
+	}
 	writeJSON(w, http.StatusOK, struct {
 		together.Invitation
 		// What the player's answer is sent with
 		Place string `json:"place"`
-	}{invitation, token})
+		// The game in the player's library, which their play time is counted for, when it's in theirs
+		PlayRom string `json:"playRom,omitempty"`
+	}{invitation, token, playRom})
 }
 
 // secondConsoleFor is whether the friend's console of a linked pair is free for user: nobody has taken it, or they have

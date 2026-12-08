@@ -255,6 +255,8 @@ func (s *Server) Handler() (http.Handler, error) {
 		"DELETE /api/v1/favorites/{romId}":                     s.signedIn(s.removeFavorite),
 		"POST /api/v1/launch_records":                          s.signedIn(s.addLaunchRecord),
 		"DELETE /api/v1/roms/{id}/launch_records":              s.signedIn(s.removeLaunchRecords),
+		"POST /api/v1/play_time":                               s.signedIn(s.addPlayTime),
+		"GET /api/v1/users/{id}/stats":                         s.signedIn(s.accountStats),
 		"GET /api/v1/preference":                               s.signedIn(s.getPreference),
 		"POST /api/v1/preference":                              s.signedIn(s.updatePreference),
 		"POST /api/v1/preference/bioses":                       s.signedIn(s.addBIOS),

@@ -50,6 +50,35 @@ export interface Account extends User {
   lastActivityAt: null | string
 }
 
+/** A game in an account's stats: how long and how often it was played, and when last */
+export interface PlayedGame {
+  lastPlayedAt: string
+  launches: number
+  rom: Rom
+  seconds: number
+}
+
+/** A console (its name) or a genre in an account's stats, with the time and starts of its games */
+export interface PlayedGroup {
+  launches: number
+  name: string
+  seconds: number
+}
+
+/** What an account has played: totals, when it last played, its most played games, and its consoles and genres */
+export interface AccountStats {
+  consoles: PlayedGroup[]
+  favorites: number
+  firstPlayedAt: null | string
+  lastPlayedAt: null | string
+  gamesPlayed: number
+  gamesStarted: number
+  genres: PlayedGroup[]
+  mostPlayed: PlayedGame[]
+  playSeconds: number
+  saveStates: number
+}
+
 /** A device the user is signed in on */
 export interface SignedInDevice {
   createdAt: string

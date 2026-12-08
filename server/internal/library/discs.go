@@ -150,6 +150,7 @@ func mergeDiscGroups(ctx context.Context, transaction *sql.Tx, only *DiscGroup) 
 		WHERE discs.representative != discs.id AND (
 			EXISTS (SELECT 1 FROM states WHERE states.rom_id = discs.id)
 			OR EXISTS (SELECT 1 FROM launch_records WHERE launch_records.rom_id = discs.id)
+			OR EXISTS (SELECT 1 FROM play_time WHERE play_time.rom_id = discs.id)
 			OR EXISTS (SELECT 1 FROM game_saves WHERE game_saves.rom_id = discs.id)
 			OR EXISTS (SELECT 1 FROM favorites WHERE favorites.rom_id = discs.id)
 		)`, arguments...)
@@ -185,6 +186,11 @@ func mergeDiscGroups(ctx context.Context, transaction *sql.Tx, only *DiscGroup) 
 		}{
 			{`UPDATE states SET disc = coalesce(disc, ?), rom_id = ? WHERE rom_id = ?`, []any{each.discNumber, representative, each.id}},
 			{`UPDATE launch_records SET rom_id = ? WHERE rom_id = ?`, []any{representative, each.id}},
+			// One row of playtime per player and game: this disc's time is added to the game's, or moves to it
+			{`UPDATE play_time SET seconds = seconds + coalesce((SELECT moved.seconds FROM play_time moved
+				WHERE moved.rom_id = ? AND moved.user_id = play_time.user_id), 0) WHERE rom_id = ?`, []any{each.id, representative}},
+			{`UPDATE OR IGNORE play_time SET rom_id = ? WHERE rom_id = ?`, []any{representative, each.id}},
+			{`DELETE FROM play_time WHERE rom_id = ?`, []any{each.id}},
 			{`UPDATE game_saves SET rom_id = ? WHERE rom_id = ?`, []any{representative, each.id}},
 			// A player has at most one favorite per game: one on another disc is dropped if the game already has one
 			{`DELETE FROM favorites WHERE rom_id = ? AND user_id IN (SELECT user_id FROM favorites WHERE rom_id = ?)`,

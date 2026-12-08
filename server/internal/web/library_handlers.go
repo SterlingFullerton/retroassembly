@@ -3,9 +3,11 @@ package web
 import (
 	"context"
 	"errors"
+	"math"
 	"net/http"
 	"os"
 	"path"
+	"strconv"
 
 	"retroassembly/server/internal/auth"
 	"retroassembly/server/internal/failure"
@@ -96,6 +98,45 @@ func (s *Server) addLaunchRecord(w http.ResponseWriter, r *http.Request, scope l
 		return
 	}
 	writeJSON(w, http.StatusOK, nil)
+}
+
+// POST /api/v1/play_time: seconds the player played a game, reported each minute while it runs and is in view
+func (s *Server) addPlayTime(w http.ResponseWriter, r *http.Request, scope library.Scope) {
+	values, ok := form(w, r, "rom", "seconds")
+	if !ok {
+		return
+	}
+	seconds, err := strconv.ParseFloat(values["seconds"], 64)
+	if err != nil || math.IsNaN(seconds) {
+		writeError(w, failure.New(http.StatusBadRequest, "seconds must be a number"))
+		return
+	}
+	if err := library.AddPlayTime(r.Context(), scope, values["rom"], seconds); err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, nil)
+}
+
+// GET /api/v1/users/{id}/stats: what an account has played. Anyone's own, as "current"; an admin's, anyone's
+func (s *Server) accountStats(w http.ResponseWriter, r *http.Request, scope library.Scope) {
+	userID := r.PathValue("id")
+	if userID == "current" {
+		userID = scope.User.ID
+	} else if userID != scope.User.ID && !scope.User.IsAdmin() {
+		writeError(w, failure.Forbidden)
+		return
+	}
+	stats, err := library.Stats(r.Context(), scope, userID)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	if err := s.withCovers(stats.StatsRoms()); err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, stats)
 }
 
 func (s *Server) removeLaunchRecords(w http.ResponseWriter, r *http.Request, scope library.Scope) {

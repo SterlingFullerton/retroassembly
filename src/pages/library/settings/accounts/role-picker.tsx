@@ -1,4 +1,4 @@
-import { RadioCards } from '@radix-ui/themes'
+import { RadioCards, Text } from '@radix-ui/themes'
 import { clsx } from 'clsx'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -44,10 +44,14 @@ export function RolePicker({
 
   return (
     <div>
-      <div className='mb-2 text-sm font-medium'>{t('auth.role')}</div>
-      {/* One grid: the role cards are its header row (their group adds no box of its own), and each permission a row */}
+      <Text as='div' className='mb-2 flex items-center gap-2' size='3' weight='bold'>
+        <span className='icon-[mdi--shield-account-outline]' />
+        {t('auth.role')}
+      </Text>
+      {/* One grid: the role cards are its header row (their group adds no box of its own), and each permission a row.
+          The corner says what the rows are */}
       <div className='grid grid-cols-[minmax(0,1fr)_repeat(3,auto)] items-center gap-x-1 text-sm sm:grid-cols-[minmax(0,1fr)_repeat(3,minmax(5.5rem,auto))]'>
-        <span />
+        <span className='text-xs text-(--gray-11)'>{t('auth.roleCan')}</span>
         <RadioCards.Root
           className='contents!'
           defaultValue={defaultValue}

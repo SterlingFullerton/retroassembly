@@ -269,6 +269,23 @@ export const launchRecordTable = sqliteTable(
   ],
 )
 
+// How long each account has played each game, in seconds, counted while the game runs and is in view. Kept apart from
+// the play history, which can be cleared: this is what the account's stats are made of
+export const playTimeTable = sqliteTable(
+  'play_time',
+  {
+    platform: text().notNull(),
+    romId: text().notNull(),
+    seconds: integer().notNull().default(0),
+    userId: text().notNull(),
+    ...baseSchema,
+  },
+  (table) => [
+    uniqueIndex('idx_play_time_user_rom').on(table.userId, table.romId),
+    index('idx_play_time_rom').on(table.romId),
+  ],
+)
+
 export const userPreferenceTable = sqliteTable(
   'user_preferences',
   {

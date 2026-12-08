@@ -390,18 +390,20 @@ func TestDeletingAnAccountRemovesWhatItKept(t *testing.T) {
 	player := api.register(t, "player")
 	other := api.register(t, "other")
 
-	// Each added a game to the library, and has a favorite, a play, a save state, a game save and settings of their own
+	// Each added a game to the library, and has a favorite, a play with its playtime, a save state, a game save and settings
+	// of their own
 	kept := other.addGame("kept.nes")
 	gone := player.addGame("gone.nes")
 	for user, game := range map[*apiUser]game{other: kept, player: gone} {
 		user.expect(http.StatusOK, user.json(http.MethodPost, "/api/v1/favorites", map[string]string{"romId": game.ID}))
 		user.expect(http.StatusOK, user.form(http.MethodPost, "/api/v1/launch_records", url.Values{"core": {"fceumm"}, "rom": {game.ID}}))
+		user.expect(http.StatusOK, user.form(http.MethodPost, "/api/v1/play_time", url.Values{"rom": {game.ID}, "seconds": {"60"}}))
 		user.expect(http.StatusOK, user.json(http.MethodPost, "/api/v1/preference", map[string]any{"ui": map[string]any{"language": "fr"}}))
 		user.expect(http.StatusOK, user.saveState(game.ID, "manual", ""))
 		user.expect(http.StatusOK, user.multipart(http.MethodPost, "/api/v1/game_saves", map[string]string{"core": "fceumm", "rom": game.ID},
 			map[string]uploadFile{"file": {content: []byte("a save"), name: "blob"}}))
 	}
-	tables := []string{"favorites", "launch_records", "user_preferences", "sessions", "states", "game_saves"}
+	tables := []string{"favorites", "launch_records", "play_time", "user_preferences", "sessions", "states", "game_saves"}
 	left := func(table, userID string) int {
 		return api.count(t, `SELECT count(*) FROM `+table+` WHERE user_id = ?`, userID)
 	}

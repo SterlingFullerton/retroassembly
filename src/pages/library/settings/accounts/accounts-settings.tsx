@@ -76,7 +76,7 @@ function AccountRow({
           t(roleNames[account.role] ?? roleNames.player)
         )}
       </span>
-      <span className='text-(--gray-11)'>
+      <span className='truncate text-(--gray-11)'>
         {account.lastActivityAt ? ago(account.lastActivityAt) : t('common.never')}
       </span>
     </button>
@@ -162,7 +162,7 @@ export function AccountsSettings() {
           ) : null}
           {/* A small table: its headings, then the rows, which scroll on their own under them; each row a button, its
               three parts lined up in the headings' columns */}
-          <div className='-mx-1 grid min-h-0 grid-cols-[minmax(0,1fr)_auto_auto] grid-rows-[auto_minmax(0,1fr)] gap-x-4 px-1'>
+          <div className='-mx-1 grid min-h-0 grid-cols-[minmax(0,1fr)_auto_6.5rem] grid-rows-[auto_minmax(0,1fr)] gap-x-4 px-1'>
             <div className='col-span-3 grid grid-cols-subgrid border-b border-(--gray-a5) px-2 pb-2 text-xs font-medium text-(--gray-11)'>
               <span>{t('auth.username')}</span>
               <span>{t('auth.role')}</span>

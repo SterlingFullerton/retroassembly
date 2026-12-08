@@ -35,6 +35,7 @@ export function LayoutHeader() {
     [routes.libraryConsoles]: t('nav.consoles'),
     [routes.libraryFavorites]: t('nav.favorites'),
     [routes.libraryHistory]: t('nav.history'),
+    [routes.libraryProfile]: t('profile.title'),
     [routes.libraryRoms]: t('common.games'),
   }
   const pageName = pathname.startsWith(routes.librarySettings)

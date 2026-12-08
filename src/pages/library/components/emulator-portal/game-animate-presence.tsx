@@ -3,7 +3,9 @@ import { isMatch } from 'es-toolkit/compat'
 import { AnimatePresence, motion, type TargetAndTransition, useReducedMotion } from 'motion/react'
 import { useEffect, useRef } from 'react'
 import { useSession } from '#@/pages/library/components/emulator-portal/emulator-session-provider.tsx'
-import { useLaunchButton } from '../../atoms.ts'
+import { useLaunchButton, useShowGameOverlayContent } from '../../atoms.ts'
+import { usePlayTime } from '../../hooks/use-play-time.ts'
+import { useRom } from '../../hooks/use-rom.ts'
 import { useAutosave } from './hooks/use-autosave.ts'
 import { useBlackBarsWhilePlaying } from './hooks/use-black-bars-while-playing.ts'
 import { useKeepGameSave } from './hooks/use-keep-game-save.ts'
@@ -26,6 +28,10 @@ export function GameAnimatePresence() {
     rect && !reducedMotion ? { height: rect.height, left: rect.left, top: rect.top, width: rect.width } : animateStyle
 
   useAutosave()
+  // Time counts while the game runs with its menu closed
+  const rom = useRom()
+  const [menuOpen] = useShowGameOverlayContent()
+  usePlayTime(launched ? rom.id : undefined, () => !menuOpen && emulator?.getStatus() === 'running')
   useBlackBarsWhilePlaying()
   useSaveOnHide()
   useKeepGameSave()

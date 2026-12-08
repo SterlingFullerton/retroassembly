@@ -25,6 +25,8 @@ export interface Invitation {
   title: string
   /** A console of a linked pair on the server, which has no snapshots */
   linked?: boolean
+  /** For a game on the server in this player's library, the game their play time is counted for */
+  playRom?: string
   /** For a game on the server, the place in it kept for this browser, which its answer is for */
   place?: string
   /** A game on the server that the player looking it up started, who can end it */

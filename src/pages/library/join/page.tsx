@@ -43,6 +43,7 @@ import { useGamepads } from '#@/pages/library/hooks/use-gamepads.ts'
 import { useKeyboardMapping } from '#@/pages/library/hooks/use-keyboard-mapping.ts'
 import { useNotice } from '#@/pages/library/hooks/use-notice.ts'
 import { usePerfOverlay } from '#@/pages/library/hooks/use-perf-overlay.ts'
+import { usePlayTime } from '#@/pages/library/hooks/use-play-time.ts'
 import { usePreference } from '#@/pages/library/hooks/use-preference.ts'
 import { useStreamStats } from '#@/pages/library/hooks/use-stream-stats.ts'
 import { useFollowTouchControls, useTouchControls } from '#@/pages/library/hooks/use-touch-controls.ts'
@@ -211,6 +212,8 @@ export default function JoinPage() {
   const [keypadOpen, setKeypadOpen] = useState(false)
   const joined = stage === 'connecting' || stage === 'playing'
   const playing = stage === 'playing'
+  // A game on the server counts toward each signed-in player's play time while it runs and their menu is closed
+  usePlayTime(playing && onNAS ? found?.invitation.playRom : undefined, () => !menuOpen && !nasNumbers?.paused)
 
   // For what outlives a render: the loop that sends the controller, and the listeners
   const latest = useRef({ menuOpen, onNAS, players: 0 })

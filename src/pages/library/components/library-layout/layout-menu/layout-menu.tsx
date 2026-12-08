@@ -18,7 +18,7 @@ const DeviceStorageDialog = lazy(async () => {
 })
 
 /**
- * The account's menu, opened from the user's initial: their account, joining a game, settings, device storage, about,
+ * The account's menu, opened from the user's initial: their profile, joining a game, settings, device storage, about,
  * theme and log out. `large` is a large initial: in the phone's red bar, like search beside it, and in the sidebar
  */
 export function LayoutMenu({ large = false }: Readonly<{ large?: boolean }>) {
@@ -42,8 +42,8 @@ export function LayoutMenu({ large = false }: Readonly<{ large?: boolean }>) {
     await navigate(getSettingsPath(), { state: linkState })
   }
 
-  async function handleClickAccount() {
-    await navigate(getSettingsPath('account'), { state: linkState })
+  async function handleClickProfile() {
+    await navigate(routes.libraryProfile)
   }
 
   // A guest's way in to a game someone is sharing: always here, where it's found on a phone as on a computer
@@ -89,14 +89,14 @@ export function LayoutMenu({ large = false }: Readonly<{ large?: boolean }>) {
           className='min-w-64'
           variant='solid'
         >
-          {/* Who's signed in, and the way to their account */}
-          <DropdownMenu.Item className='h-auto! gap-3! py-2!' onClick={handleClickAccount}>
+          {/* Who's signed in, and the way to their profile */}
+          <DropdownMenu.Item className='h-auto! gap-3! py-2!' onClick={handleClickProfile}>
             <span className='grid size-8 shrink-0 place-items-center rounded-full bg-(--accent-9) text-sm font-semibold text-white uppercase'>
               {username.trim().charAt(0) || <span className='icon-[mdi--account]' />}
             </span>
             <span className='flex min-w-0 flex-1 flex-col'>
               {username ? <span className='max-w-48 truncate font-semibold'>{username}</span> : null}
-              <span className={clsx({ 'text-xs opacity-70': username })}>{t('auth.accountSettings')}</span>
+              <span className={clsx({ 'text-xs opacity-70': username })}>{t('profile.view')}</span>
             </span>
             <span className='icon-[mdi--chevron-right] size-5 opacity-70' />
           </DropdownMenu.Item>

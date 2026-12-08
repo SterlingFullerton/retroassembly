@@ -403,6 +403,7 @@ func DeletedAccountsToFinish(ctx context.Context, database *sql.DB) ([]string, e
 			OR registration_ip IS NOT NULL OR registration_user_agent IS NOT NULL
 			OR id IN (SELECT user_id FROM states) OR id IN (SELECT user_id FROM game_saves)
 			OR id IN (SELECT user_id FROM favorites) OR id IN (SELECT user_id FROM launch_records)
+			OR id IN (SELECT user_id FROM play_time)
 			OR id IN (SELECT user_id FROM user_preferences) OR id IN (SELECT user_id FROM sessions))`,
 		db.StatusNormal, deletedUsernamePrefix+"%")
 	if err != nil {
