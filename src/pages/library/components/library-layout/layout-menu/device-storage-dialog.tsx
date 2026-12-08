@@ -104,7 +104,8 @@ export function DeviceStorageDialog({ onOpenChange, ...props }: Readonly<Dialog.
           {t('storage.title')}
         </Dialog.Title>
 
-        <div className='device-storage-scroll'>
+        {/* Room at the sides for the switch's focus ring, which the scrolling list would otherwise cut off */}
+        <div className='device-storage-scroll -mx-1 px-1'>
           <div className='mb-3 text-sm'>
             <StorageOptions onChange={() => mutate()} />
           </div>

@@ -42,7 +42,8 @@ export function AccountFormField({
             <IconButton
               onClick={handleClickIconButton}
               aria-label={textFieldType === 'password' ? t('auth.showPassword') : t('auth.hidePassword')}
-              size='1'
+              // Big enough to tap on a phone
+              size='2'
               title={textFieldType === 'password' ? t('auth.showPassword') : t('auth.hidePassword')}
               type='button'
               variant='ghost'

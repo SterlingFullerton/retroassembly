@@ -17,7 +17,8 @@ export function UploadDialog({ platform, toggleOpen }: Readonly<{ platform: Plat
   const maxFiles = limits.uploadAtOnce
   const maxRomCount = limits.games || Infinity
 
-  const { getRootProps, isDragActive } = useDropzone({ onDrop })
+  // Files are dropped on it with the mouse; the keyboard reaches Select files inside it instead, so it takes no focus
+  const { getRootProps, isDragActive } = useDropzone({ noKeyboard: true, onDrop })
   // The upload itself is kept by the library layout: it carries on, and shows its progress, if this dialog is closed
   const { reset, start, upload: current } = useUploads()
   const { failures, files, progress, successCount } = current
@@ -158,8 +159,8 @@ export function UploadDialog({ platform, toggleOpen }: Readonly<{ platform: Plat
         }[status]
       }
 
-      {/* Nothing stops an upload part way, so the X waits for it to finish */}
-      {status === 'loading' ? null : <DialogCloseButton onClick={status === 'done' ? handleClickDone : undefined} />}
+      {/* An upload carries on with the dialog closed (see above) */}
+      <DialogCloseButton onClick={status === 'done' ? handleClickDone : undefined} />
     </Dialog.Content>
   )
 }

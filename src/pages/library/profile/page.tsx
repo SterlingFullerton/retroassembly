@@ -65,8 +65,9 @@ export default function ProfilePage() {
         </Text>
       ) : null}
 
+      {/* One column on a phone, which a long game name can't widen: the name is cut short in its row instead */}
       {stats && played ? (
-        <div className='grid gap-6 lg:grid-cols-2'>
+        <div className='grid grid-cols-1 gap-6 lg:grid-cols-2'>
           {stats.mostPlayed.length > 0 ? (
             <section>
               <StatsHeading icon='icon-[mdi--trophy-outline]'>{t('accountStats.mostPlayed')}</StatsHeading>
