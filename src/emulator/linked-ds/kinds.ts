@@ -79,8 +79,9 @@ const kinds: Partial<Record<string, LinkedKind>> = {
   gbc: gameBoy,
   nds: {
     core: 'melondsds',
-    // A DS's wireless address is made from its console's nickname
-    coreOptions: { melonds_mac_address_mode: 'from-username' },
+    // A DS's wireless address is made from its console's nickname. No dot drawn on the touch screen under the pointer,
+    // which the player's own pointer already is (as on the server, see nas_games_handlers.go)
+    coreOptions: { melonds_mac_address_mode: 'from-username', melonds_show_cursor: 'disabled' },
     eager: false,
     maxConsoles: 4,
     noteI18nKey: 'gameButtons.playWithFriendsNote',
