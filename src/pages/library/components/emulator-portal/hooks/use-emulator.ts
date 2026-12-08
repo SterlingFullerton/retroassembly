@@ -45,6 +45,7 @@ import {
   readStoredGame,
 } from '#@/emulator/game-storage.ts'
 import { keepLastFrame } from '#@/emulator/keep-last-frame.ts'
+import { getSoloSaveKind } from '#@/emulator/linked-ds/kinds.ts'
 import {
   finishLinkedConsoles,
   getConsoleNickname,
@@ -335,6 +336,10 @@ export function useEmulatorSessionController({
   const linkedPlan = useLinkedPlan(rom.platform, withFriends)
   const { core: chosenCore } = preference.emulator.platform[rom.platform] || {}
   const core = linkedPlan ? linkedPlan.kind.core : chosenCore
+  // The emulator's build: a linked game's may be one of its own (see LinkedKind.files)
+  const coreFiles = linkedPlan?.kind.files ?? core
+  // melonDS DS played alone keeps its save as its linked games do, so the player's save is the same however they play
+  const soloSave = linkedPlan ? undefined : getSoloSaveKind(core)
   // How this emulator is started and run, from the console registry
   const {
     launch: launchProfile,
@@ -413,7 +418,21 @@ export function useEmulatorSessionController({
   const options: NostalgistOption = useMemo(
     () => ({
       bios,
-      core,
+      // A build of its own keeps the emulator's name, which Nostalgist finds the emulator in its script by
+      core:
+        coreFiles === core
+          ? core
+          : {
+              async js() {
+                const { js } = await getCoreFiles(coreFiles)
+                return js
+              },
+              name: core,
+              async wasm() {
+                const { wasm } = await getCoreFiles(coreFiles)
+                return wasm
+              },
+            },
       retroarchConfig: {
         ...defaultRetroarchConfig,
         // The keyboard, gamepad and on-screen gamepad, as this console's controller
@@ -471,6 +490,7 @@ export function useEmulatorSessionController({
       romObject,
       bios,
       core,
+      coreFiles,
       preference,
       emulatorGamepadMapping,
       gamepadId,
@@ -494,8 +514,8 @@ export function useEmulatorSessionController({
   const preparedState = state?.fileId && !multiDisc && !linkedPlan ? state.fileId : ''
   const linkedCount = linkedPlan?.count ?? 1
   const key = useMemo(
-    () => ['emulator', rom.id, core, shader, discFiles, biosFiles, preparedState, linkedCount],
-    [rom.id, core, shader, discFiles, biosFiles, preparedState, linkedCount],
+    () => ['emulator', rom.id, coreFiles, shader, discFiles, biosFiles, preparedState, linkedCount],
+    [rom.id, coreFiles, shader, discFiles, biosFiles, preparedState, linkedCount],
   )
   const preparedKey = unstable_serialize(key)
   const optionsRef = useRef(options)
@@ -636,11 +656,11 @@ export function useEmulatorSessionController({
   useEffect(
     () =>
       onCoreDownloadProgress((downloaded, loaded, total) => {
-        if (downloaded === core) {
+        if (downloaded === coreFiles) {
           report('emulator', { kind: 'emulator', loaded, total })
         }
       }),
-    [core, report],
+    [coreFiles, report],
   )
 
   // The game, for an emulator that reads it as it plays (PPSSPP): kept in the browser's storage where it can be, else
@@ -886,10 +906,11 @@ export function useEmulatorSessionController({
   async function getGameSave() {
     const known = knownGameSave.current
     // A linked game's save is its linked emulator's: the player's save with it, or their own emulator's made plain
-    // when that's newer (see emulator/linked-ds/own-save.ts)
-    if (linkedPlan) {
+    // when that's newer (see emulator/linked-ds/own-save.ts). So is melonDS DS's played alone
+    const sharedSave = linkedPlan?.kind.save ?? soloSave
+    if (sharedSave) {
       if (known.from !== linkedSaveFrom) {
-        const [error, found] = await attemptAsync(() => loadLinkedSave(rom.id, linkedPlan.kind.save, chosenCore))
+        const [error, found] = await attemptAsync(() => loadLinkedSave(rom.id, sharedSave, chosenCore))
         if (!found) {
           throw new DownloadError('files', error)
         }
@@ -925,7 +946,7 @@ export function useEmulatorSessionController({
     if (!emulator || !rom || !core || !isStarted(emulator.getStatus())) {
       return Promise.resolve()
     }
-    if (linkedPlan) {
+    if (linkedPlan || soloSave) {
       return keepLinkedGameSave(emulator)
     }
     const content = saveFolder ? readGameSaveFolder(emulator, saveFolder) : readGameSave(emulator)
@@ -938,14 +959,17 @@ export function useEmulatorSessionController({
     ).then(noop)
   }
 
-  /** Keeps a linked game's save, as its console's linked emulator's (see emulator/linked-ds/own-save.ts) */
+  /**
+   * Keeps a linked game's save, as its console's linked emulator's (see emulator/linked-ds/own-save.ts), and melonDS DS's
+   * played alone the same way
+   */
   function keepLinkedGameSave(running: Nostalgist) {
-    const content = readLinkedGameSave(running)
+    const content = linkedPlan ? readLinkedGameSave(running) : readGameSave(running)
     if (!content || isBlank(content) || isSame(content, knownGameSave.current.content)) {
       return Promise.resolve()
     }
     knownGameSave.current = { ...knownGameSave.current, content }
-    const kind = linkedPlan?.kind.save
+    const kind = linkedPlan?.kind.save ?? soloSave
     if (!kind) {
       return Promise.resolve()
     }
@@ -1211,7 +1235,7 @@ export function useEmulatorSessionController({
    */
   async function startLinked(host: Nostalgist, { count, friends, kind, origins }: NonNullable<typeof linkedPlan>) {
     const [coreFiles, game, ...biosFiles] = await Promise.all([
-      getCoreFiles(core),
+      getCoreFiles(kind.files ?? kind.core),
       downloadGame(rom.fileId, romFileName)(),
       ...bioses.map(({ fileId, fileName }) => download(`bios:${fileName}`, 'files', getFileUrl(fileId))()),
     ])

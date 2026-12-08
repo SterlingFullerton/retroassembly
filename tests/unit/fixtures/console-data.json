@@ -733,6 +733,7 @@
     "nds": {
       "name": "nds",
       "cores": [
+        "melondsds",
         "desmume2015",
         "desmume",
         "melonds"

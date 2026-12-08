@@ -169,6 +169,10 @@ export const defaultPreference: ResolvedPreference = {
         // Follow the mouse or finger position, instead of moving the stylus by the mouse's movement
         melonds_touch_mode: 'Touch',
       },
+      melondsds: {
+        // No dot drawn on the touch screen under the pointer, which the player's own pointer or finger already is
+        melonds_show_cursor: 'disabled',
+      },
       mgba: {
         mgba_gb_colors: 'DMG Green',
         mgba_skip_bios: 'ON',

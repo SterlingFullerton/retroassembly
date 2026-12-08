@@ -46,8 +46,9 @@ export const emulators = {
     saveFileType: 'sav',
     source: 'bundled',
   },
-  // Built for this fork, for DS games linked as by local wireless: every player's DS runs on the host's computer, one
-  // linked to the next through the page (see src/assets/cores/readme.md). Not offered for playing alone
+  // Built for this fork, the DS's emulator by default. Its linked games, played as by local wireless, run a build of its
+  // own: every player's DS on the host's computer, one linked to the next through the page (see
+  // src/assets/cores/readme.md). Its save is melonDS's, alone as linked (see emulator/linked-ds/kinds.ts)
   melondsds: {
     displayName: 'melonDS DS',
     launch: { audioLatency: 160, heavy: true },

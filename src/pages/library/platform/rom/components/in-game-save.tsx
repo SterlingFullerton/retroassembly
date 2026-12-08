@@ -8,6 +8,7 @@ import useSWR from 'swr'
 import useSWRMutation from 'swr/mutation'
 import { client, parseResponse } from '#@/api/client.ts'
 import { resolveConsole } from '#@/consoles/registry.ts'
+import { getSoloSaveKind } from '#@/emulator/linked-ds/kinds.ts'
 import { DialogRoot } from '#@/pages/library/components/dialog-root.tsx'
 import { useDate } from '#@/pages/library/hooks/use-date.ts'
 import { useLibraryRefresh } from '#@/pages/library/hooks/use-library-refresh.ts'
@@ -31,8 +32,12 @@ function useGameSaveUpload(rom: Rom, done: () => Promise<unknown>) {
   const { t } = useTranslation()
   const notify = useNotice()
   const { preference } = usePreference()
-  const core = preference.emulator.platform[rom.platform]?.core ?? ''
-  const { saveFileType, saveFolder } = resolveConsole(rom.platform, core)
+  const chosenCore = preference.emulator.platform[rom.platform]?.core ?? ''
+  const { saveFileType: ownType, saveFolder } = resolveConsole(rom.platform, chosenCore)
+  // melonDS DS keeps its save as melonDS's (see getSoloSaveKind)
+  const shared = getSoloSaveKind(chosenCore)
+  const core = shared?.core ?? chosenCore
+  const saveFileType = shared?.type ?? ownType
 
   return useSWRMutation('game_saves/upload', async () => {
     const file = await fileOpen({ extensions: saveFolder ? folderUploadExtensions : uploadExtensions })
@@ -119,7 +124,8 @@ function InGameSaveDialog({ rom }: Readonly<{ rom: Rom }>) {
   const refresh = useLibraryRefresh()
   const notify = useNotice()
   const ago = useAgo()
-  const core = preference.emulator.platform[rom.platform]?.core ?? ''
+  const chosenCore = preference.emulator.platform[rom.platform]?.core ?? ''
+  const core = getSoloSaveKind(chosenCore)?.core ?? chosenCore
   const { formatSavedAt } = useDate()
   const name = getRomGoodcodes(rom).rom
 

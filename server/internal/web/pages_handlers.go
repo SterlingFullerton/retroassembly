@@ -436,7 +436,7 @@ func (s *Server) romPageData(w http.ResponseWriter, r *http.Request, scope libra
 	// The game's own save, put back before it boots
 	var gameSave *library.GameSave
 	if core != "" {
-		gameSave, err = library.LatestGameSave(r.Context(), scope, core, romID)
+		gameSave, err = library.LatestGameSave(r.Context(), scope, gameSaveCore(core), romID)
 		if err != nil {
 			writeError(w, err)
 			return
@@ -564,7 +564,7 @@ func (s *Server) homePageData(w http.ResponseWriter, r *http.Request, scope libr
 		}
 		// The game's own save, put back before it boots
 		if core != "" {
-			save, err := library.LatestGameSave(ctx, scope, core, romID)
+			save, err := library.LatestGameSave(ctx, scope, gameSaveCore(core), romID)
 			if err != nil {
 				writeError(w, err)
 				return

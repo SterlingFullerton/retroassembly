@@ -467,6 +467,15 @@ const (
 // The DS emulators whose saves are DeSmuME's .dsv: melonDS's plain save, with a footer of DeSmuME's own
 var desmumeCores = map[string]bool{"desmume": true, "desmume2015": true}
 
+// gameSaveCore is the emulator whose saves a game played with `core` keeps: melonDS DS, played alone as well as
+// linked, keeps melonDS's, as its linked games do
+func gameSaveCore(core string) string {
+	if core == linkedCore {
+		return linkedSaveCore
+	}
+	return core
+}
+
 // errNotLinkable is a linked game asked for of a console that has no wireless to link
 var errNotLinkable = failure.Coded(http.StatusBadRequest, "server_not_linkable",
 	"Only DS games can be played with a friend on the server")
@@ -513,7 +522,11 @@ func (s *Server) startNASGame(w http.ResponseWriter, r *http.Request, scope libr
 		return
 	}
 	if linked {
-		core, saveType = linkedCore, ""
+		core = linkedCore
+	}
+	// melonDS DS is given the plain save, alone as linked
+	if core == linkedCore {
+		saveType = ""
 	}
 	if _, version, _ := s.nasInfo(r.Context()); !version.Speaks() ||
 		linked && !version.Can(nasgames.CapabilityLinked) {
@@ -585,7 +598,7 @@ func (s *Server) startNASGame(w http.ResponseWriter, r *http.Request, scope libr
 	}
 	// It starts with the player's latest save of the game with this emulator, made here or on the NAS
 	var save []byte
-	if linked {
+	if core == linkedCore {
 		save, err = s.linkedStartSave(ctx, scope, romID)
 	} else {
 		var latest *library.GameSave
@@ -623,6 +636,9 @@ func (s *Server) startNASGame(w http.ResponseWriter, r *http.Request, scope libr
 		SaveType: saveType, StartedBy: scope.User.ID,
 		Title: title,
 	}
+	if core == linkedCore {
+		start.KeepAsCore, start.KeepAsFileType = linkedSaveCore, linkedSaveType
+	}
 	if !linked {
 		game, err := s.nasGames.Start(ctx, start)
 		if err != nil {
@@ -635,7 +651,6 @@ func (s *Server) startNASGame(w http.ResponseWriter, r *http.Request, scope libr
 	for key, value := range linkedOptions {
 		start.Options[key] = value
 	}
-	start.KeepAsCore, start.KeepAsFileType = linkedSaveCore, linkedSaveType
 	linkedGames, err := s.nasGames.StartLinked(ctx, start)
 	if err != nil {
 		writeError(w, err)
@@ -674,26 +689,38 @@ func (s *Server) dsCore(ctx context.Context, scope library.Scope) string {
 	return core
 }
 
-// linkedStartSave is the save a player's console of a linked game starts from: their melonDS save, or their save with
-// a DeSmuME, the DS emulator in the browser, when that's newer, as the plain save inside it
+// linkedStartSave is the save melonDS DS starts a player's game from, linked or alone: their melonDS save, or their
+// save with a DeSmuME when that's newer, as the plain save inside it. The DeSmuME is the one they play DS games with
+// in the browser, or with melonDS DS chosen there, whichever DeSmuME's save is newest
 func (s *Server) linkedStartSave(ctx context.Context, scope library.Scope, rom string) ([]byte, error) {
 	latest, err := library.LatestGameSave(ctx, scope, linkedSaveCore, rom)
 	if err != nil {
 		return nil, err
 	}
-	if own := s.dsCore(ctx, scope); desmumeCores[own] {
-		theirs, err := library.LatestGameSave(ctx, scope, own, rom)
+	own := s.dsCore(ctx, scope)
+	likes := []string{}
+	if desmumeCores[own] {
+		likes = append(likes, own)
+	} else if own == linkedCore {
+		likes = append(likes, "desmume2015", "desmume")
+	}
+	var theirs *library.GameSave
+	for _, like := range likes {
+		save, err := library.LatestGameSave(ctx, scope, like, rom)
 		if err != nil {
 			return nil, err
 		}
-		if theirs != nil && (latest == nil || time.Time(theirs.CreatedAt).After(time.Time(latest.CreatedAt))) {
-			dsv, err := readNASStartSave(scope, theirs)
-			if err != nil {
-				return nil, err
-			}
-			if plain, ok := library.SaveFromDSV(dsv); ok {
-				return plain, nil
-			}
+		if save != nil && (theirs == nil || time.Time(save.CreatedAt).After(time.Time(theirs.CreatedAt))) {
+			theirs = save
+		}
+	}
+	if theirs != nil && (latest == nil || time.Time(theirs.CreatedAt).After(time.Time(latest.CreatedAt))) {
+		dsv, err := readNASStartSave(scope, theirs)
+		if err != nil {
+			return nil, err
+		}
+		if plain, ok := library.SaveFromDSV(dsv); ok {
+			return plain, nil
 		}
 	}
 	return readNASStartSave(scope, latest)

@@ -8,6 +8,11 @@ import { desmumeCores, dsvFromSave, linkedSaveCore, linkedSaveType, saveFromDsv 
 export interface LinkedKind {
   /** The emulator every console of the game runs, whatever the player's own for the console is */
   core: CoreName
+  /**
+   * The build of that emulator the consoles run, when it isn't the one played alone: melonDS DS's linked build, whose
+   * consoles can wait inside a frame for each other's packets, which makes every frame slower (see bundled-cores.ts)
+   */
+  files?: string
   /** What that emulator needs to be linked, besides each console's nickname */
   coreOptions: Record<string, string>
   /**
@@ -83,6 +88,7 @@ const kinds: Partial<Record<string, LinkedKind>> = {
     // which the player's own pointer already is (as on the server, see nas_games_handlers.go)
     coreOptions: { melonds_mac_address_mode: 'from-username', melonds_show_cursor: 'disabled' },
     eager: false,
+    files: 'melondsds_linked',
     maxConsoles: 4,
     noteI18nKey: 'gameButtons.playWithFriendsNote',
     onServer: true,
@@ -102,6 +108,14 @@ const kinds: Partial<Record<string, LinkedKind>> = {
 /** How games of console `platform` are linked, or none when they can't be */
 export function getLinkedKind(platform: string) {
   return kinds[platform]
+}
+
+/**
+ * How the save of a game played alone with emulator `core` is kept, when that's a linked emulator played alone too
+ * (melonDS DS): as its linked games' is, so the player's save is the same however they play
+ */
+export function getSoloSaveKind(core: string) {
+  return getLinkedKindOfCore(core)?.save
 }
 
 /** How the console whose linked games run emulator `core` is linked */

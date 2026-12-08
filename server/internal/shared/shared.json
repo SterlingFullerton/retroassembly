@@ -2443,6 +2443,9 @@
     "vba_next": {
       "vbanext_bios": ["enabled", "disabled"],
       "vbanext_rtc": ["auto", "enabled"]
+    },
+    "melondsds": {
+      "melonds_show_cursor": ["disabled"]
     }
   },
   "cores": [
@@ -2519,6 +2522,9 @@
         },
         "melonds": {
           "melonds_touch_mode": "Touch"
+        },
+        "melondsds": {
+          "melonds_show_cursor": "disabled"
         },
         "mgba": {
           "mgba_gb_colors": "DMG Green",
@@ -2623,7 +2629,7 @@
         },
         "nds": {
           "bioses": [],
-          "core": "desmume2015",
+          "core": "melondsds",
           "rewindEnabled": false,
           "shader": "inherit"
         },

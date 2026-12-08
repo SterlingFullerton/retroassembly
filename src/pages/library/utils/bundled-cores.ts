@@ -4,6 +4,7 @@ import desmume from '#@/assets/cores/desmume_libretro.zip?url'
 import gambattelink from '#@/assets/cores/gambattelink_libretro.zip?url'
 import melonds from '#@/assets/cores/melonds_libretro.zip?url'
 import melondsds from '#@/assets/cores/melondsds_libretro.zip?url'
+import melondsdsLinked from '#@/assets/cores/melondsds_linked_libretro.zip?url'
 import mupen64plusNext from '#@/assets/cores/mupen64plus_next_libretro.zip?url'
 import ppssppAssets from '#@/assets/cores/ppsspp_assets.zip?url'
 import ppsspp from '#@/assets/cores/ppsspp_libretro.zip?url'
@@ -19,6 +20,8 @@ export const bundledCoreUrls: Partial<Record<string, string>> = {
   gambattelink,
   melonds,
   melondsds,
+  // melonDS DS for linked games (see LinkedKind.files)
+  melondsds_linked: melondsdsLinked,
   mupen64plus_next: mupen64plusNext,
   ppsspp,
   prosystem,

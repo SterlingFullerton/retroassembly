@@ -114,6 +114,9 @@
             "melonds": {
               "melonds_touch_mode": "Touch"
             },
+            "melondsds": {
+              "melonds_show_cursor": "disabled"
+            },
             "mgba": {
               "mgba_gb_colors": "DMG Green",
               "mgba_skip_bios": "ON"
@@ -223,7 +226,7 @@
             },
             "nds": {
               "bioses": [],
-              "core": "desmume2015",
+              "core": "melondsds",
               "rewindEnabled": false,
               "shader": "inherit"
             },
@@ -410,6 +413,9 @@
             "melonds": {
               "melonds_touch_mode": "Touch"
             },
+            "melondsds": {
+              "melonds_show_cursor": "disabled"
+            },
             "mgba": {
               "mgba_gb_colors": "DMG Green",
               "mgba_skip_bios": "ON"
@@ -519,7 +525,7 @@
             },
             "nds": {
               "bioses": [],
-              "core": "desmume2015",
+              "core": "melondsds",
               "rewindEnabled": false,
               "shader": "inherit"
             },
@@ -710,6 +716,9 @@
             "melonds": {
               "melonds_touch_mode": "Touch"
             },
+            "melondsds": {
+              "melonds_show_cursor": "disabled"
+            },
             "mgba": {
               "mgba_gb_colors": "DMG Green",
               "mgba_skip_bios": "ON"
@@ -819,7 +828,7 @@
             },
             "nds": {
               "bioses": [],
-              "core": "desmume2015",
+              "core": "melondsds",
               "rewindEnabled": false,
               "shader": "inherit"
             },
@@ -1010,6 +1019,9 @@
             "melonds": {
               "melonds_touch_mode": "Touch"
             },
+            "melondsds": {
+              "melonds_show_cursor": "disabled"
+            },
             "mgba": {
               "mgba_gb_colors": "DMG Green",
               "mgba_skip_bios": "ON"
@@ -1119,7 +1131,7 @@
             },
             "nds": {
               "bioses": [],
-              "core": "desmume2015",
+              "core": "melondsds",
               "rewindEnabled": false,
               "shader": "inherit"
             },
@@ -1310,6 +1322,9 @@
             "melonds": {
               "melonds_touch_mode": "Touch"
             },
+            "melondsds": {
+              "melonds_show_cursor": "disabled"
+            },
             "mgba": {
               "mgba_gb_colors": "DMG Green",
               "mgba_skip_bios": "ON"
@@ -1419,7 +1434,7 @@
             },
             "nds": {
               "bioses": [],
-              "core": "desmume2015",
+              "core": "melondsds",
               "rewindEnabled": false,
               "shader": "inherit"
             },
@@ -1611,6 +1626,9 @@
             "melonds": {
               "melonds_touch_mode": "Touch"
             },
+            "melondsds": {
+              "melonds_show_cursor": "disabled"
+            },
             "mgba": {
               "mgba_gb_colors": "DMG Green",
               "mgba_skip_bios": "ON"
@@ -1720,7 +1738,7 @@
             },
             "nds": {
               "bioses": [],
-              "core": "desmume2015",
+              "core": "melondsds",
               "rewindEnabled": false,
               "shader": "inherit"
             },
@@ -1912,6 +1930,9 @@
             "melonds": {
               "melonds_touch_mode": "Touch"
             },
+            "melondsds": {
+              "melonds_show_cursor": "disabled"
+            },
             "mgba": {
               "mgba_gb_colors": "DMG Green",
               "mgba_skip_bios": "ON"
@@ -2021,7 +2042,7 @@
             },
             "nds": {
               "bioses": [],
-              "core": "desmume2015",
+              "core": "melondsds",
               "rewindEnabled": false,
               "shader": "inherit"
             },
@@ -2214,6 +2235,9 @@
             "melonds": {
               "melonds_touch_mode": "Touch"
             },
+            "melondsds": {
+              "melonds_show_cursor": "disabled"
+            },
             "mgba": {
               "mgba_gb_colors": "DMG Green",
               "mgba_skip_bios": "ON"
@@ -2323,7 +2347,7 @@
             },
             "nds": {
               "bioses": [],
-              "core": "desmume2015",
+              "core": "melondsds",
               "rewindEnabled": false,
               "shader": "inherit"
             },
@@ -2492,6 +2516,9 @@
             "melonds": {
               "melonds_touch_mode": "Touch"
             },
+            "melondsds": {
+              "melonds_show_cursor": "disabled"
+            },
             "mgba": {
               "mgba_gb_colors": "DMG Green",
               "mgba_skip_bios": "ON"
@@ -2601,7 +2628,7 @@
             },
             "nds": {
               "bioses": [],
-              "core": "desmume2015",
+              "core": "melondsds",
               "rewindEnabled": false,
               "shader": "inherit"
             },
@@ -2806,6 +2833,9 @@
             "melonds": {
               "melonds_touch_mode": "Touch"
             },
+            "melondsds": {
+              "melonds_show_cursor": "disabled"
+            },
             "mgba": {
               "mgba_gb_colors": "DMG Green",
               "mgba_skip_bios": "ON"
@@ -2915,7 +2945,7 @@
             },
             "nds": {
               "bioses": [],
-              "core": "desmume2015",
+              "core": "melondsds",
               "rewindEnabled": false,
               "shader": "inherit"
             },
@@ -3111,6 +3141,9 @@
             "melonds": {
               "melonds_touch_mode": "Touch"
             },
+            "melondsds": {
+              "melonds_show_cursor": "disabled"
+            },
             "mgba": {
               "mgba_gb_colors": "DMG Green",
               "mgba_skip_bios": "ON"
@@ -3220,7 +3253,7 @@
             },
             "nds": {
               "bioses": [],
-              "core": "desmume2015",
+              "core": "melondsds",
               "rewindEnabled": false,
               "shader": "inherit"
             },
@@ -3411,6 +3444,9 @@
             "melonds": {
               "melonds_touch_mode": "Touch"
             },
+            "melondsds": {
+              "melonds_show_cursor": "disabled"
+            },
             "mgba": {
               "mgba_gb_colors": "DMG Green",
               "mgba_skip_bios": "ON"
@@ -3520,7 +3556,7 @@
             },
             "nds": {
               "bioses": [],
-              "core": "desmume2015",
+              "core": "melondsds",
               "rewindEnabled": false,
               "shader": "inherit"
             },

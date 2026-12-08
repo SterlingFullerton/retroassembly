@@ -8,10 +8,12 @@ Each zip's fingerprint is in `SHA256SUMS`, which a unit test checks, so a rebuil
 game service (`nas-games`) builds melonDS for the server from the same commit with a copy of `melonds_libretro.patch`
 (`nas-games/patches/melonds.patch`); the same test checks that the two patches and commits match.
 
-melonDS DS is for linked DS games: every player's DS runs on the host's computer, each in a frame of its own, and the
-page passes their wireless packets between them. It's built by `scripts/build-melondsds-web.sh` in
-retroassembly-custom-cores, whose readme describes the bridge (`netpacket_start`, `Module.onNetpacket`,
-`Module.netpacketReceive`): with Asyncify and C++ exceptions, against RetroArch's own libretro-common.
+melonDS DS is the DS's emulator by default, and the one linked DS games run: every player's DS runs on the host's
+computer, each in a frame of its own, and the page passes their wireless packets between them. Both are built by
+`scripts/build-melondsds-web.sh` in retroassembly-custom-cores from one compile, with C++ exceptions, against
+RetroArch's own libretro-common: `melondsds_libretro.zip` plainly, for playing alone, and
+`melondsds_linked_libretro.zip` with Asyncify, which the bridge needs (`netpacket_start`, `Module.onNetpacket`,
+`Module.netpacketReceive`, described in that repo's readme) and which makes every frame slower.
 
 Gambatte with a link cable (`gambattelink`) is for linked Game Boy and Game Boy Color games: both players' Game Boys
 run on the host's computer, the second in a frame of its own, and the page passes the cable's bytes between them. It's
@@ -30,7 +32,7 @@ has it).
 | `desmume2015`      | Nintendo DS          | [libretro/desmume2015](https://github.com/libretro/desmume2015) 422b688, with its patches                                                                                                                             |
 | `gambattelink`     | Game Boy, linked     | [libretro/gambatte-libretro](https://github.com/libretro/gambatte-libretro) b14881d, with `gambattelink_libretro.patch`, `gambattelink_libretro.retroarch.patch` and `desmume2015_libretro.retroarch.patch`           |
 | `melonds`          | Nintendo DS          | [libretro/melonDS](https://github.com/libretro/melonDS) 4081e83, with `melonds_libretro.patch` and `desmume2015_libretro.retroarch.patch`                                                                             |
-| `melondsds`        | Nintendo DS, linked  | [JesseTG/melonds-ds](https://github.com/JesseTG/melonds-ds) f394adb, with `melondsds_libretro.patch`, `melondsds_libretro.web.patch`, `melondsds_libretro.retroarch.patch` and `desmume2015_libretro.retroarch.patch` |
+| `melondsds`        | Nintendo DS          | [JesseTG/melonds-ds](https://github.com/JesseTG/melonds-ds) f394adb, with `melondsds_libretro.patch`, `melondsds_libretro.web.patch`, `melondsds_libretro.retroarch.patch` and `desmume2015_libretro.retroarch.patch` |
 | `ppsspp`           | PlayStation Portable | EmulatorJS's copy of PPSSPP fa917eb, with its patches; `ppsspp_assets.zip` holds its fonts and dialog graphics                                                                                                        |
 
 The emulators for every other console are RetroArch's official ones, packed from libretro's build server by
