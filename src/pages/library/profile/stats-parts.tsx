@@ -1,5 +1,6 @@
 import { Skeleton, Text } from '@radix-ui/themes'
 import { clsx } from 'clsx'
+import { sumBy } from 'es-toolkit'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { generatePath, Link } from 'react-router'
@@ -75,7 +76,7 @@ export function Groups({
   name,
 }: Readonly<{ groups: PlayedGroup[]; limit?: number; name: (group: PlayedGroup) => string }>) {
   const { i18n, t } = useTranslation()
-  const byTime = groups.reduce((sum, { seconds }) => sum + seconds, 0) >= 3600
+  const byTime = sumBy(groups, ({ seconds }) => seconds) >= 3600
   function measure(group: PlayedGroup) {
     return byTime ? group.seconds : group.launches
   }
