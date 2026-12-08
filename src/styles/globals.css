@@ -616,8 +616,9 @@ video,
 }
 
 /* A die-cut sticker: a white edge round the picture's own shape, lifted off the red by a soft shadow. Each drop-shadow
-   draws round the one before it, so four 1px ones make an even edge */
+   draws round the one before it, so four 1px ones make an even edge. The picture's colours are lifted first, so it
+   doesn't wash out against the white; the edge, drawn after, stays white */
 .sticker {
-  filter: drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff)
-    drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.35));
+  filter: saturate(1.35) contrast(1.1) drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff)
+    drop-shadow(0 -1px 0 #fff) drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.35));
 }
