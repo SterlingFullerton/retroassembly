@@ -113,7 +113,7 @@ Emulation is powered by [Nostalgist.js](https://nostalgist.js.org/) and RetroArc
 | Neo Geo Pocket                          | `mednafen_ngp`                                     |
 | Neo Geo Pocket Color                    | `mednafen_ngp`                                     |
 | NES / Family Computer                   | `fceumm`, `nestopia`, `quicknes`                   |
-| Nintendo DS                             | `desmume2015`, `desmume`, `melonds`                |
+| Nintendo DS                             | `melondsds`, `desmume2015`, `desmume`, `melonds`   |
 | PC Engine (TurboGrafx 16)               | `mednafen_pce_fast`                                |
 | PlayStation                             | `pcsx_rearmed`                                     |
 | PlayStation Portable                    | `ppsspp`                                           |
