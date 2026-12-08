@@ -35,7 +35,7 @@ export function SidebarLinks({ part }: Readonly<{ part: 'pinned' | 'rest' }>) {
                   <SidebarLink active={isActive(to)} title={text} to={withSearch(to, query)}>
                     {iconClass ? <span className={clsx('size-5 p-0.5', iconClass)} /> : null}
 
-                    {iconUrl ? <img alt={text} className='sticker block size-6' src={iconUrl} /> : null}
+                    {iconUrl ? <img alt={text} className='sticker -mx-0.5 block size-6' src={iconUrl} /> : null}
 
                     <span className={clsx('truncate', { 'opacity-90 group-hover:opacity-100': !isActive(to) })}>
                       {text}

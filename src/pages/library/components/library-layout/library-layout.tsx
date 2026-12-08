@@ -63,8 +63,8 @@ export default function LibraryLayout({ children }: Readonly<PropsWithChildren>)
         <LayoutHeader />
 
         <SidebarContainer>
-          {/* The menu sits beside the logo, large and one press up from search */}
-          <div className='flex items-center justify-between pr-1 pb-4 pl-4' data-sn-section=''>
+          {/* The menu sits beside the logo, large and one press up from search. The logo's middle lines up with the icons below */}
+          <div className='flex items-center justify-between pr-1 pb-4 pl-0.5' data-sn-section=''>
             <Link
               className='-m-1 flex items-center gap-2 rounded p-1 font-bold transition-opacity hover:opacity-80'
               data-sn-skip=''
