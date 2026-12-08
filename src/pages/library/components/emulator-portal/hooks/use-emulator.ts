@@ -1363,6 +1363,7 @@ export function useEmulatorSessionController({
     return await prepare()
   }
 
+  // oxlint-disable-next-line react/invariant -- internal Oxc React Compiler crash (PruneHoistedContexts) on this declaration, not a fault of the code; the hook runs unoptimized either way; report upstream: https://github.com/oxc-project/oxc/issues/new/choose
   async function toggleGameFullscreen() {
     await toggleFullscreen()
     setIsFullscreen(inFullscreen())

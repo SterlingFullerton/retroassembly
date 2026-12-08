@@ -1,4 +1,4 @@
-import { noop } from 'es-toolkit'
+import { attemptAsync } from 'es-toolkit'
 import type { Nostalgist } from 'nostalgist'
 import type { HostOptions, SharedPause } from '../play-together.ts'
 // eslint-disable-next-line import/default -- Vite's address of the built script, not the module's own export
@@ -284,7 +284,8 @@ export function startLinkedConsoles({
       starting.set(id, { reject, resolve })
     })
     // Waited for by whoever started it; a console shut down before it started has nothing more to say
-    started.catch(noop)
+    // oxlint-disable-next-line typescript/no-floating-promises -- the attempt swallows the rejection of a console nobody is left to await
+    attemptAsync(() => started)
     frames.set(id, { element, origin, ports: [], preview, started })
     container.append(preview)
     return started
