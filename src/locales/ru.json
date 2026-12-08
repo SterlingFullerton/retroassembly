@@ -739,6 +739,8 @@
   "game.media.cover": "Обложка",
   "game.media.previous": "Предыдущий",
   "game.media.next": "Следующий",
+  "game.media.leaveVideo": "Выйти из видео",
+  "game.media.previousNext": "Назад / Далее",
   "storage.title": "Хранилище устройства",
   "storage.used": "Занято {{used}} из {{limit}}",
   "storage.available": "Доступно {{size}}",

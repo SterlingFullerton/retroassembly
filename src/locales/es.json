@@ -715,6 +715,8 @@
   "game.media.cover": "Portada",
   "game.media.previous": "Anterior",
   "game.media.next": "Siguiente",
+  "game.media.leaveVideo": "Salir del vídeo",
+  "game.media.previousNext": "Anterior / Siguiente",
   "storage.title": "Almacenamiento del dispositivo",
   "storage.used": "{{used}} de {{limit}} usados",
   "storage.available": "{{size}} disponibles",

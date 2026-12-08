@@ -707,6 +707,8 @@
   "game.media.cover": "表紙",
   "game.media.previous": "前へ",
   "game.media.next": "次へ",
+  "game.media.leaveVideo": "動画から出る",
+  "game.media.previousNext": "前へ / 次へ",
   "storage.title": "デバイスのストレージ",
   "storage.used": "{{limit}} 中 {{used}} 使用",
   "storage.available": "空き容量 {{size}}",

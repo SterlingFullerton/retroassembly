@@ -715,6 +715,8 @@
   "game.media.cover": "Cover",
   "game.media.previous": "Vorheriges",
   "game.media.next": "Nächstes",
+  "game.media.leaveVideo": "Video verlassen",
+  "game.media.previousNext": "Zurück / Weiter",
   "storage.title": "Gerätespeicher",
   "storage.used": "{{used}} von {{limit}} belegt",
   "storage.available": "{{size}} verfügbar",

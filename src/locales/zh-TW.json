@@ -707,6 +707,8 @@
   "game.media.cover": "封面",
   "game.media.previous": "上一個",
   "game.media.next": "下一個",
+  "game.media.leaveVideo": "離開影片",
+  "game.media.previousNext": "上一個 / 下一個",
   "storage.title": "裝置儲存空間",
   "storage.used": "已用 {{used}}，共 {{limit}}",
   "storage.available": "可用 {{size}}",

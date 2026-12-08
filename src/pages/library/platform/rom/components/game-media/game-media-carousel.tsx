@@ -4,6 +4,7 @@ import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState }
 import { useTranslation } from 'react-i18next'
 import { RadixThemePortal } from '#@/pages/components/radix-theme-portal.tsx'
 import { CarouselSlide } from './carousel-slide.tsx'
+import { MediaViewerKeys, mediaViewerKeysHeight, useMediaViewerKeysShown } from './media-viewer-keys.tsx'
 
 export interface MediaItem {
   type: 'cbz' | 'file' | 'image' | 'pdf' | 'video' | 'youtube'
@@ -55,6 +56,8 @@ export function GameMediaCarousel({
   const currentIndexRef = useRef(currentIndex)
   const videoRefs = useMemo(() => new Map<number, HTMLVideoElement>(), [])
   const youtubeRefs = useMemo(() => new Map<number, HTMLIFrameElement>(), [])
+  const viewerRef = useRef<HTMLDivElement>(null)
+  const keysShown = useMediaViewerKeysShown()
 
   const onEmblaSelect = useCallback(() => {
     if (!emblaApi) {
@@ -134,6 +137,18 @@ export function GameMediaCarousel({
       { capture: true, signal: abortController.signal },
     )
 
+    // Leaving an embedded video with Shift+Tab, the browser moves the focus to what comes before it on the page, behind the
+    // viewer; it goes to the viewer's Close button instead
+    document.addEventListener(
+      'focusin',
+      (event) => {
+        if (event.target instanceof Node && viewerRef.current && !viewerRef.current.contains(event.target)) {
+          closeRef.current?.focus({ preventScroll: true })
+        }
+      },
+      { signal: abortController.signal },
+    )
+
     document.body.style.overflow = 'hidden'
     requestAnimationFrame(() => closeRef.current?.focus({ preventScroll: true }))
 
@@ -157,8 +172,9 @@ export function GameMediaCarousel({
     const width = Math.round(originRect.width)
     const height = Math.round(originRect.height)
     return {
+      // Clear of the bar of keys, when it shows
       animate: {
-        height: Math.round(window.innerHeight * 0.9),
+        height: Math.round(window.innerHeight * 0.9) - (keysShown ? mediaViewerKeysHeight : 0),
         left: Math.round(window.innerWidth * 0.05),
         top: Math.round(window.innerHeight * 0.05),
         width: Math.round(window.innerWidth * 0.9),
@@ -166,7 +182,7 @@ export function GameMediaCarousel({
       exit: { height, left, top, width },
       initial: { height, left, top, width },
     }
-  }, [originRect])
+  }, [originRect, keysShown])
 
   return (
     <RadixThemePortal>
@@ -179,6 +195,7 @@ export function GameMediaCarousel({
             exit={{ opacity: 1 }}
             key='viewer'
             onKeyDown={keepTabInside}
+            ref={viewerRef}
             // eslint-disable-next-line jsx-a11y/prefer-tag-over-role -- a <dialog> would sit above the viewer's own animation
             role='dialog'
           >
@@ -250,6 +267,7 @@ export function GameMediaCarousel({
             >
               <span className='icon-[mdi--close] block size-6' />
             </motion.button>
+            {keysShown ? <MediaViewerKeys container={viewerRef} several={items.length > 1} /> : null}
           </motion.div>
         ) : null}
       </AnimatePresence>

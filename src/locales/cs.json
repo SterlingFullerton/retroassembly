@@ -735,6 +735,8 @@
   "game.media.cover": "Obálka",
   "game.media.previous": "Předchozí",
   "game.media.next": "Další",
+  "game.media.leaveVideo": "Opustit video",
+  "game.media.previousNext": "Předchozí / Další",
   "storage.title": "Úložiště zařízení",
   "storage.used": "Využito {{used}} z {{limit}}",
   "storage.available": "Volné: {{size}}",

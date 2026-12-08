@@ -715,6 +715,8 @@
   "game.media.cover": "Copertina",
   "game.media.previous": "Precedente",
   "game.media.next": "Successivo",
+  "game.media.leaveVideo": "Esci dal video",
+  "game.media.previousNext": "Precedente / Successivo",
   "storage.title": "Memoria del dispositivo",
   "storage.used": "{{used}} di {{limit}} usati",
   "storage.available": "{{size}} disponibili",
