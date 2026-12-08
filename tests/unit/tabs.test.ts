@@ -2,11 +2,14 @@ import assert from 'node:assert/strict'
 import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { it } from 'node:test'
+import { fileURLToPath } from 'node:url'
 
 // Radix's own tabs open when focused, which here means under a passing mouse. The app's (src/pages/components/tabs.tsx)
 // open only when pressed, so nothing else may take Tabs from Radix
 
-const source = new URL('../../src/', import.meta.url).pathname
+// fileURLToPath, not the URL's pathname: on Windows the pathname leads with a slash before the drive letter, and
+// reading it back turns into a doubled path
+const source = fileURLToPath(new URL('../../src/', import.meta.url))
 const wrapper = path.join(source, 'pages/components/tabs.tsx')
 
 async function sourceFiles() {
