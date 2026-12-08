@@ -544,9 +544,9 @@ a.pending:focus {
     min-height: 0;
     overflow-y: auto;
   }
-  .settings-dialog .settings-close,
-  .device-storage-dialog .settings-close,
-  .edit-game-dialog .settings-close {
+  .settings-dialog .dialog-close,
+  .device-storage-dialog .dialog-close,
+  .edit-game-dialog .dialog-close {
     top: max(var(--space-4), env(safe-area-inset-top));
     right: max(var(--space-4), env(safe-area-inset-right));
   }

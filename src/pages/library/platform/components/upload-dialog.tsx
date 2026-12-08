@@ -6,6 +6,7 @@ import { useDropzone } from 'react-dropzone'
 import { useTranslation } from 'react-i18next'
 import { platformMap, type PlatformName } from '#@/constants/platform.ts'
 import { useGlobalLoaderData } from '#@/pages/hooks/use-global-loader-data.ts'
+import { DialogCloseButton } from '#@/pages/library/components/dialog-close-button.tsx'
 import { useUploads } from '../../hooks/use-uploads.ts'
 import { UploadInstruction } from './upload-instruction.tsx'
 import { UploadProgress } from './upload-progress.tsx'
@@ -113,15 +114,6 @@ export function UploadDialog({ platform, toggleOpen }: Readonly<{ platform: Plat
                   </>
                 )}
               </div>
-
-              <div className='mt-4 flex justify-end'>
-                <Dialog.Close>
-                  <Button variant='soft'>
-                    <span className='icon-[mdi--close]' />
-                    {t('common.cancel')}
-                  </Button>
-                </Dialog.Close>
-              </div>
             </>
           ),
 
@@ -165,6 +157,9 @@ export function UploadDialog({ platform, toggleOpen }: Readonly<{ platform: Plat
           ),
         }[status]
       }
+
+      {/* Nothing stops an upload part way, so the X waits for it to finish */}
+      {status === 'loading' ? null : <DialogCloseButton onClick={status === 'done' ? handleClickDone : undefined} />}
     </Dialog.Content>
   )
 }

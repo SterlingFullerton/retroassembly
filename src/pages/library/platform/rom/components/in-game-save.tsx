@@ -9,6 +9,7 @@ import useSWRMutation from 'swr/mutation'
 import { client, parseResponse } from '#@/api/client.ts'
 import { resolveConsole } from '#@/consoles/registry.ts'
 import { getSoloSaveKind } from '#@/emulator/linked-ds/kinds.ts'
+import { DialogCloseButton } from '#@/pages/library/components/dialog-close-button.tsx'
 import { DialogRoot } from '#@/pages/library/components/dialog-root.tsx'
 import { useDate } from '#@/pages/library/hooks/use-date.ts'
 import { useLibraryRefresh } from '#@/pages/library/hooks/use-library-refresh.ts'
@@ -214,15 +215,14 @@ function InGameSaveDialog({ rom }: Readonly<{ rom: Rom }>) {
         </div>
       )}
 
-      <div className='mt-4 flex justify-between'>
+      <div className='mt-4 flex'>
         <Button loading={isUploading} onClick={() => upload()} variant='soft'>
           <span className='icon-[mdi--upload]' />
           {t('common.upload')}
         </Button>
-        <Dialog.Close>
-          <Button variant='soft'>{t('common.close')}</Button>
-        </Dialog.Close>
       </div>
+
+      <DialogCloseButton />
     </Dialog.Content>
   )
 }

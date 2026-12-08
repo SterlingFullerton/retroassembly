@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import useSWRMutation from 'swr/mutation'
 import { client, type InferRequestType } from '#@/api/client.ts'
 import { usePristine } from '#@/pages/library/atoms.ts'
+import { DialogCloseButton } from '#@/pages/library/components/dialog-close-button.tsx'
 import { DialogRoot } from '#@/pages/library/components/dialog-root.tsx'
 import { useLibraryRefresh } from '#@/pages/library/hooks/use-library-refresh.ts'
 import { usePermissions } from '#@/pages/library/hooks/use-permissions.ts'
@@ -131,13 +132,7 @@ export function GameInfoDialog() {
           </Button>
         </div>
 
-        <div className='settings-close absolute top-6 right-6'>
-          <Dialog.Close>
-            <Button aria-label={t('common.close')} type='button' variant='ghost'>
-              <span className='icon-[mdi--close] size-5' />
-            </Button>
-          </Dialog.Close>
-        </div>
+        <DialogCloseButton />
       </Dialog.Content>
     </DialogRoot>
   )

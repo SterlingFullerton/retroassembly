@@ -1,4 +1,4 @@
-import { Button, Dialog, IconButton } from '@radix-ui/themes'
+import { Dialog, IconButton } from '@radix-ui/themes'
 import { clsx } from 'clsx'
 import { DateTime } from 'luxon'
 import { type MouseEvent, useState } from 'react'
@@ -7,6 +7,7 @@ import { useLoaderData } from 'react-router'
 import useSWRMutation from 'swr/mutation'
 import { client } from '#@/api/client.ts'
 import { ConfirmDialog } from '#@/pages/library/components/confirm-dialog.tsx'
+import { DialogCloseButton } from '#@/pages/library/components/dialog-close-button.tsx'
 import { DialogRoot } from '#@/pages/library/components/dialog-root.tsx'
 import { useLibraryRefresh } from '#@/pages/library/hooks/use-library-refresh.ts'
 import { useNotice } from '#@/pages/library/hooks/use-notice.ts'
@@ -144,11 +145,7 @@ function SeeAllSnapshots({ disabled, onPick }: Readonly<{ disabled: boolean; onP
             <SnapshotCard disabled={disabled} key={snapshot.id} onPick={pick} snapshot={snapshot} />
           ))}
         </div>
-        <div className='mt-4 flex justify-end'>
-          <Dialog.Close>
-            <Button variant='soft'>{t('common.close')}</Button>
-          </Dialog.Close>
-        </div>
+        <DialogCloseButton />
       </Dialog.Content>
     </DialogRoot>
   )

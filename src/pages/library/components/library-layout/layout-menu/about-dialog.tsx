@@ -1,7 +1,8 @@
-import { Button, Dialog, VisuallyHidden } from '@radix-ui/themes'
+import { Dialog, VisuallyHidden } from '@radix-ui/themes'
 import { useTranslation } from 'react-i18next'
 import { metadata } from '#@/constants/metadata.ts'
 import { Logo } from '#@/pages/components/logo.tsx'
+import { DialogCloseButton } from '#@/pages/library/components/dialog-close-button.tsx'
 import { DialogRoot } from '../../dialog-root.tsx'
 
 export function AboutDialog({ onOpenChange, ...props }: Readonly<Dialog.RootProps>) {
@@ -33,13 +34,7 @@ export function AboutDialog({ onOpenChange, ...props }: Readonly<Dialog.RootProp
           </div>
         </div>
 
-        <div className='absolute top-6 right-6'>
-          <Dialog.Close>
-            <Button aria-label={t('common.close')} title={t('common.close')} variant='ghost'>
-              <span className='icon-[mdi--close] size-5' />
-            </Button>
-          </Dialog.Close>
-        </div>
+        <DialogCloseButton />
       </Dialog.Content>
     </DialogRoot>
   )

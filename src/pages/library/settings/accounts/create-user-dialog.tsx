@@ -6,6 +6,7 @@ import { client, parseResponse } from '#@/api/client.ts'
 import { minPasswordLength, usernameRule } from '#@/constants/auth.ts'
 import { AccountFormField } from '#@/pages/components/account-form-field.tsx'
 import { useGlobalLoaderData } from '#@/pages/hooks/use-global-loader-data.ts'
+import { DialogCloseButton } from '#@/pages/library/components/dialog-close-button.tsx'
 import { RolePicker } from './role-picker.tsx'
 
 interface CreateUserDialogProps {
@@ -125,6 +126,7 @@ export function CreateUserDialog({ onOpenChange, onSuccess, open }: Readonly<Cre
             </Button>
           </div>
         </form>
+        <DialogCloseButton disabled={isMutating} />
       </Dialog.Content>
     </Dialog.Root>
   )

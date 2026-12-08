@@ -11,6 +11,7 @@ import {
   removeStoredGame,
   type StoredGame,
 } from '#@/emulator/game-storage.ts'
+import { DialogCloseButton } from '#@/pages/library/components/dialog-close-button.tsx'
 import { formatBytes } from '#@/utils/client/format-bytes.ts'
 import { getPlatformIcon, getRomGoodcodes } from '#@/utils/client/library.ts'
 import { DialogRoot } from '../../dialog-root.tsx'
@@ -177,13 +178,7 @@ export function DeviceStorageDialog({ onOpenChange, ...props }: Readonly<Dialog.
           ) : null}
         </div>
 
-        <div className='settings-close absolute top-6 right-6'>
-          <Dialog.Close>
-            <Button aria-label={t('common.close')} type='button' variant='ghost'>
-              <span className='icon-[mdi--close] size-5' />
-            </Button>
-          </Dialog.Close>
-        </div>
+        <DialogCloseButton />
       </Dialog.Content>
     </DialogRoot>
   )
