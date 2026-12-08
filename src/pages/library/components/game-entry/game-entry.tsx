@@ -86,18 +86,24 @@ export function GameEntry({ label, rom }: Readonly<{ label?: GameEntryLabel; rom
           </>
         )}
       </NavigatableLink>
-      <div className='flex min-h-8 min-w-0 items-center gap-1.5 text-xs text-(--gray-11) lg:px-1'>
-        <GamePlatform iconOnly={Boolean(label)} platform={rom.platform} />
-        {labels.map(({ icon, text, title }) => (
-          <span
-            className='flex shrink-0 items-center gap-0.5 rounded border border-(--gray-6) px-1.5 text-[11px] leading-4'
-            key={text}
-            title={title}
-          >
-            {icon ? <span className={clsx('size-3', icon)} /> : null}
-            {text}
-          </span>
-        ))}
+      {/* On a narrow card with labels, the console shows by its icon alone (its name on hover), so a label never covers
+          or cuts it; labels that still don't fit go on to a second line */}
+      <div className='@container flex min-h-8 min-w-0 items-center gap-1.5 text-xs text-(--gray-11) lg:px-1'>
+        <GamePlatform iconOnly={Boolean(label)} nameWhenNarrow={labels.length === 0} platform={rom.platform} />
+        {labels.length > 0 ? (
+          <div className='flex min-w-0 flex-wrap gap-1'>
+            {labels.map(({ icon, text, title }) => (
+              <span
+                className='flex max-w-full items-center gap-0.5 rounded border border-(--gray-6) px-1.5 text-[11px] leading-4'
+                key={text}
+                title={title ?? text}
+              >
+                {icon ? <span className={clsx('size-3 shrink-0', icon)} /> : null}
+                <span className='truncate'>{text}</span>
+              </span>
+            ))}
+          </div>
+        ) : null}
         {/* The heart, then the menu where the player has one, at the end of the line */}
         <div className='-mr-1.5 ml-auto flex shrink-0 items-center'>
           <FavoriteButton rom={rom} variant='entry' />
