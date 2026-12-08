@@ -203,21 +203,6 @@ html {
   }
 }
 
-/* Chromium was slow to clear the window's bar when a page that scrolls gave way to one that doesn't: the bar stayed
-   until something else repainted that edge. The window keeps its bar on every page, and it draws nothing where there
-   is nothing to scroll. On the body, so that a dialog's scroll lock (overflow: hidden on the body) still wins */
-@media (hover: hover) {
-  @supports selector(::-webkit-scrollbar) {
-    body {
-      overflow-y: scroll;
-    }
-
-    ::-webkit-scrollbar-track:disabled {
-      background-image: none !important;
-    }
-  }
-}
-
 body {
   --scrollbar-thumb: rgb(255 255 255 / 0.95);
   --scrollbar-dot: rgb(255 255 255 / 0.45);

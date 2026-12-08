@@ -69,6 +69,8 @@ function createBar() {
 
   let target: HTMLElement | undefined
   let drag: Drag | undefined
+  // A page change can take away what the bar scrolls, or leave it nothing to scroll, with no move of the pointer
+  const resized = new ResizeObserver(() => measure())
 
   function scrollTo(position: number) {
     if (!target) {
@@ -83,7 +85,8 @@ function createBar() {
 
   /** Places the bar and its line, and returns how far what it scrolls moves for each pixel the line moves */
   function measure() {
-    if (!target?.isConnected) {
+    if (!target?.isConnected || !canScroll(target)) {
+      hide()
       return 0
     }
     const { client, position, rect, total, vertical } = getMetrics(target)
@@ -113,13 +116,15 @@ function createBar() {
     }
     if (element !== target) {
       target = element
+      resized.disconnect()
+      resized.observe(element)
       // The window's bar takes the body's colours, as Chromium's does
       const style = getComputedStyle(isWindow(element) ? document.body : element)
       track.style.setProperty('--scrollbar-thumb', style.getPropertyValue('--scrollbar-thumb'))
       track.style.setProperty('--scrollbar-dot', style.getPropertyValue('--scrollbar-dot'))
     }
-    measure()
     track.dataset.shown = ''
+    measure()
   }
 
   function hide() {
@@ -127,6 +132,7 @@ function createBar() {
       return
     }
     target = undefined
+    resized.disconnect()
     delete track.dataset.shown
   }
 
