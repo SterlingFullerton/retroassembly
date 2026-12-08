@@ -195,6 +195,14 @@ html {
   scrollbar-gutter: stable;
 }
 
+/* With a trackpad, scrolling past the top or bottom stretched the page and its bar along with it; the page stops at
+   its ends instead. Touch screens keep their pull-to-refresh */
+@media (hover: hover) {
+  html {
+    overscroll-behavior-y: none;
+  }
+}
+
 body {
   --scrollbar-thumb: rgb(255 255 255 / 0.95);
   --scrollbar-dot: rgb(255 255 255 / 0.45);
