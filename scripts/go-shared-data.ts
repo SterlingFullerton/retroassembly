@@ -2,8 +2,10 @@
 // is built into the Go server. Run it after changing the consoles or emulators:
 //   node scripts/go-shared-data.ts
 // tests/unit/go-shared-data.test.ts fails when the file is out of date
+import { spawnSync } from 'node:child_process'
 import { writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { getCompanyLogoUrls } from '#@/consoles/artwork.ts'
 import { shadersRepository } from '#@/consoles/assets.ts'
 import { emulators } from '#@/consoles/emulators.ts'
@@ -165,5 +167,13 @@ export function formatGoSharedData() {
 
 if (import.meta.main) {
   await writeFile(goSharedDataPath, formatGoSharedData())
+  // The repo’s formatter collapses short arrays and objects onto single lines; formatting what was just written keeps
+  // the committed file in the shape vp check expects, so regenerating it doesn’t churn all of it at once
+  const vp = fileURLToPath(new URL('../node_modules/vite-plus/bin/vp', import.meta.url))
+  const formatted = spawnSync(process.execPath, [vp, 'fmt', goSharedDataPath], { stdio: 'inherit' })
+  if (formatted.status !== 0) {
+    console.error(`Formatting ${goSharedDataPath} failed; run vp check --fix by hand`)
+    process.exit(1)
+  }
   console.info(`Wrote ${goSharedDataPath}`)
 }
