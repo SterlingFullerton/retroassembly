@@ -634,6 +634,8 @@
   "settings.ownButtons": "單獨的手把按鈕",
   "settings.ownKeys": "單獨的按鍵",
   "settings.ownShader": "單獨的著色器",
+  "settings.pauseOnLeave": "離開遊戲時暫停",
+  "settings.pauseOnLeaveNote": "切換到其他視窗或分頁時開啟暫停選單。",
   "settings.performanceOverlay": "效能顯示",
   "settings.performanceOverlayNote": "遊戲時顯示幀率和幀時間。僅限此裝置。",
   "settings.playing": "遊玩",

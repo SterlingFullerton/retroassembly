@@ -15,6 +15,11 @@ export interface Preference {
     /** Whether a game goes fullscreen when it starts; 'auto' is on phones and tablets (see goesFullscreen) */
     fullscreen: 'auto' | boolean
     /**
+     * Whether leaving the game (another window taking the focus, or the tab hidden) opens the pause menu, so the game
+     * waits there until the player resumes it. Off, a hidden tab still pauses the game and runs it again on its return
+     */
+    pauseOnLeave: boolean
+    /**
      * A game this player shares: whether a guest opening their menu pauses it for everyone, and how many seconds are
      * counted down on every screen before it runs again, 0 for none
      */
@@ -185,6 +190,7 @@ export const defaultPreference: ResolvedPreference = {
       },
     },
     fullscreen: 'auto',
+    pauseOnLeave: true,
     platform: mapValues(platformMap, ({ cores: [core] }) => ({
       bioses: [],
       core,

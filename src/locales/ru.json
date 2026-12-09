@@ -666,6 +666,8 @@
   "settings.ownButtons": "Свои кнопки геймпада",
   "settings.ownKeys": "Свои клавиши",
   "settings.ownShader": "Свой шейдер",
+  "settings.pauseOnLeave": "Пауза при выходе из игры",
+  "settings.pauseOnLeaveNote": "Открывает меню паузы при переключении на другое окно или вкладку.",
   "settings.performanceOverlay": "Индикатор производительности",
   "settings.performanceOverlayNote": "Показывает частоту кадров и время кадра во время игры. Только на этом устройстве.",
   "settings.playing": "Игра",

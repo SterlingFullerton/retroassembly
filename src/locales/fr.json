@@ -642,6 +642,8 @@
   "settings.ownButtons": "Boutons de manette propres",
   "settings.ownKeys": "Touches propres",
   "settings.ownShader": "Shader propre",
+  "settings.pauseOnLeave": "Mettre en pause en quittant le jeu",
+  "settings.pauseOnLeaveNote": "Ouvre le menu pause lorsque vous passez à une autre fenêtre ou un autre onglet.",
   "settings.performanceOverlay": "Indicateur de performances",
   "settings.performanceOverlayNote": "Affiche la fréquence d’images et les temps d’image en jeu. Sur cet appareil uniquement.",
   "settings.playing": "Jeu",
