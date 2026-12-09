@@ -16,6 +16,8 @@ export const desmumeOptions: CoreOption[] = [
     options: ['0', '5', '64', '90'],
     title: 'Screen Gap',
   },
+  // The core offers up to 10x (2560x1920). Only up to 4x is listed on purpose: in the browser DeSmuME draws on the
+  // processor, and 4x is already more than most devices keep up with
   {
     name: 'desmume_internal_resolution',
     options: ['256x192', '512x384', '768x576', '1024x768'],

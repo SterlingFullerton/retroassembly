@@ -108,12 +108,8 @@ export const ppssppOptions: CoreOption[] = [
     ],
     title: 'Rendering Resolution',
   },
-  {
-    defaultOption: 'Disabled',
-    name: 'ppsspp_mulitsample_level',
-    options: [],
-    title: 'MSAA Antialiasing',
-  },
+  // Not listed: MSAA Antialiasing (ppsspp_mulitsample_level), which works with Vulkan only, and the browser's build draws
+  // with WebGL
   {
     defaultOption: 'enabled',
     name: 'ppsspp_cropto16x9',
@@ -178,7 +174,8 @@ export const ppssppOptions: CoreOption[] = [
   {
     defaultOption: '1.00',
     name: 'ppsspp_analog_sensitivity',
-    options: [],
+    // 1.00 to 1.50, by 0.01, as the core offers them
+    options: Array.from({ length: 51 }, (_, index) => (1 + index / 100).toFixed(2)),
     title: 'Analog Axis Scale',
   },
   // Speed hacks
