@@ -52,6 +52,8 @@ const fileSchema = {
 export const userTable = sqliteTable(
   'users',
   {
+    /** The profile picture's file id, under avatars/: none shows the first letter of the username */
+    avatarFileId: text(),
     libraryMode: integer().notNull().default(libraryModeEnum.isolated),
     passwordHash: text(),
     registrationIp: text(),

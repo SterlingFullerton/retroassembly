@@ -48,6 +48,8 @@ func KindOf(id string) (Kind, bool) {
 	switch parts[0] {
 	case "attachments":
 		return Kind{Name: "attachment", UserID: parts[1]}, true
+	case "avatars":
+		return Kind{Name: "avatar", UserID: parts[1]}, true
 	case "bioses":
 		return Kind{Name: "bios"}, true
 	case "game-saves":
@@ -101,15 +103,15 @@ func biosFileIDs(ctx context.Context, database *sql.DB, userID string) ([]string
 }
 
 // CanRead tells whether the reader may read a stored file: the library's games and the pictures added to them, the
-// BIOS files in their settings or the library owner's, and their own save states and game saves
+// accounts' profile pictures, the BIOS files in their settings or the library owner's, and their own save states and game saves
 func CanRead(ctx context.Context, database *sql.DB, reader Reader, id string) (bool, error) {
 	kind, ok := KindOf(id)
 	if !ok {
 		return false, nil
 	}
 	switch kind.Name {
-	case "attachment":
-		// Pictures of the library's games, which everyone signed in sees
+	case "attachment", "avatar":
+		// Pictures of the library's games, and accounts' profile pictures, which everyone signed in sees
 		return true, nil
 	case "bios":
 		owners := []string{reader.UserID}

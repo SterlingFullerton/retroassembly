@@ -40,12 +40,13 @@ func (s *Server) openInvitation(w http.ResponseWriter, r *http.Request, scope li
 	coreName, _ := check.OptionalString("core", core, corePresent, 0, 64)
 	platformName, _ := check.OptionalString("platform", platform, platformPresent, 0, 64)
 	invitation := together.Invitation{
-		Controls: check.String("controls", controls, controlsPresent, 0),
-		Core:     coreName,
-		Platform: platformName,
-		Host:     scope.User.Username,
-		Offer:    check.String("offer", offer, present, 1),
-		Title:    check.String("title", title, titlePresent, 0),
+		Controls:   check.String("controls", controls, controlsPresent, 0),
+		Core:       coreName,
+		Platform:   platformName,
+		Host:       scope.User.Username,
+		HostAvatar: avatarOf(scope.User),
+		Offer:      check.String("offer", offer, present, 1),
+		Title:      check.String("title", title, titlePresent, 0),
 	}
 	rom, romPresent := object["rom"]
 	romID, _ := check.OptionalString("rom", rom, romPresent, 0, 64)

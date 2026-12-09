@@ -7,6 +7,7 @@ import useSWR, { useSWRConfig } from 'swr'
 import { client, parseResponse } from '#@/api/client.ts'
 import type { Account } from '#@/api/types.ts'
 import { useGlobalLoaderData } from '#@/pages/hooks/use-global-loader-data.ts'
+import { UserAvatar } from '#@/pages/library/components/user-avatar.tsx'
 import { usePermissions } from '#@/pages/library/hooks/use-permissions.ts'
 import { useAgo } from '#@/pages/library/platform/rom/components/use-ago.ts'
 import { chosenAccountAtom, phoneShowsAccountAtom } from './add-account.tsx'
@@ -55,9 +56,11 @@ function AccountRow({
       type='button'
     >
       <span className='flex min-w-0 items-center gap-2'>
-        <span className='grid size-6 shrink-0 place-items-center rounded-full bg-(--accent-9) text-xs font-semibold text-white uppercase'>
-          {account.username.trim().charAt(0) || <span className='icon-[mdi--account]' />}
-        </span>
+        <UserAvatar
+          className='size-6 bg-(--accent-9) text-xs text-white'
+          fileId={account.avatarFileId}
+          name={account.username}
+        />
         <span className='truncate font-medium'>{account.username}</span>
       </span>
       <span>

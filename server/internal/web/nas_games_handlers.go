@@ -151,8 +151,9 @@ func (s *Server) nasListings(ctx context.Context, user string) []together.Listin
 		if game.LinkedWith != "" && (!secondConsole || game.StartedBy == user || !s.secondConsoleFor(game, user)) {
 			continue
 		}
+		host, hostAvatar := s.nasStarter(ctx, game)
 		listings = append(listings, together.Listing{
-			Code: nasCode(game.ID), Controls: game.Controls, Host: s.nasStarter(ctx, game), SecondConsole: secondConsole,
+			Code: nasCode(game.ID), Controls: game.Controls, Host: host, HostAvatar: hostAvatar, SecondConsole: secondConsole,
 			Title: game.Title,
 		})
 	}
@@ -161,14 +162,15 @@ func (s *Server) nasListings(ctx context.Context, user string) []together.Listin
 
 // nasStarter is who a game on the NAS is shown as hosted by: the username of the player who started it, so that
 // games of the same title are told apart. None for one whose player can't be found: it's shown as on the server
-func (s *Server) nasStarter(ctx context.Context, game nasgames.Game) string {
-	var username string
-	err := s.database.QueryRowContext(ctx, `SELECT username FROM users WHERE id = ? AND status = ? LIMIT 1`,
-		game.StartedBy, db.StatusNormal).Scan(&username)
+func (s *Server) nasStarter(ctx context.Context, game nasgames.Game) (username, avatar string) {
+	var avatarFileID sql.NullString
+	err := s.database.QueryRowContext(ctx,
+		`SELECT username, avatar_file_id FROM users WHERE id = ? AND status = ? LIMIT 1`,
+		game.StartedBy, db.StatusNormal).Scan(&username, &avatarFileID)
 	if err != nil {
-		return ""
+		return "", ""
 	}
-	return username
+	return username, avatarFileID.String
 }
 
 // nasPlacesOf is how many places in a game a player has waiting for their answer. Places no longer waiting are let go
@@ -237,8 +239,9 @@ func (s *Server) findNASInvitation(w http.ResponseWriter, r *http.Request, scope
 	token := newNASPlaceToken()
 	s.nas.places.Store(token, nasPlace{game: id, made: time.Now(), player: player, user: scope.User.ID})
 	log.Printf("nas games: player %d's place in %s kept for user %s", player, id, scope.User.ID)
+	host, hostAvatar := s.nasStarter(r.Context(), game)
 	invitation := together.Invitation{
-		Controls: game.Controls, Core: game.Core, Host: s.nasStarter(r.Context(), game), Linked: game.LinkedWith != "",
+		Controls: game.Controls, Core: game.Core, Host: host, HostAvatar: hostAvatar, Linked: game.LinkedWith != "",
 		Offer: offer, Platform: game.Platform, StartedHere: game.StartedBy == scope.User.ID, Title: game.Title,
 	}
 	playRom := ""

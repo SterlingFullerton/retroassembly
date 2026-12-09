@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { useGlobalLoaderData } from '#@/pages/hooks/use-global-loader-data.ts'
 import { getSettingsPath, useSettingsOrigin } from '../settings/sections.ts'
+import { ProfilePicture } from './profile-picture.tsx'
 import { consoleName, formatPlaytime } from './stats-format.ts'
 import { GameRow, Groups, StatsHeading, Total, useAccountStats } from './stats-parts.tsx'
 
@@ -15,6 +16,7 @@ export default function ProfilePage() {
   const { i18n, t } = useTranslation()
   const { currentUser } = useGlobalLoaderData()
   const username = currentUser && 'username' in currentUser ? currentUser.username : ''
+  const avatarFileId = currentUser && 'avatarFileId' in currentUser ? currentUser.avatarFileId : undefined
   const { linkState } = useSettingsOrigin()
   const { data: stats } = useAccountStats('current')
   function number(value?: number) {
@@ -28,9 +30,7 @@ export default function ProfilePage() {
   return (
     <div className='flex min-h-full w-full flex-col gap-6 p-4 lg:px-8 lg:pt-8'>
       <header className='flex flex-wrap items-center gap-4' data-sn-section=''>
-        <span className='grid size-14 shrink-0 place-items-center rounded-full bg-(--accent-9) text-xl font-semibold text-white uppercase sm:size-16 sm:text-2xl'>
-          {username.trim().charAt(0) || <span className='icon-[mdi--account]' />}
-        </span>
+        <ProfilePicture fileId={avatarFileId} name={username} />
         <div className='min-w-0 flex-1'>
           <h1 className='truncate text-2xl font-semibold sm:text-3xl'>{username}</h1>
           {since ? (
