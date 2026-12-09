@@ -21,6 +21,9 @@ let nostalgist: Nostalgist | undefined
 let netpacket: ReturnType<typeof getNetpacket> | undefined
 let queue: LinkedModuleOptions['netpacketQueue'] = []
 let paused = false
+// Whether the console was started for a friend who hasn't connected yet: it stands still until they do, as it's restarted
+// from their save then anyway, and running it in the meantime only slows the consoles that are being played
+let waiting = false
 let guest: ReturnType<typeof hostGame> | undefined
 let saveLink: SaveLink | undefined
 // Whether the friend's account keeps this console's save, and the last one sent to them
@@ -82,7 +85,7 @@ async function launch(save?: Uint8Array) {
   pauseOutright(launched)
   netpacket = getNetpacket(launched.getEmscriptenModule())
   netpacket.start(message.id)
-  if (paused) {
+  if (paused || waiting) {
     launched.pause()
   }
 }
@@ -161,7 +164,7 @@ function holdPause() {
 }
 
 function pauseIfPaused() {
-  if (paused) {
+  if (paused || waiting) {
     nostalgist?.pause()
   }
 }
@@ -179,6 +182,7 @@ function hearSave(message: SaveMessage) {
 }
 
 async function guestArrived() {
+  waiting = false
   const timeout = new Promise<undefined>((resolve) => {
     setTimeout(resolve, startSaveWithin)
   })
@@ -195,6 +199,9 @@ async function guestArrived() {
   }
   clearInterval(watchSave)
   watchSave = setInterval(() => sendSave(), saveEvery)
+  if (!paused) {
+    nostalgist?.resume()
+  }
   holdPause()
   reply({ connected: true, type: 'console-frame:guest-state' })
 }
@@ -232,6 +239,8 @@ async function hostGuest(message: Extract<ConsoleFrameMessage, { type: 'console-
     reachableAt: message.reachableAt,
   })
   saveLink = openSaveLink(guest.connection, hearSave)
+  waiting = true
+  nostalgist.pause()
   reply({ offer: await guest.offer(), type: 'console-frame:offer' })
 }
 
@@ -317,7 +326,9 @@ addEventListener('message', async (event: MessageEvent<ConsoleFrameMessage>) => 
       break
     case 'console-frame:resume':
       paused = false
-      nostalgist?.resume()
+      if (!waiting) {
+        nostalgist?.resume()
+      }
       break
     case 'console-frame:start': {
       const [port] = event.ports
