@@ -72,7 +72,8 @@ export function ProfilePicture({ fileId, name }: Readonly<{ fileId?: null | stri
   }
 
   return (
-    <div className='flex flex-col items-center gap-1'>
+    // `contents`: the note below joins the page header as its own full-width line, so it never pushes the name aside
+    <div className='contents'>
       <DropdownMenu.Root>
         <DropdownMenu.Trigger disabled={busy}>
           <button
@@ -107,7 +108,7 @@ export function ProfilePicture({ fileId, name }: Readonly<{ fileId?: null | stri
         </DropdownMenu.Content>
       </DropdownMenu.Root>
       {failed ? (
-        <span className='max-w-32 text-center text-xs text-(--red-11)' role='alert'>
+        <span className='order-last w-full text-sm text-(--red-11)' role='alert'>
           {t('profile.pictureFailed')}
         </span>
       ) : null}

@@ -15,7 +15,9 @@ export function AccountStatsSummary({ userId }: Readonly<{ userId: string }>) {
   return (
     <section className='lg:max-w-xl'>
       <StatsHeading icon='icon-[mdi--chart-box-outline]'>{t('accountStats.title')}</StatsHeading>
-      <div className='grid grid-cols-2 gap-2 sm:grid-cols-4'>
+      {/* Two to a row: beside the list of accounts the panel is narrow, and "Last played" says something like "3 days
+          ago", which four to a row cut short */}
+      <div className='grid grid-cols-2 gap-2'>
         <Total
           label={t('accountStats.playtime')}
           value={stats ? formatPlaytime(stats.playSeconds, i18n.language) : undefined}
