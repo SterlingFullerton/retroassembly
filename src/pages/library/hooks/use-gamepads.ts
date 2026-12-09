@@ -1,10 +1,15 @@
 import { useSyncExternalStore } from 'react'
+import { getChosenController, onChosenController, pickPlayerOne } from '#@/utils/client/gamepad.ts'
 
 function subscribe(callback) {
   const abortController = new AbortController()
   globalThis.addEventListener('gamepadconnected', callback, { signal: abortController.signal })
   globalThis.addEventListener('gamepaddisconnected', callback, { signal: abortController.signal })
-  return () => abortController.abort()
+  const offChosen = onChosenController(callback)
+  return () => {
+    abortController.abort()
+    offChosen()
+  }
 }
 
 const identities = ['id', 'index', 'connected']
@@ -46,10 +51,15 @@ function getSnapshot() {
   }
 }
 
+function subscribeChosen(callback: () => void) {
+  return onChosenController(callback)
+}
+
 export function useGamepads() {
   const gamepads = useSyncExternalStore(subscribe, getSnapshot, () => null)
-  // The first connected, as the menus use (see getActiveGamepad): not always the first listed
-  const gamepad = gamepads?.find((gamepad) => gamepad?.connected) ?? undefined
-  const connected = Boolean(gamepad)
-  return { connected, gamepad, gamepads }
+  const chosen = useSyncExternalStore(subscribeChosen, getChosenController, getChosenController)
+  // Player 1's, as the menus use (see getActiveGamepad): the one chosen, or the first connected, not always the first listed
+  const gamepad = gamepads ? pickPlayerOne(gamepads) : undefined
+  const connected = Boolean(gamepads?.some((gamepad) => gamepad?.connected))
+  return { chosen, connected, gamepad, gamepads }
 }
