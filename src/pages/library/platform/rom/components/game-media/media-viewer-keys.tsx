@@ -68,8 +68,9 @@ const downButtonIcon = <span className='icon-[mdi--gamepad-circle-down] text-whi
 /** The media viewer's own bar of keys, over the page's, in its place at the bottom */
 export function MediaViewerKeys({
   container,
+  playable,
   several,
-}: Readonly<{ container: RefObject<HTMLElement | null>; several: boolean }>) {
+}: Readonly<{ container: RefObject<HTMLElement | null>; playable: boolean; several: boolean }>) {
   const { t } = useTranslation()
   const { connected } = useGamepads()
   const confirmButtonStyle = useConfirmButtonStyle()
@@ -98,6 +99,7 @@ export function MediaViewerKeys({
   } else {
     keys = (
       <>
+        {playable ? <Key label={t('game.media.playPause')}>Space</Key> : null}
         {several ? <Key label={t('game.media.previousNext')}>← →</Key> : null}
         <Key label={t('common.close')}>Esc</Key>
       </>

@@ -716,6 +716,7 @@
   "game.media.previous": "Anterior",
   "game.media.next": "Próximo",
   "game.media.leaveVideo": "Sair do vídeo",
+  "game.media.playPause": "Reproduzir / Pausar",
   "game.media.previousNext": "Anterior / Próximo",
   "storage.title": "Armazenamento do dispositivo",
   "storage.used": "{{used}} de {{limit}} usados",

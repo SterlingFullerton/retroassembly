@@ -708,6 +708,7 @@
   "game.media.previous": "前へ",
   "game.media.next": "次へ",
   "game.media.leaveVideo": "動画から出る",
+  "game.media.playPause": "再生 / 一時停止",
   "game.media.previousNext": "前へ / 次へ",
   "storage.title": "デバイスのストレージ",
   "storage.used": "{{limit}} 中 {{used}} 使用",

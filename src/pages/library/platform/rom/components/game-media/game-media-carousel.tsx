@@ -1,4 +1,5 @@
 import useEmblaCarousel from 'embla-carousel-react'
+import { noop } from 'es-toolkit'
 import { AnimatePresence, motion } from 'motion/react'
 import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -39,6 +40,11 @@ function keepTabInside(event: KeyboardEvent<HTMLDivElement>) {
   }
 }
 
+/** Sends a command to an embedded YouTube player, which takes them as it was loaded with enablejsapi */
+function tellYouTube(iframe: HTMLIFrameElement, message: Record<string, unknown>) {
+  iframe.contentWindow?.postMessage(JSON.stringify(message), '*')
+}
+
 export function GameMediaCarousel({
   ariaLabel,
   items,
@@ -76,7 +82,7 @@ export function GameMediaCarousel({
     }
     for (const [i, iframe] of youtubeRefs) {
       if (i !== idx) {
-        iframe.contentWindow?.postMessage('{"event":"command","func":"pauseVideo","args":""}', '*')
+        tellYouTube(iframe, { args: '', event: 'command', func: 'pauseVideo' })
       }
     }
   }, [emblaApi, onSlideChange, videoRefs, youtubeRefs])
@@ -112,7 +118,56 @@ export function GameMediaCarousel({
       return
     }
     const abortController = new AbortController()
+    const { signal } = abortController
     const focusedBefore = document.activeElement instanceof HTMLElement ? document.activeElement : undefined
+
+    // Whether each YouTube video is playing, as its player reports it, which it does once asked to: when the viewer opens,
+    // and as each player loads
+    const playing = new WeakMap<HTMLIFrameElement, boolean>()
+    for (const iframe of youtubeRefs.values()) {
+      tellYouTube(iframe, { channel: 'widget', event: 'listening', id: 1 })
+      iframe.addEventListener('load', () => tellYouTube(iframe, { channel: 'widget', event: 'listening', id: 1 }), {
+        signal,
+      })
+    }
+    globalThis.addEventListener(
+      'message',
+      (event) => {
+        const iframe = [...youtubeRefs.values()].find(({ contentWindow }) => contentWindow === event.source)
+        if (!iframe || typeof event.data !== 'string') {
+          return
+        }
+        try {
+          const { info } = JSON.parse(event.data) as { info?: { playerState?: number } }
+          // 1 is playing, and 3 is buffering on the way to it
+          if (typeof info?.playerState === 'number') {
+            playing.set(iframe, info.playerState === 1 || info.playerState === 3)
+          }
+        } catch {}
+      },
+      { signal },
+    )
+
+    /** Space plays or pauses the video on show, so the keyboard needn't go into YouTube's player, where Escape and the arrows stop working */
+    function playOrPause() {
+      const index = currentIndexRef.current
+      const video = videoRefs.get(index)
+      if (video) {
+        if (video.paused) {
+          // oxlint-disable-next-line promise/prefer-await-to-then -- a key press needn't wait for it, and a refused play changes nothing
+          video.play().catch(noop)
+        } else {
+          video.pause()
+        }
+        return true
+      }
+      const iframe = youtubeRefs.get(index)
+      if (iframe) {
+        tellYouTube(iframe, { args: '', event: 'command', func: playing.get(iframe) ? 'pauseVideo' : 'playVideo' })
+        return true
+      }
+      return false
+    }
 
     globalThis.addEventListener(
       'keydown',
@@ -132,21 +187,52 @@ export function GameMediaCarousel({
         } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
           event.preventDefault()
           event.stopImmediatePropagation()
+        } else if (event.key === ' ' && !(event.target instanceof HTMLVideoElement) && playOrPause()) {
+          // Not on a video's own controls, which take Space themselves
+          event.preventDefault()
+          event.stopImmediatePropagation()
         }
       },
-      { capture: true, signal: abortController.signal },
+      { capture: true, signal },
+    )
+    // A button pressed with Space goes on its key up, so that's kept from the focused button, Close
+    globalThis.addEventListener(
+      'keyup',
+      (event) => {
+        const index = currentIndexRef.current
+        if (
+          event.key === ' ' &&
+          !(event.target instanceof HTMLVideoElement) &&
+          (videoRefs.has(index) || youtubeRefs.has(index))
+        ) {
+          event.preventDefault()
+          event.stopImmediatePropagation()
+        }
+      },
+      { capture: true, signal },
     )
 
     // Leaving an embedded video with Shift+Tab, the browser moves the focus to what comes before it on the page, behind the
-    // viewer; it goes to the viewer's Close button instead
+    // viewer; it goes to the viewer's Close button instead. The video pauses as the focus leaves it for one of the viewer's
+    // buttons, as it can't be paused from there
+    let focusedFrame: HTMLIFrameElement | undefined
     document.addEventListener(
       'focusin',
       (event) => {
-        if (event.target instanceof Node && viewerRef.current && !viewerRef.current.contains(event.target)) {
+        const { target } = event
+        if (target instanceof HTMLIFrameElement) {
+          focusedFrame = target
+          return
+        }
+        if (focusedFrame) {
+          tellYouTube(focusedFrame, { args: '', event: 'command', func: 'pauseVideo' })
+        }
+        focusedFrame = undefined
+        if (target instanceof Node && viewerRef.current && !viewerRef.current.contains(target)) {
           closeRef.current?.focus({ preventScroll: true })
         }
       },
-      { signal: abortController.signal },
+      { signal },
     )
 
     document.body.style.overflow = 'hidden'
@@ -157,7 +243,7 @@ export function GameMediaCarousel({
       document.body.style.overflow = ''
       focusedBefore?.focus({ preventScroll: true })
     }
-  }, [open, handleClose, emblaApi])
+  }, [open, handleClose, emblaApi, videoRefs, youtubeRefs])
 
   const panelAnimProps = useMemo(() => {
     if (!originRect) {
@@ -267,7 +353,13 @@ export function GameMediaCarousel({
             >
               <span className='icon-[mdi--close] block size-6' />
             </motion.button>
-            {keysShown ? <MediaViewerKeys container={viewerRef} several={items.length > 1} /> : null}
+            {keysShown ? (
+              <MediaViewerKeys
+                container={viewerRef}
+                playable={items[currentIndex]?.type === 'video' || items[currentIndex]?.type === 'youtube'}
+                several={items.length > 1}
+              />
+            ) : null}
           </motion.div>
         ) : null}
       </AnimatePresence>

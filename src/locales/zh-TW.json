@@ -708,6 +708,7 @@
   "game.media.previous": "上一個",
   "game.media.next": "下一個",
   "game.media.leaveVideo": "離開影片",
+  "game.media.playPause": "播放 / 暫停",
   "game.media.previousNext": "上一個 / 下一個",
   "storage.title": "裝置儲存空間",
   "storage.used": "已用 {{used}}，共 {{limit}}",

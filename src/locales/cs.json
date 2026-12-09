@@ -736,6 +736,7 @@
   "game.media.previous": "Předchozí",
   "game.media.next": "Další",
   "game.media.leaveVideo": "Opustit video",
+  "game.media.playPause": "Přehrát / Pozastavit",
   "game.media.previousNext": "Předchozí / Další",
   "storage.title": "Úložiště zařízení",
   "storage.used": "Využito {{used}} z {{limit}}",

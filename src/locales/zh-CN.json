@@ -708,6 +708,7 @@
   "game.media.previous": "上一个",
   "game.media.next": "下一个",
   "game.media.leaveVideo": "离开视频",
+  "game.media.playPause": "播放 / 暂停",
   "game.media.previousNext": "上一个 / 下一个",
   "storage.title": "设备存储",
   "storage.used": "已用 {{used}}，共 {{limit}}",
