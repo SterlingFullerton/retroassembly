@@ -30,19 +30,20 @@ export interface TuneStep {
 
 // Each emulator's steps, the least seen first. The shader comes last for every emulator, and only when one is on
 const ladders: Record<string, TuneStep[]> = {
+  // The DS's resolution isn't a step: DeSmuME already draws at the console's own, 256x192, unless the player chose more
   desmume: [
-    { coreOptions: { desmume_internal_resolution: '256x192' }, label: 'resolution' },
     { coreOptions: { desmume_frameskip: '1' }, label: 'frameskip' },
     { coreOptions: { desmume_advanced_timing: 'disabled' }, label: 'cycles' },
   ],
-  desmume2015: [
-    { coreOptions: { desmume_internal_resolution: '256x192' }, label: 'resolution' },
-    { coreOptions: { desmume_frameskip: '1' }, label: 'frameskip' },
-  ],
+  desmume2015: [{ coreOptions: { desmume_frameskip: '1' }, label: 'frameskip' }],
   // Frames skipped only while the emulator falls behind, for the arcade's and the 16- and 32-bit consoles' emulators
   fbneo: [{ coreOptions: { 'fbneo-frameskip-type': 'Auto' }, label: 'frameskip' }],
   genesis_plus_gx: [{ coreOptions: { genesis_plus_gx_frameskip: 'auto' }, label: 'frameskip' }],
   mame2003_plus: [{ coreOptions: { 'mame2003-plus_frameskip': 'auto' }, label: 'frameskip' }],
+  // None for melonDS and melonDS DS, on purpose: they already start at their cheapest. They draw in software at the
+  // DS's own resolution (melonDS is built without OpenGL, and melonDS DS's resolution options are its OpenGL
+  // renderer's), and sound isn't interpolated unless the player chooses it. A step would restart the game to change
+  // nothing
   mgba: [{ coreOptions: { mgba_frameskip: 'auto' }, label: 'frameskip' }],
   mupen64plus_next: [
     { coreOptions: { 'mupen64plus-EnableCopyDepthToRDRAM': 'Off' }, label: 'depthCopy' },
