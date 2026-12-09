@@ -190,7 +190,7 @@ export const defaultPreference: ResolvedPreference = {
       },
     },
     fullscreen: 'auto',
-    pauseOnLeave: false,
+    pauseOnLeave: true,
     platform: mapValues(platformMap, ({ cores: [core] }) => ({
       bioses: [],
       core,
