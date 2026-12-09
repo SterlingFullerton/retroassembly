@@ -630,6 +630,8 @@
   "settings.ownButtons": "单独的手柄按钮",
   "settings.ownKeys": "单独的按键",
   "settings.ownShader": "单独的着色器",
+  "settings.pauseOnLeave": "离开游戏时暂停",
+  "settings.pauseOnLeaveNote": "切换到其他窗口或标签页时打开暂停菜单。",
   "settings.performanceOverlay": "性能显示",
   "settings.performanceOverlayNote": "游戏时显示帧率和帧时间。仅限此设备。",
   "settings.playing": "游玩",

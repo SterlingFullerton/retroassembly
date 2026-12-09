@@ -638,6 +638,8 @@
   "settings.ownButtons": "Eigene Gamepad-Tasten",
   "settings.ownKeys": "Eigene Tasten",
   "settings.ownShader": "Eigener Shader",
+  "settings.pauseOnLeave": "Pausieren, wenn du das Spiel verlässt",
+  "settings.pauseOnLeaveNote": "Öffnet das Pausenmenü, wenn du zu einem anderen Fenster oder Tab wechselst.",
   "settings.performanceOverlay": "Leistungsanzeige",
   "settings.performanceOverlayNote": "Zeigt beim Spielen Bildrate und Frame-Zeiten. Nur auf diesem Gerät.",
   "settings.playing": "Spielen",

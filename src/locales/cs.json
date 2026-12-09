@@ -658,6 +658,8 @@
   "settings.ownButtons": "Vlastní tlačítka gamepadu",
   "settings.ownKeys": "Vlastní klávesy",
   "settings.ownShader": "Vlastní shader",
+  "settings.pauseOnLeave": "Pozastavit při opuštění hry",
+  "settings.pauseOnLeaveNote": "Při přepnutí do jiného okna nebo karty otevře nabídku pozastavení.",
   "settings.performanceOverlay": "Překryv výkonu",
   "settings.performanceOverlayNote": "Zobrazuje při hraní snímkovou frekvenci a časy snímků. Jen na tomto zařízení.",
   "settings.playing": "Hraní",

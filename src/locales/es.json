@@ -638,6 +638,8 @@
   "settings.ownButtons": "Botones propios del mando",
   "settings.ownKeys": "Teclas propias",
   "settings.ownShader": "Shader propio",
+  "settings.pauseOnLeave": "Pausar al salir del juego",
+  "settings.pauseOnLeaveNote": "Abre el menú de pausa al cambiar a otra ventana o pestaña.",
   "settings.performanceOverlay": "Indicador de rendimiento",
   "settings.performanceOverlayNote": "Muestra los fps y los tiempos de fotograma al jugar. Solo en este dispositivo.",
   "settings.playing": "Juego",

@@ -127,6 +127,7 @@
             }
           },
           "fullscreen": "auto",
+          "pauseOnLeave": false,
           "playTogether": {
             "guestLook": "off",
             "hostScreen": "shader",
@@ -426,6 +427,7 @@
             }
           },
           "fullscreen": "auto",
+          "pauseOnLeave": false,
           "playTogether": {
             "guestLook": "off",
             "hostScreen": "shader",
@@ -729,6 +731,7 @@
             }
           },
           "fullscreen": "auto",
+          "pauseOnLeave": false,
           "playTogether": {
             "guestLook": "off",
             "hostScreen": "shader",
@@ -1032,6 +1035,7 @@
             }
           },
           "fullscreen": "auto",
+          "pauseOnLeave": false,
           "playTogether": {
             "guestLook": "off",
             "hostScreen": "shader",
@@ -1335,6 +1339,7 @@
             }
           },
           "fullscreen": "auto",
+          "pauseOnLeave": false,
           "playTogether": {
             "guestLook": "off",
             "hostScreen": "shader",
@@ -1639,6 +1644,7 @@
             }
           },
           "fullscreen": "auto",
+          "pauseOnLeave": false,
           "playTogether": {
             "guestLook": "off",
             "hostScreen": "shader",
@@ -1943,6 +1949,7 @@
             }
           },
           "fullscreen": "auto",
+          "pauseOnLeave": false,
           "playTogether": {
             "guestLook": "off",
             "hostScreen": "shader",
@@ -2248,6 +2255,7 @@
             }
           },
           "fullscreen": "auto",
+          "pauseOnLeave": false,
           "playTogether": {
             "guestLook": "off",
             "hostScreen": "shader",
@@ -2529,6 +2537,7 @@
             }
           },
           "fullscreen": "auto",
+          "pauseOnLeave": false,
           "playTogether": {
             "guestLook": "off",
             "hostScreen": "shader",
@@ -2846,6 +2855,7 @@
             }
           },
           "fullscreen": "auto",
+          "pauseOnLeave": false,
           "playTogether": {
             "guestLook": "off",
             "hostScreen": "shader",
@@ -3154,6 +3164,7 @@
             }
           },
           "fullscreen": "auto",
+          "pauseOnLeave": false,
           "playTogether": {
             "guestLook": "off",
             "hostScreen": "shader",
@@ -3457,6 +3468,7 @@
             }
           },
           "fullscreen": "auto",
+          "pauseOnLeave": false,
           "playTogether": {
             "guestLook": "off",
             "hostScreen": "shader",

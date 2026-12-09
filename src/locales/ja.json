@@ -630,6 +630,8 @@
   "settings.ownButtons": "専用ゲームパッドボタン",
   "settings.ownKeys": "専用キー",
   "settings.ownShader": "専用シェーダー",
+  "settings.pauseOnLeave": "ゲームから離れたら一時停止",
+  "settings.pauseOnLeaveNote": "別のウィンドウやタブに切り替えると一時停止メニューを開きます。",
   "settings.performanceOverlay": "パフォーマンス表示",
   "settings.performanceOverlayNote": "プレイ中にフレームレートとフレーム時間を表示します。このデバイスのみ。",
   "settings.playing": "プレイ",

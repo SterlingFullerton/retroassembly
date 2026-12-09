@@ -2536,6 +2536,7 @@
         }
       },
       "fullscreen": "auto",
+      "pauseOnLeave": false,
       "platform": {
         "arcade": {
           "bioses": [],
