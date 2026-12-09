@@ -111,6 +111,8 @@ export interface ApiRoutes {
             controls: string
             core?: string
             host: string
+            /** The host's profile picture's file id, when they have one */
+            hostAvatar?: string
             offer: string
             /** For a game on the server, the place the answer is for */
             place?: string
@@ -131,6 +133,8 @@ export interface ApiRoutes {
           code: string
           controls: string
           host: string
+          /** The host's profile picture's file id, when they have one */
+          hostAvatar?: string
           /** The second console of a linked pair on the server, listed for a friend until one joins it */
           secondConsole?: boolean
           title: string
@@ -228,12 +232,16 @@ export interface ApiRoutes {
     ':id': {
       $delete: Endpoint<Id, { success: true }>
       $patch: Endpoint<Id & { form: { role?: string; username?: string } }, User>
+      avatar: { $delete: Endpoint<Id, { success: true }> }
       password: { $put: Endpoint<Id & { form: { new_password: string } }, { success: true }> }
       stats: { $get: Endpoint<Id, AccountStats> }
     }
     $get: Endpoint<NoInput, Account[]>
     $post: Endpoint<{ form: { password?: string; role?: string; username: string } }, User>
-    current: { delete: { $post: Endpoint<{ form: { password?: string } }, { success: true }> } }
+    current: {
+      avatar: { $delete: Endpoint<NoInput, User>; $post: Endpoint<{ form: { file: File } }, User> }
+      delete: { $post: Endpoint<{ form: { password?: string } }, { success: true }> }
+    }
   }
   sessions: {
     $get: Endpoint<NoInput, SignedInDevice[]>

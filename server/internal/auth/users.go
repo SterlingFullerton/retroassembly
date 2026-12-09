@@ -210,8 +210,10 @@ func usernameInUse(ctx context.Context, query interface {
 
 // Account is an account as the admins' list of them has it
 type Account struct {
-	CreatedAt JSTime `json:"createdAt"`
-	ID        string `json:"id"`
+	// The profile picture's file id, or nil
+	AvatarFileID *string `json:"avatarFileId"`
+	CreatedAt    JSTime  `json:"createdAt"`
+	ID           string  `json:"id"`
 	// The library's owner, who can't be deleted or made an ordinary user
 	IsSuper        bool    `json:"isSuper"`
 	LastActivityAt *JSTime `json:"lastActivityAt"`
@@ -227,7 +229,7 @@ func Accounts(ctx context.Context, database *sql.DB, user *User) ([]Account, err
 		return nil, err
 	}
 	rows, err := database.QueryContext(ctx, `
-		SELECT users.created_at, users.id, max(
+		SELECT users.avatar_file_id, users.created_at, users.id, max(
 			coalesce((SELECT max(last_activity_at) FROM sessions WHERE sessions.user_id = users.id), 0),
 			coalesce((SELECT max(created_at) FROM launch_records WHERE launch_records.user_id = users.id), 0)
 		), users.library_mode, users.role, users.username
@@ -243,7 +245,7 @@ func Accounts(ctx context.Context, database *sql.DB, user *User) ([]Account, err
 			createdAt int64
 			activity  sql.NullInt64
 		)
-		if err := rows.Scan(&createdAt, &account.ID, &activity, &account.LibraryMode, &account.Role, &account.Username); err != nil {
+		if err := rows.Scan(&account.AvatarFileID, &createdAt, &account.ID, &activity, &account.LibraryMode, &account.Role, &account.Username); err != nil {
 			return nil, err
 		}
 		account.CreatedAt = JSTime(db.Time(createdAt))
@@ -320,8 +322,8 @@ func UpdateAccount(ctx context.Context, database *sql.DB, admin *User, id string
 	defer transaction.Rollback()
 	var updated User
 	err = transaction.QueryRowContext(ctx,
-		`SELECT id, role, username FROM users WHERE id = ? AND status = ? LIMIT 1`, id, db.StatusNormal).
-		Scan(&updated.ID, &updated.Role, &updated.Username)
+		`SELECT avatar_file_id, id, role, username FROM users WHERE id = ? AND status = ? LIMIT 1`, id, db.StatusNormal).
+		Scan(&updated.AvatarFileID, &updated.ID, &updated.Role, &updated.Username)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, failure.New(http.StatusNotFound, "User not found")
 	}
@@ -377,7 +379,7 @@ func endAccount(ctx context.Context, database *sql.DB, id string, removeData Rem
 		username = deletedUsername(username)
 	}
 	if _, err := transaction.ExecContext(ctx, `
-		UPDATE users SET password_hash = NULL, registration_ip = NULL, registration_user_agent = NULL, status = ?,
+		UPDATE users SET avatar_file_id = NULL, password_hash = NULL, registration_ip = NULL, registration_user_agent = NULL, status = ?,
 			updated_at = ?, username = ?
 		WHERE id = ?`, db.StatusDeleted, db.Millis(time.Now()), username, id); err != nil {
 		return err

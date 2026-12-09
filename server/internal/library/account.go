@@ -46,7 +46,7 @@ func RemoveAccountFiles(storage files.Storage, userID string, fileIDs []string) 
 	if userID == "" || path.Base(userID) != userID || userID == "." || userID == ".." {
 		return
 	}
-	for _, folder := range []string{"states", "game-saves"} {
+	for _, folder := range []string{"avatars", "states", "game-saves"} {
 		storage.DeleteFolder(path.Join(folder, userID))
 	}
 }
@@ -127,7 +127,7 @@ func deletedGames(ctx context.Context, scope *Scope) map[string]bool {
 // of the games in without. They're kept as <folder>/<user>/<console>/<game>/<file>
 func savesSize(storage files.Storage, userID string, without map[string]bool) int64 {
 	var size int64
-	for _, folder := range []string{"states", "game-saves"} {
+	for _, folder := range []string{"avatars", "states", "game-saves"} {
 		folderPath, ok := storage.Path(path.Join(folder, userID))
 		if !ok || userID == "" {
 			continue

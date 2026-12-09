@@ -1,10 +1,12 @@
 import { Button, Text, TextField } from '@radix-ui/themes'
 import { type SubmitEvent, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useRevalidator } from 'react-router'
 import { useSWRConfig } from 'swr'
 import { client } from '#@/api/client.ts'
 import type { Account } from '#@/api/types.ts'
 import { usernameRule } from '#@/constants/auth.ts'
+import { UserAvatar } from '#@/pages/library/components/user-avatar.tsx'
 import { RolePicker } from './role-picker.tsx'
 
 function messageOf(error: unknown, fallback: string) {
@@ -18,6 +20,7 @@ function messageOf(error: unknown, fallback: string) {
 export function AccountAdminControls({ own = false, user }: Readonly<{ own?: boolean; user: Account }>) {
   const { t } = useTranslation()
   const { mutate } = useSWRConfig()
+  const { revalidate } = useRevalidator()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<null | string>(null)
 
@@ -28,6 +31,23 @@ export function AccountAdminControls({ own = false, user }: Readonly<{ own?: boo
     try {
       await client.users[':id'].$patch({ form, param: { id: user.id } })
       await mutate({ endpoint: 'users', method: 'get' })
+    } catch (error) {
+      setError(messageOf(error, t('error.unknown')))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function removePicture() {
+    setBusy(true)
+    setError(null)
+    try {
+      await client.users[':id'].avatar.$delete({ param: { id: user.id } })
+      await mutate({ endpoint: 'users', method: 'get' })
+      // One's own picture shows in the menu too
+      if (own) {
+        await revalidate()
+      }
     } catch (error) {
       setError(messageOf(error, t('error.unknown')))
     } finally {
@@ -71,6 +91,21 @@ export function AccountAdminControls({ own = false, user }: Readonly<{ own?: boo
           {t('auth.rename')}
         </Button>
       </form>
+
+      {/* A picture the account added, which an admin may take away */}
+      {user.avatarFileId ? (
+        <div className='flex items-center gap-3'>
+          <UserAvatar
+            className='size-10 bg-(--accent-9) text-base text-white'
+            fileId={user.avatarFileId}
+            name={user.username}
+          />
+          <Button disabled={busy} onClick={removePicture} type='button' variant='soft'>
+            <span className='icon-[mdi--delete]' />
+            {t('profile.removePicture')}
+          </Button>
+        </div>
+      ) : null}
 
       {/* The owner stays an admin */}
       {user.isSuper || own ? null : (

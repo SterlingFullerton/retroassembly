@@ -35,6 +35,8 @@ export type Role = 'admin' | 'contributor' | 'player'
 
 /** A user, as the server names them */
 export interface User {
+  /** The profile picture's file id, or null for the first letter of the username */
+  avatarFileId?: null | string
   id: string
   libraryMode: number
   /** A player plays; a contributor also adds and edits games; an admin also deletes them and manages the accounts */

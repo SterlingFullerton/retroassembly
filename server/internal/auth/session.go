@@ -40,7 +40,9 @@ func (t JSTime) MarshalJSON() ([]byte, error) {
 
 // User is the signed-in user, as the API answers it
 type User struct {
-	ID string `json:"id"`
+	// The profile picture's file id (see AvatarFolder), or nil for the first letter of the username
+	AvatarFileID *string `json:"avatarFileId"`
+	ID           string  `json:"id"`
 	// What pages from before there were roles read instead of the role: 1 for a player, who can't change the library
 	LibraryMode int `json:"libraryMode"`
 	// "player", "contributor" or "admin" (see RolePlayer)
@@ -135,12 +137,12 @@ func CurrentUser(ctx context.Context, database *sql.DB, token, authMode string) 
 		found                              User
 	)
 	err = database.QueryRowContext(ctx, `
-		SELECT s.id, s.created_at, s.expires_at, s.last_activity_at, u.id, u.role, u.username
+		SELECT s.id, s.created_at, s.expires_at, s.last_activity_at, u.avatar_file_id, u.id, u.role, u.username
 		FROM sessions s INNER JOIN users u ON s.user_id = u.id
 		WHERE s.token = ? AND s.status = ? AND u.status = ? AND s.authentication_method = ? AND s.expires_at > ?
 		LIMIT 1`,
 		hashToken(token), db.StatusNormal, db.StatusNormal, method, db.Millis(now),
-	).Scan(&sessionID, &createdAt, &expiresAt, &lastActivity, &found.ID, &found.Role, &found.Username)
+	).Scan(&sessionID, &createdAt, &expiresAt, &lastActivity, &found.AvatarFileID, &found.ID, &found.Role, &found.Username)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, time.Time{}, nil
 	}
@@ -220,9 +222,9 @@ func Login(ctx context.Context, database *sql.DB, username, password string, cli
 	err = sql.ErrNoRows
 	if name != "" {
 		err = database.QueryRowContext(ctx,
-			`SELECT id, role, username, password_hash FROM users WHERE username = ? AND status = ? LIMIT 1`,
+			`SELECT avatar_file_id, id, role, username, password_hash FROM users WHERE username = ? AND status = ? LIMIT 1`,
 			name, db.StatusNormal,
-		).Scan(&user.ID, &user.Role, &user.Username, &passwordHash)
+		).Scan(&user.AvatarFileID, &user.ID, &user.Role, &user.Username, &passwordHash)
 		user.withRole(user.Role)
 	}
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {

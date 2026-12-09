@@ -4,6 +4,7 @@ import { lazy, Suspense, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { useGlobalLoaderData } from '#@/pages/hooks/use-global-loader-data.ts'
+import { UserAvatar } from '#@/pages/library/components/user-avatar.tsx'
 import { routes } from '#@/pages/routes.ts'
 import { useViewport } from '../../../hooks/use-viewport.ts'
 import { getSettingsPath, useSettingsOrigin } from '../../../settings/sections.ts'
@@ -25,6 +26,7 @@ export function LayoutMenu({ large = false }: Readonly<{ large?: boolean }>) {
   const { t } = useTranslation()
   const { currentUser } = useGlobalLoaderData()
   const username = currentUser && 'username' in currentUser ? currentUser.username : ''
+  const avatarFileId = currentUser && 'avatarFileId' in currentUser ? currentUser.avatarFileId : undefined
   const navigate = useNavigate()
   const { linkState } = useSettingsOrigin()
   const { isLargeScreen } = useViewport()
@@ -72,14 +74,14 @@ export function LayoutMenu({ large = false }: Readonly<{ large?: boolean }>) {
             type='button'
           >
             {/* Ringed while its menu is open */}
-            <span
+            <UserAvatar
               className={clsx(
-                'grid place-items-center rounded-full bg-white font-semibold text-(--accent-9) uppercase ring-white ring-offset-2 ring-offset-(--accent-9) group-data-[state=open]:ring-2',
+                'bg-white text-(--accent-9) ring-white ring-offset-2 ring-offset-(--accent-9) group-data-[state=open]:ring-2',
                 large ? 'size-8 text-sm' : 'size-6 text-xs',
               )}
-            >
-              {username.trim().charAt(0) || <span className='icon-[mdi--account]' />}
-            </span>
+              fileId={avatarFileId}
+              name={username}
+            />
           </button>
         </DropdownMenu.Trigger>
 
@@ -91,9 +93,7 @@ export function LayoutMenu({ large = false }: Readonly<{ large?: boolean }>) {
         >
           {/* Who's signed in, and the way to their profile */}
           <DropdownMenu.Item className='h-auto! gap-3! py-2!' onClick={handleClickProfile}>
-            <span className='grid size-8 shrink-0 place-items-center rounded-full bg-(--accent-9) text-sm font-semibold text-white uppercase'>
-              {username.trim().charAt(0) || <span className='icon-[mdi--account]' />}
-            </span>
+            <UserAvatar className='size-8 bg-(--accent-9) text-sm text-white' fileId={avatarFileId} name={username} />
             <span className='flex min-w-0 flex-1 flex-col'>
               {username ? <span className='max-w-48 truncate font-semibold'>{username}</span> : null}
               <span className={clsx({ 'text-xs opacity-70': username })}>{t('profile.view')}</span>

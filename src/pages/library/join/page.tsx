@@ -37,6 +37,7 @@ import {
 } from '#@/pages/library/components/emulator-portal/game-overlay/perf-readout.tsx'
 import { Countdown } from '#@/pages/library/components/emulator-portal/game-overlay/shared-pause.tsx'
 import { VirtualGamepadButton } from '#@/pages/library/components/emulator-portal/game-overlay/virtual-gamepad-button.tsx'
+import { UserAvatar } from '#@/pages/library/components/user-avatar.tsx'
 import { useFocusIndicator } from '#@/pages/library/hooks/use-focus-indicator.ts'
 import { useGamepadMapping } from '#@/pages/library/hooks/use-gamepad-mapping.ts'
 import { useGamepads } from '#@/pages/library/hooks/use-gamepads.ts'
@@ -1195,7 +1196,16 @@ export default function JoinPage() {
                 />
                 <span className='min-w-0 text-left'>
                   <span className='block truncate font-semibold'>{gameTitle(game)}</span>
-                  <span className='block truncate text-sm text-white/70'>{hostLine(game)}</span>
+                  <span className='flex min-w-0 items-center gap-1.5 text-sm text-white/70'>
+                    {game.host ? (
+                      <UserAvatar
+                        className='size-4 bg-white/25 text-[0.6rem] text-white'
+                        fileId={game.hostAvatar}
+                        name={game.host}
+                      />
+                    ) : null}
+                    <span className='truncate'>{hostLine(game)}</span>
+                  </span>
                 </span>
               </button>
             ))}

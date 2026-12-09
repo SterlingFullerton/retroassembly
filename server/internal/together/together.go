@@ -48,10 +48,11 @@ type Invitation struct {
 	// The console and the emulator the game is played with, for the guest's keys to be the ones they'd play it with
 	Core     string `json:"core,omitempty"`
 	Platform string `json:"platform,omitempty"`
-	// The host's name, for a guest choosing among games
-	Host  string `json:"host"`
-	Offer string `json:"offer"`
-	Title string `json:"title"`
+	// The host's name, for a guest choosing among games, and their profile picture's file id, if they have one
+	Host       string `json:"host"`
+	HostAvatar string `json:"hostAvatar,omitempty"`
+	Offer      string `json:"offer"`
+	Title      string `json:"title"`
 	// A console of a linked pair on the server, which has no save states
 	Linked bool `json:"linked,omitempty"`
 	// A game on the server that the player looking it up started, so they get its starter's menu however they came back
@@ -71,10 +72,11 @@ type Game struct {
 
 // Listing is a game shown to everyone signed in: what it is, whose, and the code that joins it
 type Listing struct {
-	Code     string `json:"code"`
-	Controls string `json:"controls"`
-	Host     string `json:"host"`
-	Title    string `json:"title"`
+	Code       string `json:"code"`
+	Controls   string `json:"controls"`
+	Host       string `json:"host"`
+	HostAvatar string `json:"hostAvatar,omitempty"`
+	Title      string `json:"title"`
 	// The second console of a linked pair on the NAS, for a friend of its starter
 	SecondConsole bool `json:"secondConsole,omitempty"`
 }
@@ -176,7 +178,7 @@ func (i *Invitations) List() []Listing {
 	found := []dated{}
 	for code, each := range i.waiting {
 		if each.answer == "" {
-			found = append(found, dated{Listing{Code: code, Controls: each.Controls, Host: each.Host, Title: each.Title}, each.expires})
+			found = append(found, dated{Listing{Code: code, Controls: each.Controls, Host: each.Host, HostAvatar: each.HostAvatar, Title: each.Title}, each.expires})
 		}
 	}
 	sort.Slice(found, func(a, b int) bool {

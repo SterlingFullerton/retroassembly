@@ -33,7 +33,9 @@ export function Total({ className, label, value }: Readonly<{ className?: string
   return (
     <div className={clsx('flex flex-col gap-0.5 rounded-(--radius-3) border border-(--gray-5) px-3 py-2', className)}>
       <Skeleton loading={value === undefined}>
-        <span className='truncate text-xl font-semibold tabular-nums'>{value ?? '0'}</span>
+        <span className='truncate text-xl font-semibold tabular-nums' title={value}>
+          {value ?? '0'}
+        </span>
       </Skeleton>
       <span className='text-xs text-(--gray-11)'>{label}</span>
     </div>
