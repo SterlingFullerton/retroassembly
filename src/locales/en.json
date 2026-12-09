@@ -741,5 +741,20 @@
   "game.resetBoxArt": "Reset box art?",
   "game.saved": "Saved",
   "game.saveFailed": "Couldn't save. Try again.",
-  "game.dateFormat": "Use a date like {{example}}"
+  "game.dateFormat": "Use a date like {{example}}",
+  "error.gameFileMissing": "This game's file isn't on the server.",
+  "libraryScan.title": "Games folder on the server",
+  "libraryScan.note": "Adds the games and BIOS files in the folder where they are. Files in it are never changed.",
+  "libraryScan.scan": "Scan folder",
+  "libraryScan.running": "Scanning…",
+  "libraryScan.failed": "The scan couldn't start.",
+  "libraryScan.showAdded": "Show added games",
+  "libraryScan.added_one": "{{count}} game added",
+  "libraryScan.added_other": "{{count}} games added",
+  "libraryScan.bioses_one": "{{count}} BIOS file added",
+  "libraryScan.bioses_other": "{{count}} BIOS files added",
+  "libraryScan.skipped_one": "{{count}} file skipped",
+  "libraryScan.skipped_other": "{{count}} files skipped",
+  "libraryScan.missing_one": "{{count}} game's file is missing",
+  "libraryScan.missing_other": "{{count}} games' files are missing"
 }

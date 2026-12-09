@@ -21,6 +21,7 @@ part was ported from: `git show ee0408ee^:<path>` shows it as it was just before
   `PUT /api/v1/users/{id}/password`
 - One's own account: `POST /api/v1/users/current/delete`, `GET /api/v1/sessions`, `DELETE /api/v1/sessions/others`
 - Adding games: `POST /api/v1/roms`, streamed to disk, looked up in the game info database
+- The games folder on the server (`LIBRARY_DIR`): `GET`/`POST /api/v1/library/scan`, for admins; also scanned at start
   (`GAME_INFO_DB`, or `game-info/game-info.sqlite`; without it, games are added by their
   file names), and PSP discs compressed to CSO afterwards
 - Editing and deleting games: `PATCH` and `DELETE /api/v1/roms/{id}`, `DELETE /api/v1/roms`, `POST` and

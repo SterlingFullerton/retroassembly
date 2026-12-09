@@ -733,5 +733,16 @@
   "game.resetBoxArt": "重置封面？",
   "game.saved": "已保存",
   "game.saveFailed": "保存失败，请重试。",
-  "game.dateFormat": "请按 {{example}} 的格式输入日期"
+  "game.dateFormat": "请按 {{example}} 的格式输入日期",
+  "error.gameFileMissing": "服务器上没有这款游戏的文件。",
+  "libraryScan.title": "服务器上的游戏文件夹",
+  "libraryScan.note": "就地添加文件夹中的游戏和 BIOS 文件。文件夹中的文件不会被更改。",
+  "libraryScan.scan": "扫描文件夹",
+  "libraryScan.running": "正在扫描…",
+  "libraryScan.failed": "无法开始扫描。",
+  "libraryScan.showAdded": "查看已添加的游戏",
+  "libraryScan.added_other": "已添加 {{count}} 款游戏",
+  "libraryScan.bioses_other": "已添加 {{count}} 个 BIOS 文件",
+  "libraryScan.skipped_other": "已跳过 {{count}} 个文件",
+  "libraryScan.missing_other": "{{count}} 款游戏的文件缺失"
 }

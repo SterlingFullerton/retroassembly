@@ -259,3 +259,34 @@ export interface SearchCounts {
   history: number
   platforms: Partial<Record<PlatformName, number>>
 }
+
+/** A file a scan of the games folder on the server found, by its path in the folder */
+export interface LibraryScanItem {
+  path: string
+  platform?: string
+  /** Why it wasn't added: "console" (no console known for it), "duplicate" (a game of that name is in the library), "limit", "name", or the error */
+  reason?: string
+}
+
+/** What a scan of the games folder on the server did: the lists hold the first files of each kind, the counts all */
+export interface LibraryScanReport {
+  added: LibraryScanItem[]
+  addedCount: number
+  biosCount: number
+  bioses: LibraryScanItem[]
+  error?: string
+  finishedAt?: string
+  known: number
+  missing: LibraryScanItem[]
+  missingCount: number
+  skipped: LibraryScanItem[]
+  skippedCount: number
+  startedAt: string
+}
+
+/** Whether the server has a games folder (LIBRARY_DIR), whether a scan of it is running, and the last one's report */
+export interface LibraryScanStatus {
+  folder: boolean
+  last: LibraryScanReport | null
+  running: boolean
+}

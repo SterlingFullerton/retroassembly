@@ -365,28 +365,6 @@ func (s *Server) addRom(ctx context.Context, scope library.Scope, file *upload, 
 			fmt.Sprintf("File extension %s is not supported for platform %s", extension, platform))
 	}
 
-	// The game's info, from the game info database
-	var launchbox, libretro library.Object
-	hasLaunchbox := true
-	if !hasMD5 {
-		md5 = ""
-	}
-	results, err := s.gameInfo.Identify([]gameinfo.File{{MD5: &md5, Name: file.fileName}}, platform)
-	if err != nil {
-		log.Println(err)
-	} else if len(results) > 0 {
-		launchbox, libretro = results[0].Launchbox, results[0].Libretro
-	}
-	// Known to libretro but not matched in LaunchBox, which has the description: often only a revision or dump tag in
-	// the name is in the way, so it's looked up again without them
-	if libretro != nil && launchbox == nil {
-		name, _ := libretro.Get("name").(string)
-		launchbox = s.gameInfo.LaunchboxAgain(file.fileName, name, platform)
-		// Not found again, LaunchBox's side is left out of what's stored, rather than kept as none
-		hasLaunchbox = launchbox != nil
-	}
-	launchbox, libretro = withoutNulls(launchbox), withoutNulls(libretro)
-
 	// The file, stored under its digest
 	digest := file.digest
 	fileID := path.Join("roms", platform, digest+extension)
@@ -425,24 +403,8 @@ func (s *Server) addRom(ctx context.Context, scope library.Scope, file *upload, 
 		library.RomField{Column: "disc_number", Value: discNumber})
 	add("file_id", fileID)
 	add("file_name", file.fileName)
-	add("game_developer", either(get(launchbox, "developer"), get(libretro, "developer")))
-	add("game_genres", genresOf(launchbox))
-	add("game_name", either(get(launchbox, "name"), get(libretro, "name")))
-	add("game_players", either(get(launchbox, "maxPlayers"), get(libretro, "users")))
-	add("game_publisher", either(get(launchbox, "publisher"), get(libretro, "publisher")))
-	add("game_release_date", releaseDateOf(launchbox))
-	add("game_release_year", releaseYearOf(launchbox, libretro))
-	add("launchbox_game_id", get(launchbox, "databaseId"))
-	add("libretro_game_id", get(libretro, "id"))
+	fields = append(fields, s.gameFields(file.fileName, md5, hasMD5, platform)...)
 	add("platform", platform)
-	if launchbox != nil || libretro != nil {
-		metadata := library.Object{}
-		if hasLaunchbox {
-			metadata = append(metadata, library.Field{Key: "launchbox", Value: nullable(launchbox)})
-		}
-		metadata = append(metadata, library.Field{Key: "libretro", Value: nullable(libretro)})
-		add("raw_game_metadata", string(library.MustJSON(metadata)))
-	}
 	// Kept under the library's account, whoever added it
 	add("user_id", scope.LibraryOwnerID)
 
@@ -473,6 +435,56 @@ func (s *Server) addRom(ctx context.Context, scope library.Scope, file *upload, 
 		}
 	}
 	return rom, nil
+}
+
+// gameFields is what the game info database knows of a game, by its file's name and, when it's known, its MD5, as the
+// game's columns: its name, developer, players and the rest. None for a game it doesn't know
+func (s *Server) gameFields(fileName, md5 string, hasMD5 bool, platform string) []library.RomField {
+	// The game's info, from the game info database
+	var launchbox, libretro library.Object
+	hasLaunchbox := true
+	if !hasMD5 {
+		md5 = ""
+	}
+	results, err := s.gameInfo.Identify([]gameinfo.File{{MD5: &md5, Name: fileName}}, platform)
+	if err != nil {
+		log.Println(err)
+	} else if len(results) > 0 {
+		launchbox, libretro = results[0].Launchbox, results[0].Libretro
+	}
+	// Known to libretro but not matched in LaunchBox, which has the description: often only a revision or dump tag in
+	// the name is in the way, so it's looked up again without them
+	if libretro != nil && launchbox == nil {
+		name, _ := libretro.Get("name").(string)
+		launchbox = s.gameInfo.LaunchboxAgain(fileName, name, platform)
+		// Not found again, LaunchBox's side is left out of what's stored, rather than kept as none
+		hasLaunchbox = launchbox != nil
+	}
+	launchbox, libretro = withoutNulls(launchbox), withoutNulls(libretro)
+	var fields []library.RomField
+	add := func(column string, value any) {
+		if value != nil {
+			fields = append(fields, library.RomField{Column: column, Value: value})
+		}
+	}
+	add("game_developer", either(get(launchbox, "developer"), get(libretro, "developer")))
+	add("game_genres", genresOf(launchbox))
+	add("game_name", either(get(launchbox, "name"), get(libretro, "name")))
+	add("game_players", either(get(launchbox, "maxPlayers"), get(libretro, "users")))
+	add("game_publisher", either(get(launchbox, "publisher"), get(libretro, "publisher")))
+	add("game_release_date", releaseDateOf(launchbox))
+	add("game_release_year", releaseYearOf(launchbox, libretro))
+	add("launchbox_game_id", get(launchbox, "databaseId"))
+	add("libretro_game_id", get(libretro, "id"))
+	if launchbox != nil || libretro != nil {
+		metadata := library.Object{}
+		if hasLaunchbox {
+			metadata = append(metadata, library.Field{Key: "launchbox", Value: nullable(launchbox)})
+		}
+		metadata = append(metadata, library.Field{Key: "libretro", Value: nullable(libretro)})
+		add("raw_game_metadata", string(library.MustJSON(metadata)))
+	}
+	return fields
 }
 
 func nullable(object library.Object) any {

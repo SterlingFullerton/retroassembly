@@ -25,9 +25,12 @@ type Directories struct {
 	Cache       string
 	Data        string
 	GameSaves   string
-	Roms        string
-	States      string
-	Storage     string
+	// A folder of games and BIOS files already on the server, added to the library where they are and never written to
+	// (LIBRARY_DIR): none when it isn't set
+	Library string
+	Roms    string
+	States  string
+	Storage string
 }
 
 // NASGames is where the game service on the NAS is, and the key it expects
@@ -278,6 +281,14 @@ func absolute(parts ...string) string {
 	return result
 }
 
+// libraryDirectory is LIBRARY_DIR as an absolute path, or none when it isn't set
+func libraryDirectory(value string) string {
+	if strings.TrimSpace(value) == "" {
+		return ""
+	}
+	return absolute(value)
+}
+
 // Load reads the settings. Paths that aren't set are resolved against the current folder, as Node's path.resolve does
 func Load() Config {
 	dataDirectory := env("DATA_DIR", absolute("data"))
@@ -308,6 +319,7 @@ func Load() Config {
 			Cache:       env("CACHE_DIR", filepath.Join(dataDirectory, "cache")),
 			Data:        dataDirectory,
 			GameSaves:   env("SAVES_DIR", filepath.Join(storageDirectory, "game-saves")),
+			Library:     libraryDirectory(Get("LIBRARY_DIR")),
 			Roms:        env("ROMS_DIR", filepath.Join(storageDirectory, "roms")),
 			States:      env("STATES_DIR", filepath.Join(storageDirectory, "states")),
 			Storage:     storageDirectory,
@@ -425,6 +437,13 @@ func (c Config) FilePath(id string) (string, bool) {
 		normalized += "/"
 	}
 	kind, rest, found := strings.Cut(normalized, "/")
+	// A file in the games folder found on the server, where it is; with no such folder, nothing
+	if kind == "library" {
+		if c.Directories.Library == "" || !found {
+			return "", false
+		}
+		return StoragePath(c.Directories.Library, rest)
+	}
 	kindDirectories := map[string]string{
 		"attachments": c.Directories.Attachments,
 		"bioses":      c.Directories.Bioses,

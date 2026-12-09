@@ -4,6 +4,7 @@ import type { PlatformName } from '#@/constants/platform.ts'
 import type { PreferenceSnippet } from '#@/constants/preference.ts'
 import type { Endpoint, NoInput, UrlOf } from './request.ts'
 import type {
+  LibraryScanStatus,
   Account,
   AccountStats,
   CommonPageData,
@@ -64,6 +65,12 @@ export interface ApiRoutes {
       { form: { clientId?: string; core: string; file: Blob; fileType?: string; rom: string; savedAgo?: string } },
       GameSave
     >
+  }
+  library: {
+    scan: {
+      $get: Endpoint<NoInput, LibraryScanStatus>
+      $post: Endpoint<NoInput, { running: true }>
+    }
   }
   launch_records: {
     $get: Endpoint<{ query?: { page?: string; page_size?: string } }, { pagination: Pagination; roms: PlayedRom[] }>

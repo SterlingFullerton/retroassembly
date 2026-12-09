@@ -61,6 +61,8 @@ type Server struct {
 	threadedConsoles map[string]bool
 	// How many controllers each console takes, for lists of what that many can play together
 	platformPlayers map[string]int
+	// The scan of the games folder on the server running, and the last one's report
+	scan libraryScan
 }
 
 // adminID is the library's owner: the oldest admin still in use
@@ -284,6 +286,8 @@ func (s *Server) Handler() (http.Handler, error) {
 		"POST /api/v1/game_saves":                              s.signedIn(s.createGameSave),
 		"POST /api/v1/game_saves/{id}/restore":                 s.signedIn(s.restoreGameSave),
 		"POST /api/v1/roms":                                    s.signedIn(s.createRom),
+		"GET /api/v1/library/scan":                             s.signedIn(s.libraryScanStatus),
+		"POST /api/v1/library/scan":                            s.signedIn(s.startLibraryScan),
 		"POST /api/v1/play_together/invitations":               s.signedIn(s.openInvitation),
 		"GET /api/v1/play_together/invitations":                s.signedIn(s.listInvitations),
 		"GET /api/v1/play_together/address":                    s.signedIn(s.ownAddress),

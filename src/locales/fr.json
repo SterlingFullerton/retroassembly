@@ -741,5 +741,20 @@
   "game.resetBoxArt": "Réinitialiser la jaquette ?",
   "game.saved": "Enregistré",
   "game.saveFailed": "Échec de l'enregistrement. Réessayez.",
-  "game.dateFormat": "Saisissez une date comme {{example}}"
+  "game.dateFormat": "Saisissez une date comme {{example}}",
+  "error.gameFileMissing": "Le fichier de ce jeu n'est pas sur le serveur.",
+  "libraryScan.title": "Dossier de jeux sur le serveur",
+  "libraryScan.note": "Ajoute les jeux et fichiers BIOS du dossier là où ils se trouvent. Ses fichiers ne sont jamais modifiés.",
+  "libraryScan.scan": "Analyser le dossier",
+  "libraryScan.running": "Analyse…",
+  "libraryScan.failed": "L'analyse n'a pas pu démarrer.",
+  "libraryScan.showAdded": "Voir les jeux ajoutés",
+  "libraryScan.added_one": "{{count}} jeu ajouté",
+  "libraryScan.added_other": "{{count}} jeux ajoutés",
+  "libraryScan.bioses_one": "{{count}} fichier BIOS ajouté",
+  "libraryScan.bioses_other": "{{count}} fichiers BIOS ajoutés",
+  "libraryScan.skipped_one": "{{count}} fichier ignoré",
+  "libraryScan.skipped_other": "{{count}} fichiers ignorés",
+  "libraryScan.missing_one": "Fichier manquant pour {{count}} jeu",
+  "libraryScan.missing_other": "Fichiers manquants pour {{count}} jeux"
 }

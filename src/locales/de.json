@@ -741,5 +741,20 @@
   "game.resetBoxArt": "Cover zurücksetzen?",
   "game.saved": "Gespeichert",
   "game.saveFailed": "Speichern fehlgeschlagen. Bitte erneut versuchen.",
-  "game.dateFormat": "Datum wie {{example}} eingeben"
+  "game.dateFormat": "Datum wie {{example}} eingeben",
+  "error.gameFileMissing": "Die Datei dieses Spiels ist nicht auf dem Server.",
+  "libraryScan.title": "Spieleordner auf dem Server",
+  "libraryScan.note": "Fügt die Spiele und BIOS-Dateien im Ordner dort hinzu, wo sie liegen. Dateien darin werden nie geändert.",
+  "libraryScan.scan": "Ordner durchsuchen",
+  "libraryScan.running": "Wird durchsucht…",
+  "libraryScan.failed": "Die Suche konnte nicht starten.",
+  "libraryScan.showAdded": "Hinzugefügte Spiele anzeigen",
+  "libraryScan.added_one": "{{count}} Spiel hinzugefügt",
+  "libraryScan.added_other": "{{count}} Spiele hinzugefügt",
+  "libraryScan.bioses_one": "{{count}} BIOS-Datei hinzugefügt",
+  "libraryScan.bioses_other": "{{count}} BIOS-Dateien hinzugefügt",
+  "libraryScan.skipped_one": "{{count}} Datei übersprungen",
+  "libraryScan.skipped_other": "{{count}} Dateien übersprungen",
+  "libraryScan.missing_one": "Datei von {{count}} Spiel fehlt",
+  "libraryScan.missing_other": "Dateien von {{count}} Spielen fehlen"
 }

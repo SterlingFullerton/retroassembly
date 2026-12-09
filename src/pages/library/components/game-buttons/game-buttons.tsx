@@ -1,6 +1,7 @@
 import { Button, DropdownMenu, HoverCard } from '@radix-ui/themes'
 import { clsx } from 'clsx'
 import { noop } from 'es-toolkit'
+import type { TFunction } from 'i18next'
 import { type MouseEvent, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import { generatePath, useLoaderData, useLocation, useNavigate } from 'react-router'
@@ -367,11 +368,7 @@ function GameButtonsContent({
         <div className='flex min-h-16 w-full items-center justify-center gap-2 rounded-lg bg-(--accent-3) px-3 py-2 lg:w-80'>
           <span className='icon-[mdi--warning-decagram] shrink-0' />
           <span className='min-w-0 text-sm'>
-            <span className='opacity-60'>
-              {error instanceof DownloadError
-                ? t(`error.failedToDownload.${error.kind}`)
-                : t('error.failedToLoadEmulator')}
-            </span>
+            <span className='opacity-60'>{startErrorText(error, t)}</span>
             {/* What went wrong, in the browser's or the emulator's own words: for whoever looks into it */}
             {error instanceof Error && error.message && !(error instanceof DownloadError) ? (
               <span className='block text-xs [overflow-wrap:anywhere] opacity-60' data-testid='start-error-reason'>
@@ -622,4 +619,15 @@ function GameButtonsContent({
       {savesShown}
     </>
   )
+}
+
+/** What a failed start is said to be: a game whose file isn't on the server, a download, or the emulator */
+function startErrorText(error: unknown, t: TFunction) {
+  if (!(error instanceof DownloadError)) {
+    return t('error.failedToLoadEmulator')
+  }
+  if (error.kind === 'game' && error.status === 404) {
+    return t('error.gameFileMissing')
+  }
+  return t(`error.failedToDownload.${error.kind}`)
 }

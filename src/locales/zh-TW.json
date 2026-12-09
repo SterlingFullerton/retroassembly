@@ -733,5 +733,16 @@
   "game.resetBoxArt": "重設封面？",
   "game.saved": "已儲存",
   "game.saveFailed": "儲存失敗，請再試一次。",
-  "game.dateFormat": "請按 {{example}} 的格式輸入日期"
+  "game.dateFormat": "請按 {{example}} 的格式輸入日期",
+  "error.gameFileMissing": "伺服器上沒有這款遊戲的檔案。",
+  "libraryScan.title": "伺服器上的遊戲資料夾",
+  "libraryScan.note": "就地加入資料夾中的遊戲和 BIOS 檔案。資料夾中的檔案不會被更改。",
+  "libraryScan.scan": "掃描資料夾",
+  "libraryScan.running": "正在掃描…",
+  "libraryScan.failed": "無法開始掃描。",
+  "libraryScan.showAdded": "查看已加入的遊戲",
+  "libraryScan.added_other": "已加入 {{count}} 款遊戲",
+  "libraryScan.bioses_other": "已加入 {{count}} 個 BIOS 檔案",
+  "libraryScan.skipped_other": "已略過 {{count}} 個檔案",
+  "libraryScan.missing_other": "{{count}} 款遊戲的檔案遺失"
 }

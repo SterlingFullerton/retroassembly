@@ -733,5 +733,16 @@
   "game.resetBoxArt": "표지를 초기화할까요?",
   "game.saved": "저장됨",
   "game.saveFailed": "저장하지 못했습니다. 다시 시도하세요.",
-  "game.dateFormat": "{{example}} 형식으로 입력하세요"
+  "game.dateFormat": "{{example}} 형식으로 입력하세요",
+  "error.gameFileMissing": "이 게임의 파일이 서버에 없습니다.",
+  "libraryScan.title": "서버의 게임 폴더",
+  "libraryScan.note": "폴더에 있는 게임과 BIOS 파일을 그 자리에서 추가합니다. 폴더의 파일은 변경되지 않습니다.",
+  "libraryScan.scan": "폴더 스캔",
+  "libraryScan.running": "스캔 중…",
+  "libraryScan.failed": "스캔을 시작할 수 없습니다.",
+  "libraryScan.showAdded": "추가된 게임 보기",
+  "libraryScan.added_other": "게임 {{count}}개 추가됨",
+  "libraryScan.bioses_other": "BIOS 파일 {{count}}개 추가됨",
+  "libraryScan.skipped_other": "파일 {{count}}개 건너뜀",
+  "libraryScan.missing_other": "게임 {{count}}개의 파일이 없음"
 }

@@ -20,7 +20,14 @@ type Storage struct {
 
 var errInvalidFileID = errors.New("Invalid file id")
 
+// errReadOnly refuses writing or deleting a file in the games folder found on the server (LIBRARY_DIR), which is the
+// player's own and only ever read
+var errReadOnly = errors.New("Files in the games folder on the server are never changed")
+
 func (s Storage) writablePath(id string) (string, error) {
+	if IsInPlace(id) {
+		return "", errReadOnly
+	}
 	filePath, ok := s.Path(id)
 	if !ok {
 		return "", errInvalidFileID

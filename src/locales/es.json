@@ -741,5 +741,20 @@
   "game.resetBoxArt": "¿Restablecer la portada?",
   "game.saved": "Guardado",
   "game.saveFailed": "No se pudo guardar. Inténtalo de nuevo.",
-  "game.dateFormat": "Usa una fecha como {{example}}"
+  "game.dateFormat": "Usa una fecha como {{example}}",
+  "error.gameFileMissing": "El archivo de este juego no está en el servidor.",
+  "libraryScan.title": "Carpeta de juegos en el servidor",
+  "libraryScan.note": "Añade los juegos y archivos BIOS de la carpeta donde están. Sus archivos nunca se modifican.",
+  "libraryScan.scan": "Explorar carpeta",
+  "libraryScan.running": "Explorando…",
+  "libraryScan.failed": "No se pudo iniciar la exploración.",
+  "libraryScan.showAdded": "Ver juegos añadidos",
+  "libraryScan.added_one": "{{count}} juego añadido",
+  "libraryScan.added_other": "{{count}} juegos añadidos",
+  "libraryScan.bioses_one": "{{count}} archivo BIOS añadido",
+  "libraryScan.bioses_other": "{{count}} archivos BIOS añadidos",
+  "libraryScan.skipped_one": "{{count}} archivo omitido",
+  "libraryScan.skipped_other": "{{count}} archivos omitidos",
+  "libraryScan.missing_one": "Falta el archivo de {{count}} juego",
+  "libraryScan.missing_other": "Faltan los archivos de {{count}} juegos"
 }

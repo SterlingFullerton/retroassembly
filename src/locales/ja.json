@@ -733,5 +733,16 @@
   "game.resetBoxArt": "パッケージ画像をリセットしますか？",
   "game.saved": "保存しました",
   "game.saveFailed": "保存できませんでした。もう一度お試しください。",
-  "game.dateFormat": "{{example}} の形式で入力してください"
+  "game.dateFormat": "{{example}} の形式で入力してください",
+  "error.gameFileMissing": "このゲームのファイルがサーバーにありません。",
+  "libraryScan.title": "サーバーのゲームフォルダー",
+  "libraryScan.note": "フォルダー内のゲームとBIOSファイルをその場所のまま追加します。フォルダー内のファイルは変更されません。",
+  "libraryScan.scan": "フォルダーをスキャン",
+  "libraryScan.running": "スキャン中…",
+  "libraryScan.failed": "スキャンを開始できませんでした。",
+  "libraryScan.showAdded": "追加したゲームを表示",
+  "libraryScan.added_other": "{{count}}本のゲームを追加",
+  "libraryScan.bioses_other": "{{count}}個のBIOSファイルを追加",
+  "libraryScan.skipped_other": "{{count}}個のファイルをスキップ",
+  "libraryScan.missing_other": "{{count}}本のゲームのファイルが見つかりません"
 }
