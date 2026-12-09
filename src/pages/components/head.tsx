@@ -5,6 +5,7 @@ import { Links, Meta } from 'react-router'
 import { metadata } from '#@/constants/metadata.ts'
 import { cdnHost, isCDNCacheEnabled, libretroThumbnailsHost } from '#@/utils/isomorphic/cdn.ts'
 import { getFontFaces } from '#@/utils/isomorphic/fonts.ts'
+import { scrollBarProbe } from '#@/utils/isomorphic/scroll-bar-probe.ts'
 
 export function Head({ themeColor = metadata.themeColor }: Readonly<{ themeColor?: string }>) {
   const { t } = useTranslation()
@@ -36,6 +37,9 @@ export function Head({ themeColor = metadata.themeColor }: Readonly<{ themeColor
       <link href='/manifest.webmanifest' rel='manifest' />
 
       <style dangerouslySetInnerHTML={{ __html: getFontFaces() }} />
+
+      {/* Before the page is drawn, so where the browser draws its own scroll bars they're never seen (see scroll-bar-probe.ts) */}
+      <script dangerouslySetInnerHTML={{ __html: scrollBarProbe }} />
 
       <meta content='website' property='og:type' />
       <meta content={metadata.title} property='og:title' />

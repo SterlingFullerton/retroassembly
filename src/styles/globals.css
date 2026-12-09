@@ -276,37 +276,35 @@ body {
   }
 }
 
-/* Firefox, which can only colour or thin its own bar: the line alone, while the pointer is over what it scrolls. The
-   window, the rows swiped sideways and the lists marked data-scroll-bar='y' hide it instead, keep 10px for a bar as
-   Chromium does, and utils/client/scroll-bars.ts draws the line on dots there */
-@supports not selector(::-webkit-scrollbar) {
-  @media (hover: hover) {
-    .radix-themes,
-    .radix-themes * {
-      scrollbar-color: transparent transparent;
-      scrollbar-width: thin;
-    }
+/* Firefox and the browsers built on it, which can only colour or thin their own bar: the line alone, while the pointer
+   is over what it scrolls. The window, the rows swiped sideways and the lists marked data-scroll-bar='y' hide it
+   instead, keep 10px for a bar as Chromium does, and utils/client/scroll-bars.ts draws the line on dots there. Which
+   browsers they are is found by trying, not asked (see utils/isomorphic/scroll-bar-probe.ts) */
+@media (hover: hover) {
+  .native-scrollbars :is(.radix-themes, .radix-themes *) {
+    scrollbar-color: transparent transparent;
+    scrollbar-width: thin;
+  }
 
-    html {
-      padding-right: 10px;
-      scrollbar-width: none;
-    }
+  html.native-scrollbars {
+    padding-right: 10px;
+    scrollbar-width: none;
+  }
 
-    .radix-themes :hover {
-      scrollbar-color: var(--scrollbar-thumb) transparent;
-    }
+  .native-scrollbars .radix-themes :hover {
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+  }
 
-    .radix-themes :is(.swipe-row, [data-scroll-bar='y']) {
-      scrollbar-width: none;
-    }
+  .native-scrollbars .radix-themes :is(.swipe-row, [data-scroll-bar='y']) {
+    scrollbar-width: none;
+  }
 
-    .swipe-row {
-      border-bottom: 10px solid transparent;
-    }
+  .native-scrollbars .swipe-row {
+    border-bottom: 10px solid transparent;
+  }
 
-    [data-scroll-bar='y'] {
-      border-right: 10px solid transparent;
-    }
+  .native-scrollbars [data-scroll-bar='y'] {
+    border-right: 10px solid transparent;
   }
 }
 

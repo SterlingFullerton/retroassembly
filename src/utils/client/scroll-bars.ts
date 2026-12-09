@@ -1,8 +1,9 @@
 import { isBrowser } from 'es-toolkit'
+import { nativeScrollBarsClass } from '#@/utils/isomorphic/scroll-bar-probe.ts'
 
 /*
- * Scroll bars (see globals.css) in Firefox, which can only colour its own bar, or thin it, and on Windows lays it over
- * what it scrolls. The window, the rows swiped sideways and the lists marked data-scroll-bar='y' hide it, and this
+ * Scroll bars (see globals.css) in Firefox and the browsers built on it (found as scroll-bar-probe.ts says), which can
+ * only colour their own bar, or thin it, and on Windows lay it over what it scrolls. The window, the rows swiped sideways and the lists marked data-scroll-bar='y' hide it, and this
  * draws the same line on dots in the 10px they keep for it, draggable: the window's while the pointer is in the window,
  * and another over whichever row or list the pointer is on.
  *
@@ -287,7 +288,7 @@ function whenReady(draw: () => void) {
 if (isBrowser()) {
   if (matchMedia('(hover: none)').matches) {
     whenReady(drawTouchBars)
-  } else if (!CSS.supports('selector(::-webkit-scrollbar)')) {
+  } else if (document.documentElement.classList.contains(nativeScrollBarsClass)) {
     whenReady(drawBars)
   }
 }
