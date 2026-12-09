@@ -45,10 +45,9 @@ import {
   readStoredGame,
 } from '#@/emulator/game-storage.ts'
 import { keepLastFrame } from '#@/emulator/keep-last-frame.ts'
-import { getSoloSaveKind } from '#@/emulator/linked-ds/kinds.ts'
+import { getLinkedRetroarchConfig, getSoloSaveKind } from '#@/emulator/linked-ds/kinds.ts'
 import {
   finishLinkedConsoles,
-  getConsoleNickname,
   getHostModuleOptions,
   hostLinkedGuest,
   startLinkedConsoles,
@@ -451,20 +450,9 @@ export function useEmulatorSessionController({
         video_smooth: preference.emulator.videoSmooth,
         // A larger audio buffer keeps sound from crackling when a frame takes too long
         ...(launchProfile.audioLatency ? { audio_latency: launchProfile.audioLatency } : {}),
-        // Each linked console's name to the others, which its wireless address is made from
-        // Nor is any console rewound or run fast, the host's or a friend's (theirs are given these settings too): the
-        // others would be left behind
-        ...(linkedPlan
-          ? {
-              input_hold_fast_forward: 'nul',
-              input_hold_fast_forward_btn: 'nul',
-              input_toggle_fast_forward: 'nul',
-              netplay_nickname: getConsoleNickname(0),
-              rewind_enable: false,
-              // Nor run ahead, which runs each frame twice from a snapshot: what a console sent would be sent again
-              run_ahead_enabled: false,
-            }
-          : {}),
+        // A linked game's consoles: named to each other, and never rewound, run fast or run ahead (friends' consoles
+        // are started from these settings too)
+        ...(linkedPlan ? getLinkedRetroarchConfig() : {}),
       },
       retroarchCoreConfig: {
         ...preference.emulator.core[core],

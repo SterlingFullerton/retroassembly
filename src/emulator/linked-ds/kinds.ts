@@ -122,3 +122,25 @@ export function getSoloSaveKind(core: string) {
 export function getLinkedKindOfCore(core: string) {
   return Object.values(kinds).find((kind) => kind?.core === core)
 }
+
+/** How a console is named to the others, by its id: also what its wireless address is made from */
+export function getConsoleNickname(id: number) {
+  return `Player${id + 1}`
+}
+
+/**
+ * What every console of a linked game runs with, of either kind, over the player's own settings: the host's (`id` 0),
+ * and each friend's, started from the host's. None is rewound, run fast or run ahead: the others would be left behind,
+ * and running ahead runs each frame twice from a snapshot, so what a console sent would be sent again. This is also why
+ * the linked emulators needn't be marked heavy (see consoles/emulators.ts): heavy only turns these off
+ */
+export function getLinkedRetroarchConfig(id = 0) {
+  return {
+    input_hold_fast_forward: 'nul',
+    input_hold_fast_forward_btn: 'nul',
+    input_toggle_fast_forward: 'nul',
+    netplay_nickname: getConsoleNickname(id),
+    rewind_enable: false,
+    run_ahead_enabled: false,
+  }
+}

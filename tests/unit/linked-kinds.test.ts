@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { getLinkedKind, getLinkedKindOfCore } from '../../src/emulator/linked-ds/kinds.ts'
+import { resolveConsole } from '../../src/consoles/registry.ts'
+import { getLinkedKind, getLinkedKindOfCore, getLinkedRetroarchConfig } from '../../src/emulator/linked-ds/kinds.ts'
 
 await describe('linked consoles', async () => {
   await it('links DS games by four and Game Boy games by two, each with an emulator of its own', () => {
@@ -41,5 +42,24 @@ await describe('linked consoles', async () => {
     assert.equal(save.core, 'melonds')
     assert.equal(save.likeType, 'dsv')
     assert.equal(save.fromLike(new Uint8Array([1, 2, 3])), undefined)
+  })
+
+  await it('never runs a linked console ahead, rewinds it or runs it fast, whatever its emulator would be given', () => {
+    for (const platform of ['gb', 'gbc', 'nds']) {
+      const kind = getLinkedKind(platform)
+      assert.ok(kind)
+      // What the player's own settings may give the emulator, which the linked settings go over
+      const own = { rewind_enable: true, run_ahead_enabled: resolveConsole(platform, kind.core).launch.runAhead }
+      for (const id of [0, 1, 3]) {
+        const config = { ...own, ...getLinkedRetroarchConfig(id) }
+        assert.equal(config.run_ahead_enabled, false, `${platform} console ${id} runs ahead`)
+        assert.equal(config.rewind_enable, false, `${platform} console ${id} rewinds`)
+        assert.equal(config.input_hold_fast_forward, 'nul')
+        assert.equal(config.input_toggle_fast_forward, 'nul')
+        assert.equal(config.netplay_nickname, `Player${id + 1}`)
+      }
+    }
+    // The Game Boy's linked emulator isn't heavy, so alone it would run ahead: the linked settings are what stop it
+    assert.equal(resolveConsole('gb', 'gambattelink').launch.runAhead, true)
   })
 })
