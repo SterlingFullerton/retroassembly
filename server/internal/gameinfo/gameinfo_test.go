@@ -158,6 +158,9 @@ func TestLookup(t *testing.T) {
 		t.Fatal(err)
 	}
 	info := &Database{Path: path, Platforms: data.GameInfoPlatforms}
+	// The lookups below leave the database open, and on Windows its file can't be removed with the test's folder
+	// while the database is
+	t.Cleanup(func() { info.Close() })
 	for _, test := range loaded.Lookups {
 		files := make([]File, len(test.Input.Files))
 		for i, file := range test.Input.Files {
@@ -208,6 +211,7 @@ func TestLaunchboxCover(t *testing.T) {
 	}
 	database.Close()
 	lookup := &Database{Path: path}
+	t.Cleanup(func() { lookup.Close() })
 	if got := lookup.LaunchboxCover("42"); got != "r2_0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0.jpg" {
 		t.Errorf("cover of 42: %q", got)
 	}
@@ -218,7 +222,9 @@ func TestLaunchboxCover(t *testing.T) {
 	database, _ = sql.Open("sqlite", older)
 	database.Exec(`CREATE TABLE launchbox_games (database_id INTEGER PRIMARY KEY)`)
 	database.Close()
-	if got := (&Database{Path: older}).LaunchboxCover("42"); got != "" {
+	olderDatabase := &Database{Path: older}
+	t.Cleanup(func() { olderDatabase.Close() })
+	if got := olderDatabase.LaunchboxCover("42"); got != "" {
 		t.Errorf("without the table: %q", got)
 	}
 	if got := (&Database{Path: filepath.Join(t.TempDir(), "none.sqlite")}).LaunchboxCover("42"); got != "" {

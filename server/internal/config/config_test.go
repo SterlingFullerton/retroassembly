@@ -2,6 +2,7 @@ package config
 
 import (
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -9,40 +10,50 @@ import (
 )
 
 func TestFilePath(t *testing.T) {
+	// The folders as the settings hold them, under a folder of the test's own: on Windows an absolute path is on its
+	// drive's root, so the settings there hold "C:\games"-style paths, and the answers are built with filepath too
+	root := t.TempDir()
+	under := func(parts ...string) string { return filepath.Join(append([]string{root}, parts...)...) }
 	c := Config{Directories: Directories{
-		Attachments: "/art/attachments",
-		Bioses:      "/storage/bioses",
-		GameSaves:   "/storage/game-saves",
-		Roms:        "/games",
-		States:      "/storage/states",
-		Storage:     "/storage",
+		Attachments: under("art", "attachments"),
+		Bioses:      under("storage", "bioses"),
+		GameSaves:   under("storage", "game-saves"),
+		Roms:        under("games"),
+		States:      under("storage", "states"),
+		Storage:     under("storage"),
 	}}
+	// An id that's absolute on this platform is taken as it is and so refused, as it reaches outside the folders:
+	// "/etc/passwd" is absolute only on Unix, while on Windows a drive-lettered path is
+	absolute := "/etc/passwd"
+	if runtime.GOOS == "windows" {
+		absolute = `C:\Windows\win.ini`
+	}
 	cases := []struct {
 		id   string
 		want string
 		ok   bool
 	}{
 		// What the Node server's getFilePath answers for each, with the same folders
-		{"roms/nes/abc.nes", "/games/nes/abc.nes", true},
-		{"attachments/u1/nes/r1/x.png", "/art/attachments/u1/nes/r1/x.png", true},
-		{"states/u1/x.state", "/storage/states/u1/x.state", true},
-		{"other/file.txt", "/storage/other/file.txt", true},
+		{"roms/nes/abc.nes", under("games", "nes", "abc.nes"), true},
+		{"attachments/u1/nes/r1/x.png", under("art", "attachments", "u1", "nes", "r1", "x.png"), true},
+		{"states/u1/x.state", under("storage", "states", "u1", "x.state"), true},
+		{"other/file.txt", under("storage", "other", "file.txt"), true},
 		{"roms/../../retroassembly.sqlite", "", false},
 		{"roms/nes/../../../retroassembly.sqlite", "", false},
 		{"../retroassembly.sqlite", "", false},
-		{"/etc/passwd", "", false},
+		{absolute, "", false},
 		{"roms/", "", false},
-		{"roms", "/storage/roms", true},
+		{"roms", under("storage", "roms"), true},
 		{"", "", false},
 		{"roms/..x", "", false},
-		{"./roms/nes/a.nes", "/games/nes/a.nes", true},
-		{"roms//nes/a.nes", "/games/nes/a.nes", true},
-		{"bioses/../roms/x", "/games/x", true},
-		{"storage/../x", "/storage/x", true},
+		{"./roms/nes/a.nes", under("games", "nes", "a.nes"), true},
+		{"roms//nes/a.nes", under("games", "nes", "a.nes"), true},
+		{"bioses/../roms/x", under("games", "x"), true},
+		{"storage/../x", under("storage", "x"), true},
 	}
 	for _, test := range cases {
 		got, ok := c.FilePath(test.id)
-		if ok != test.ok || (ok && got != filepath.FromSlash(test.want)) {
+		if ok != test.ok || (ok && got != test.want) {
 			t.Errorf("FilePath(%q) = %q, %v; want %q, %v", test.id, got, ok, test.want, test.ok)
 		}
 	}

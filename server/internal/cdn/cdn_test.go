@@ -132,9 +132,19 @@ func TestMatchesTypeScript(t *testing.T) {
 			t.Errorf("candidates of %q:\n%q\nwant\n%q", test.Rom.FileName, got, test.Result)
 		}
 	}
+	// The recorded answers were joined under "/artwork", the folder the fixture names: under the test's own folder
+	// the same join is what filepath makes of it on this platform, so the answer is built from the recorded one's
+	// own parts
+	artwork := t.TempDir()
 	for _, test := range loaded.Artwork {
-		if got := orNull(ArtworkPath("/artwork", test.URL)); show(got) != show(test.Result) {
-			t.Errorf("artwork %q: %s, want %s", test.URL, show(got), show(test.Result))
+		want := test.Result
+		if want != nil {
+			rest, _ := strings.CutPrefix(*want, "/artwork/")
+			joined := filepath.Join(artwork, filepath.FromSlash(rest))
+			want = &joined
+		}
+		if got := orNull(ArtworkPath(artwork, test.URL)); show(got) != show(want) {
+			t.Errorf("artwork %q: %s, want %s", test.URL, show(got), show(want))
 		}
 	}
 	for _, test := range loaded.TitleKeys {
