@@ -126,6 +126,7 @@ func (a *apiSetup) login(t *testing.T, username string) *apiUser {
 // response is an answer, read whole
 type response struct {
 	body   []byte
+	header http.Header
 	status int
 }
 
@@ -147,7 +148,7 @@ func (u *apiUser) send(method, path, contentType string, body io.Reader) respons
 	if err != nil {
 		u.t.Fatal(err)
 	}
-	return response{body: content, status: answer.StatusCode}
+	return response{body: content, header: answer.Header, status: answer.StatusCode}
 }
 
 func (u *apiUser) get(path string) response {

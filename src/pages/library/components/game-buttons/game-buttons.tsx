@@ -20,6 +20,7 @@ import { onFullscreenChange, wantsGameFullscreen } from '#@/utils/client/fullscr
 import { needsCrossOriginIsolation } from '#@/utils/isomorphic/cross-origin-isolation.ts'
 import { InGameSave } from '../../platform/rom/components/in-game-save.tsx'
 import { LaunchButton, type LaunchButtonProgress } from '../../platform/rom/components/launch-button.tsx'
+import { SaveBackup } from '../../platform/rom/components/save-backup.tsx'
 import { type Snapshot, Snapshots } from '../../platform/rom/components/snapshots.tsx'
 import { EmulatorPortal } from '../emulator-portal/emulator-portal.tsx'
 import { EmulatorSessionProvider } from '../emulator-portal/emulator-session-provider.tsx'
@@ -299,6 +300,7 @@ function GameButtonsContent({
         onPick={handlePickSnapshot}
       />
       <InGameSave />
+      <SaveBackup />
     </>
   ) : null
 

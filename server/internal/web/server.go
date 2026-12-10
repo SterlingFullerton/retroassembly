@@ -268,6 +268,7 @@ func (s *Server) Handler() (http.Handler, error) {
 		"DELETE /api/v1/states/{id}":                           s.signedIn(s.deleteState),
 		"GET /api/v1/roms/{id}/states":                         s.signedIn(s.listRomStates),
 		"GET /api/v1/game_saves":                               s.signedIn(s.listGameSaves),
+		"GET /api/v1/roms/{id}/saves_backup":                   s.signedIn(s.downloadSaveBackup),
 		"PATCH /api/v1/roms/{id}":                              s.signedIn(s.updateRom),
 		"GET /api/v1/users":                                    s.signedIn(s.listAccounts),
 		"POST /api/v1/users":                                   s.signedIn(s.addAccount),
