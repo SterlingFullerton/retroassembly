@@ -18,6 +18,7 @@ import {
   move,
   navigableSelector,
   pressInMenu,
+  takeControllerPress,
 } from '../utils/spatial-navigation.ts'
 import { useFocusIndicator } from './use-focus-indicator.ts'
 import { useInputMapping } from './use-input-mapping.ts'
@@ -235,7 +236,7 @@ export function useSpatialNavigation() {
       pressInMenu({ down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp' }[direction])
       return
     }
-    if (direction) {
+    if (direction && !takeControllerPress(direction)) {
       setPristine(showFocusIndicators === 'never')
       await move(direction)
     }
@@ -254,7 +255,9 @@ export function useSpatialNavigation() {
       return
     }
     if (`${button}` === inputMapping.confirmButton) {
-      click(document.activeElement)
+      if (!takeControllerPress('confirm')) {
+        click(document.activeElement)
+      }
     } else if (`${button}` === inputMapping.cancelButton) {
       if (isInDialog()) {
         pressInMenu('Escape')

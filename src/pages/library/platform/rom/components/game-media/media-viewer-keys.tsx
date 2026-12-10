@@ -88,16 +88,21 @@ export function MediaViewerKeys({
 
   let keys: ReactNode
   if (connected) {
+    // A controller is read by the page itself, so its buttons work with the focus in a video too
     keys = (
       <>
-        <span className='flex items-center gap-2'>
-          <span className='icon-[mdi--gamepad] text-white' />
-          {t('common.move')}
-        </span>
-        <span className='flex items-center gap-2'>
-          {{ nintendo: rightButtonIcon, xbox: downButtonIcon }[confirmButtonStyle]}
-          {t('common.confirm')}
-        </span>
+        {several ? (
+          <span className='flex items-center gap-2'>
+            <span className='icon-[mdi--gamepad] text-white' />
+            {t('game.media.previousNext')}
+          </span>
+        ) : null}
+        {playable ? (
+          <span className='flex items-center gap-2'>
+            {{ nintendo: rightButtonIcon, xbox: downButtonIcon }[confirmButtonStyle]}
+            {t('game.media.playPause')}
+          </span>
+        ) : null}
         <span className='flex items-center gap-2'>
           {{ nintendo: downButtonIcon, xbox: rightButtonIcon }[confirmButtonStyle]}
           {t('common.close')}

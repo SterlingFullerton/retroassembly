@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { RadixThemePortal } from '#@/pages/components/radix-theme-portal.tsx'
+import { offControllerPress, onControllerPress } from '#@/pages/library/utils/spatial-navigation.ts'
 import { CarouselSlide } from './carousel-slide.tsx'
 import { MediaViewerKeys, mediaViewerKeysHeight, useMediaViewerKeysShown } from './media-viewer-keys.tsx'
 
@@ -169,6 +170,24 @@ export function GameMediaCarousel({
       return false
     }
 
+    // A controller sends no keys, so its buttons are taken here: left and right turn the slides, as the arrow keys do,
+    // and up and down stay put. Confirm plays or pauses the video on show rather than pressing Close, which has the
+    // focus and which the back button does anyway; on Previous or Next, where the mouse can leave the focus, it presses
+    // them
+    onControllerPress((press) => {
+      if (press === 'confirm') {
+        const { activeElement } = document
+        const onTurn = activeElement instanceof HTMLButtonElement && activeElement !== closeRef.current
+        return !onTurn && playOrPause()
+      }
+      if (press === 'left') {
+        emblaApi?.scrollPrev()
+      } else if (press === 'right') {
+        emblaApi?.scrollNext()
+      }
+      return true
+    })
+
     globalThis.addEventListener(
       'keydown',
       (event) => {
@@ -240,6 +259,7 @@ export function GameMediaCarousel({
 
     return () => {
       abortController.abort()
+      offControllerPress()
       document.body.style.overflow = ''
       focusedBefore?.focus({ preventScroll: true })
     }

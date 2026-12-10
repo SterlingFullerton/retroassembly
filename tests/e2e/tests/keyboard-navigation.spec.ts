@@ -1,8 +1,9 @@
 import { expect, mergeTests, type Page } from '@playwright/test'
 import { test as pagesTest } from '../fixtures/pages.ts'
+import { test as romsTest } from '../fixtures/roms.ts'
 import { test as userTest } from '../fixtures/user.ts'
 
-const test = mergeTests(pagesTest, userTest)
+const test = mergeTests(pagesTest, romsTest, userTest)
 
 function accountButton(page: Page) {
   return page.getByRole('button', { name: 'Account' }).first()
@@ -135,4 +136,112 @@ test('the arrows pass the key boxes in the controls without changing a key', asy
     await expect(page.locator('main input:focus')).toHaveCount(0)
   }
   expect(await keyboardMapping(page)).toEqual(before)
+})
+
+test('beside the accounts, the arrows keep to the list or to the chosen account', async ({
+  adminUser,
+  page,
+  pages: { login },
+  user,
+}) => {
+  await page.setViewportSize({ height: 800, width: 1280 })
+  await login.login(adminUser)
+  await page.goto('/library/settings/server')
+  const list = page.getByRole('navigation', { name: 'Accounts' })
+  // Someone else's account, whose details have the most in them
+  await list.getByRole('button', { name: user.username }).click()
+  const chosen = list.locator('[aria-current="true"]')
+  await expect(chosen).toContainText(user.username)
+  // Right goes to the top of the details, and up from there leaves both for the page's heading
+  await chosen.focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(page.getByRole('textbox', { name: 'Username' })).toBeFocused()
+  await page.keyboard.press('ArrowUp')
+  await expect(page.getByRole('button', { name: 'Add account' })).toBeFocused()
+  // The list is beside the details, and one of its accounts was nearer below Rename than the details' next control
+  await page.getByRole('button', { name: 'Rename' }).focus()
+  await page.keyboard.press('ArrowDown')
+  await expect(list.locator(':focus')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Rename' })).not.toBeFocused()
+  // Left goes to the account whose details these are, not to the one level with where you were
+  await page.getByRole('button', { name: 'Delete account' }).focus()
+  await page.keyboard.press('ArrowLeft')
+  await expect(chosen).toBeFocused()
+  // Up the list stays in it
+  await page.keyboard.press('ArrowUp')
+  await expect(list.locator(':focus')).toHaveCount(1)
+  await expect(chosen).not.toBeFocused()
+})
+
+test('in the media viewer a controller turns the slides and plays the video', async ({
+  page,
+  pages: { library, login },
+  roms,
+  user,
+}) => {
+  // A controller whose buttons the test presses, and a count of the times a video was told to play
+  await page.addInitScript(() => {
+    const buttons = Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 }))
+    const pad = { axes: [0, 0, 0, 0], buttons, connected: true, id: 'Test controller', index: 0, mapping: 'standard' }
+    Object.defineProperty(navigator, 'getGamepads', {
+      value: () => [{ ...pad, buttons: buttons.map((button) => ({ ...button })), timestamp: performance.now() }],
+    })
+    let plays = 0
+    HTMLMediaElement.prototype.play = function play() {
+      plays += 1
+      return Promise.resolve()
+    }
+    Object.assign(globalThis, {
+      async pressTestButton(index: number) {
+        Object.assign(buttons[index], { pressed: true, value: 1 })
+        await new Promise((resolve) => {
+          setTimeout(resolve, 150)
+        })
+        Object.assign(buttons[index], { pressed: false, value: 0 })
+        await new Promise((resolve) => {
+          setTimeout(resolve, 150)
+        })
+      },
+      testPlays: () => plays,
+    })
+  })
+  // The game as the server has it, with a picture and a video of its own: the library is shared, so they aren't added
+  await page.route('**/api/v1/pages/library/rom?*', async (route) => {
+    const response = await route.fetch()
+    const data = await response.json()
+    if (data.rom) {
+      data.rom.gameThumbnailFileIds = 'picture.png,video.mp4'
+    }
+    await route.fulfill({ json: data, response })
+  })
+  function press(index: number) {
+    return page.evaluate((button) => Reflect.get(globalThis, 'pressTestButton')(button), index)
+  }
+  function plays() {
+    return page.evaluate(() => Reflect.get(globalThis, 'testPlays')())
+  }
+  await page.setViewportSize({ height: 800, width: 1280 })
+  await login.login(user)
+  await library.uploadROMs(roms.slice(0, 1))
+  await page.getByText('babelblox').click()
+  await page.getByRole('button', { name: 'Open video' }).click()
+  const viewer = page.getByRole('dialog')
+  const close = viewer.getByRole('button', { name: 'Close' })
+  await expect(close).toBeFocused()
+  await expect(viewer.getByText('Play / Pause')).toBeVisible()
+  // Confirm, a standard controller's button 1, plays the video on show, where it used to press Close
+  await press(1)
+  expect(await plays()).toBe(1)
+  await expect(close).toBeVisible()
+  // Left, button 14, turns to the picture before it, which Confirm doesn't play: it presses Close, as the bar says
+  await press(14)
+  await expect(viewer.getByRole('button', { name: 'Previous' })).toHaveCount(0)
+  await expect(viewer.getByText('Play / Pause')).toHaveCount(0)
+  await expect(close).toBeFocused()
+  // Right, button 15, turns back to the video; the back button, 0, closes the viewer
+  await press(15)
+  await expect(viewer.getByRole('button', { name: 'Next' })).toHaveCount(0)
+  await press(0)
+  await expect(viewer).toHaveCount(0)
+  expect(await plays()).toBe(1)
 })
