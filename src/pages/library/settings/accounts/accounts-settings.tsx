@@ -131,8 +131,8 @@ export function AccountsSettings() {
         </Callout.Root>
       ) : null}
 
-      {/* The server's accounts, and everything about the chosen one beside them */}
-      <div className='flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8'>
+      {/* The server's accounts, and everything about the chosen one beside them: two panes, for the arrows */}
+      <div className='flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8' data-sn-panes=''>
         <nav
           aria-label={t('common.accounts')}
           // On a computer it stays in view and scrolls on its own, so the chosen account's details never scroll away

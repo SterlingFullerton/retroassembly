@@ -659,10 +659,16 @@ function middle(rect: DOMRect) {
  * the bottom of the one before past its first, in the order they're read. Left and right cross to the column beside where
  * nothing is beside you in the same row. Otherwise the nearest control by the screen can be in the other column, halfway
  * down it or back up, and the walk skips some settings and goes round others
+ *
+ * Panes (`data-sn-panes`), such as the accounts and the chosen one's details beside them, are columns that aren't read
+ * one after another: up and down stay in a pane and stop at its ends (or go on to what's above them all), and left and
+ * right cross to what's chosen in the pane beside, or its first control
  */
 function moveInColumns(from: Element, direction: Direction) {
-  const columns = from instanceof HTMLElement ? from.closest<HTMLElement>('[data-sn-columns]') : null
-  if (!columns || getComputedStyle(columns).columnCount === 'auto') {
+  const columns = from instanceof HTMLElement ? from.closest<HTMLElement>('[data-sn-columns], [data-sn-panes]') : null
+  // Panes are side by side by their own layout, whatever it is; columns only while the page is wide enough for them
+  const panes = columns?.dataset.snPanes !== undefined
+  if (!columns || (!panes && getComputedStyle(columns).columnCount === 'auto')) {
     return
   }
   const parts = [...columns.children]
@@ -698,9 +704,26 @@ function moveInColumns(from: Element, direction: Direction) {
   const column = leftOf(from as HTMLElement)
   const lefts = [...new Set([column, ...controls.map((control) => leftOf(control))])].toSorted((a, b) => a - b)
   const ahead = direction === 'down' || direction === 'right'
+  // Panes one under another, as on a phone, or with only one showing, move the usual way
+  if (panes && lefts.length < 2) {
+    return
+  }
   const beside = lefts[lefts.indexOf(column) + (ahead ? 1 : -1)]
   function inColumn(left: number) {
     return controls.filter((control) => leftOf(control) === left)
+  }
+  // Where a pane is come into: what's chosen in it, such as the account whose details are beside the list, or else its
+  // first control, at its top and on the left
+  function intoPane(left: number) {
+    const inPane = inColumn(left)
+    const chosen = inPane.find((control) => control.matches('[aria-current="true"]'))
+    if (chosen || inPane.length === 0) {
+      return chosen ?? null
+    }
+    // Its top row is what starts within a few pixels of its highest control: a button beside a box can sit a little higher
+    const top = Math.min(...inPane.map((control) => control.getBoundingClientRect().top))
+    const row = inPane.filter((control) => control.getBoundingClientRect().top < top + 8)
+    return row.toSorted((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left)[0]
   }
 
   if (direction === 'left' || direction === 'right') {
@@ -711,6 +734,9 @@ function moveInColumns(from: Element, direction: Direction) {
     })
     if (sameRow || beside === undefined) {
       return
+    }
+    if (panes) {
+      return intoPane(beside)
     }
     // In the column beside, the control nearest in height, then nearest across
     const placed = inColumn(beside).map((control) => ({ control, rect: control.getBoundingClientRect() }))
@@ -725,7 +751,8 @@ function moveInColumns(from: Element, direction: Direction) {
   if (further.length > 0) {
     return nearest(further)
   }
-  if (beside !== undefined) {
+  // A pane is a part of its own, not the next stretch of the one beside it: up and down stop at its ends
+  if (beside !== undefined && !panes) {
     // The next column's first control, at its top and on the left, or the one before's last
     const ends = inColumn(beside).map((control) => ({ control, rect: control.getBoundingClientRect() }))
     ends.sort((a, b) => (ahead ? a.rect.top - b.rect.top : b.rect.bottom - a.rect.bottom) || a.rect.left - b.rect.left)

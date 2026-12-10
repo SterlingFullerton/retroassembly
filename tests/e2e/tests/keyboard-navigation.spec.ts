@@ -138,6 +138,41 @@ test('the arrows pass the key boxes in the controls without changing a key', asy
   expect(await keyboardMapping(page)).toEqual(before)
 })
 
+test('beside the accounts, the arrows keep to the list or to the chosen account', async ({
+  adminUser,
+  page,
+  pages: { login },
+  user,
+}) => {
+  await page.setViewportSize({ height: 800, width: 1280 })
+  await login.login(adminUser)
+  await page.goto('/library/settings/server')
+  const list = page.getByRole('navigation', { name: 'Accounts' })
+  // Someone else's account, whose details have the most in them
+  await list.getByRole('button', { name: user.username }).click()
+  const chosen = list.locator('[aria-current="true"]')
+  await expect(chosen).toContainText(user.username)
+  // Right goes to the top of the details, and up from there leaves both for the page's heading
+  await chosen.focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(page.getByRole('textbox', { name: 'Username' })).toBeFocused()
+  await page.keyboard.press('ArrowUp')
+  await expect(page.getByRole('button', { name: 'Add account' })).toBeFocused()
+  // The list is beside the details, and one of its accounts was nearer below Rename than the details' next control
+  await page.getByRole('button', { name: 'Rename' }).focus()
+  await page.keyboard.press('ArrowDown')
+  await expect(list.locator(':focus')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Rename' })).not.toBeFocused()
+  // Left goes to the account whose details these are, not to the one level with where you were
+  await page.getByRole('button', { name: 'Delete account' }).focus()
+  await page.keyboard.press('ArrowLeft')
+  await expect(chosen).toBeFocused()
+  // Up the list stays in it
+  await page.keyboard.press('ArrowUp')
+  await expect(list.locator(':focus')).toHaveCount(1)
+  await expect(chosen).not.toBeFocused()
+})
+
 test('in the media viewer a controller turns the slides and plays the video', async ({
   page,
   pages: { library, login },
