@@ -111,8 +111,11 @@ export function KeyboardShortcuts() {
                       </span>
                       <span className='leading-tight break-words'>{t(label)}</span>
                     </span>
+                    {/* Out of the arrows' way: a box takes the next key pressed in it, so an arrow moving down
+                        the page would be kept as the key. Tab still reaches it */}
                     <TextField.Root
                       className='w-28 shrink-0 max-[360px]:w-24'
+                      data-sn-skip=''
                       onChange={(event) => event.preventDefault()}
                       onFocus={(event) => event.target.select()}
                       onKeyDown={(event) => handleKeyDown(event, name)}
@@ -125,6 +128,7 @@ export function KeyboardShortcuts() {
                         {value ? (
                           <Button
                             className='-translate-x-1!'
+                            data-sn-skip=''
                             onClick={() => bind(name, '')}
                             size='1'
                             title={t('common.clear')}

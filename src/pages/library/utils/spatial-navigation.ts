@@ -190,10 +190,58 @@ function shownInRow(element: unknown) {
   return best ?? element
 }
 
+function headingOf(section: HTMLElement | null | undefined) {
+  return section?.querySelector<HTMLElement>('[data-sn-heading]') ?? undefined
+}
+
 /**
- * Up and down with nothing straight above or below go to the nearest row that way, and in it the control nearest across.
- * The library ranks such controls by how far across they are first, so from a button on the left, a wide control on the
- * right several rows down beat the narrower ones in the rows between, such as the switches and menus in Settings
+ * A part's heading, such as a row of games on Home with Shuffle and See all at its far end, is gone through on the way
+ * up and passed over on the way down. Up from the games stops on the heading's controls before the part above; down
+ * goes from the heading, or from above the part, to its games. By the screen alone, up went over the heading, since
+ * its controls aren't above the games, and down from a game near the right went to the next heading's See all
+ */
+function aroundHeading(from: Element, chosen: unknown, direction: Direction) {
+  if (!(from instanceof HTMLElement) || (direction !== 'up' && direction !== 'down')) {
+    return
+  }
+  const here = from.getBoundingClientRect()
+  const centre = here.left + here.width / 2
+  // The first row of a part's own controls, under its heading, and in it the one nearest across
+  function firstRow(section: HTMLElement, heading: HTMLElement) {
+    const body = controlsIn(section).filter(
+      (control) => !heading.contains(control) && control.getBoundingClientRect().top >= here.bottom - 1,
+    )
+    if (body.length === 0) {
+      return
+    }
+    const top = Math.min(...body.map((control) => control.getBoundingClientRect().top))
+    const row = body.filter((control) => control.getBoundingClientRect().top < top + 8)
+    return shownInRow(nearestAcross(row, centre))
+  }
+  const section = from.closest<HTMLElement>(sectionSelector)
+  const heading = headingOf(section)
+  if (direction === 'up') {
+    if (!section || !heading || heading.contains(from) || (chosen instanceof Node && section.contains(chosen))) {
+      return
+    }
+    const controls = controlsIn(heading).filter((control) => control.getBoundingClientRect().bottom <= here.top + 1)
+    return controls.length > 0 ? nearestAcross(controls, centre) : undefined
+  }
+  if (section && heading?.contains(from)) {
+    return chosen instanceof Node && section.contains(chosen) && !heading.contains(chosen)
+      ? undefined
+      : firstRow(section, heading)
+  }
+  const into = chosen instanceof HTMLElement ? chosen.closest<HTMLElement>('[data-sn-heading]') : null
+  const below = into?.closest<HTMLElement>(sectionSelector)
+  return into && below && !below.contains(from) ? firstRow(below, into) : undefined
+}
+
+/**
+ * Up and down go to the nearest row that way, and in it the control nearest across. The library ranks controls by how
+ * far across they are first, so from a button on the left, a wide control on the right several rows down beat the
+ * narrower ones in the rows between, such as the switches and menus in Settings; and anything as wide as the page, such
+ * as a console's Emulator options, counted as straight below and beat the rows between it and the top
  */
 function nearestRow(from: Element, chosen: EventTarget | null, direction: Direction) {
   if (!(from instanceof HTMLElement) || !(chosen instanceof HTMLElement)) {
@@ -202,23 +250,36 @@ function nearestRow(from: Element, chosen: EventTarget | null, direction: Direct
   const here = from.getBoundingClientRect()
   const there = chosen.getBoundingClientRect()
   const area = areaOf(chosen)
-  if (!area || (there.right > here.left && there.left < here.right)) {
+  if (!area) {
     return chosen
   }
   const down = direction === 'down'
-  // How far that way a control is from here, and whether its middle is past here
+  // How far that way a control's middle is from here, and whether it's past here. By the middle rather than the near
+  // edge: a tall control, such as a game's box art, reaches close by its edge, and then the controls beside it, the
+  // game's Start and About, all counted as one row with it, and the nearest across of those was chosen
   function gap(rect: DOMRect) {
-    return down ? rect.top - here.bottom : here.top - rect.bottom
+    const middle = rect.top + rect.height / 2
+    return down ? middle - here.bottom : here.top - middle
   }
   function beyond(rect: DOMRect) {
     return down ? rect.top + rect.height / 2 > here.bottom : rect.top + rect.height / 2 < here.top
   }
+  // How far across a control is from here, nothing where they overlap
+  function aside(rect: DOMRect) {
+    return Math.max(0, rect.left - here.right, here.left - rect.right)
+  }
+  // With something straight that way, a nearer row only counts where it's nearer across than that is away: so from a
+  // field on the right of a dialog, down is the field below it, not the box art's buttons on the left. Something much
+  // wider than here, such as a console's Emulator options as wide as the page, overlaps everything and isn't straight
+  // that way for it: the settings on the right between still come first
+  const straight = there.right > here.left && there.left < here.right && there.width <= here.width * 3
   const candidates = controlsIn(area).filter((candidate) => {
     const rect = candidate.getBoundingClientRect()
     return (
       candidate !== from &&
       beyond(rect) &&
       gap(rect) < gap(there) &&
+      (!straight || aside(rect) < gap(there)) &&
       inSidebar(candidate) === inSidebar(chosen) &&
       inTopLayer(candidate) &&
       !candidate.closest('[inert]')
@@ -349,9 +410,11 @@ export function move(direction?: Direction) {
       found = true
       moving = true
       focus(currentActiveElement)
-      const nextActiveElement = vertical
+      const inNearestRow = vertical
         ? shownInRow(nearestRow(currentActiveElement, event.target, direction))
         : event.target
+      const nextActiveElement =
+        (vertical && aroundHeading(currentActiveElement, inNearestRow, direction)) || inNearestRow
       event.preventDefault()
       // Up and down from the sidebar stay in it; left and right go to the page
       if (vertical && inSidebar(currentActiveElement) && !inSidebar(nextActiveElement)) {
