@@ -21,3 +21,5 @@ is in use. Go changes need `pnpm dev` restarted.
 
 - Generate: `drizzle-kit generate`
 - Apply: The Go server applies them when it starts, keeping Drizzle's record of them
+
+**On Windows**: see [Developing on Windows](../windows.md).
