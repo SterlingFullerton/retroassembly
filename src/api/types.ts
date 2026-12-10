@@ -26,6 +26,13 @@ export type State = Omit<Json<typeof stateTable.$inferSelect>, 'coreOptions'> & 
   coreOptions: null | Record<string, string>
 }
 export type GameSave = Json<typeof gameSaveTable.$inferSelect>
+/** What a backup of a game's saves put back: see RestoreSaveBackup in the Go server */
+export interface SaveBackupResult {
+  gameSaves: number
+  /** The game the backup was made from, when it's another and the player hasn't confirmed: nothing was put back */
+  otherGame: null | { fileName: string; platform: string; title: string }
+  states: number
+}
 export type Favorite = Json<typeof favoriteTable.$inferSelect>
 export type LaunchRecord = Json<typeof launchRecordTable.$inferSelect>
 export type Session = Json<typeof sessionTable.$inferSelect>

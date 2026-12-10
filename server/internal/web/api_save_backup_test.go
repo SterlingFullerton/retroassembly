@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -114,4 +115,211 @@ func TestSaveBackupDownload(t *testing.T) {
 	// Another player has the game but none of these saves
 	other.expect(http.StatusNotFound, other.get(path))
 	api.browser(t).expect(http.StatusUnauthorized, api.browser(t).get(path))
+}
+
+// makeBackup is a backup with this manifest and these files
+func makeBackup(t *testing.T, manifest any, entries map[string]string) []byte {
+	t.Helper()
+	var content bytes.Buffer
+	archive := zip.NewWriter(&content)
+	body, err := json.Marshal(manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	all := map[string]string{"manifest.json": string(body)}
+	for name, entry := range entries {
+		all[name] = entry
+	}
+	for name, entry := range all {
+		writer, err := archive.Create(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := writer.Write([]byte(entry)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := archive.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return content.Bytes()
+}
+
+type backupResult struct {
+	GameSaves int `json:"gameSaves"`
+	States    int `json:"states"`
+	OtherGame *struct {
+		FileName string `json:"fileName"`
+	} `json:"otherGame"`
+}
+
+func (u *apiUser) restoreBackup(romID string, backup []byte, confirm bool) response {
+	fields := map[string]string{}
+	if confirm {
+		fields["confirm"] = "true"
+	}
+	return u.multipart(http.MethodPost, "/api/v1/roms/"+romID+"/saves_backup", fields,
+		map[string]uploadFile{"file": {content: backup, name: "backup.zip"}})
+}
+
+type savedAt struct {
+	CreatedAt string `json:"createdAt"`
+	FileID    string `json:"fileId"`
+	ID        string `json:"id"`
+	Type      string `json:"type"`
+}
+
+func (u *apiUser) listSaves(romID, core string) []savedAt {
+	var saves []savedAt
+	u.expectJSON(http.StatusOK, &saves, u.get("/api/v1/game_saves?core="+core+"&rom="+romID))
+	return saves
+}
+
+func (u *apiUser) listStates(romID string) []savedAt {
+	var states []savedAt
+	for _, stateType := range []string{"manual", "auto"} {
+		var some []savedAt
+		u.expectJSON(http.StatusOK, &some, u.get("/api/v1/roms/"+romID+"/states?type="+stateType))
+		states = append(states, some...)
+	}
+	return states
+}
+
+func TestSaveBackupRestore(t *testing.T) {
+	api := newAPI(t)
+	player := api.register(t, "player")
+	other := api.register(t, "other")
+	added := player.addGame("Quest (USA).nes")
+	player.expect(http.StatusOK, player.sendGameSave(added.ID, "fceumm", "first"))
+	player.expect(http.StatusOK, player.sendGameSave(added.ID, "fceumm", "second"))
+	player.expect(http.StatusOK, player.sendGameSave(added.ID, "nestopia", "other emulator"))
+	player.expect(http.StatusOK, player.saveState(added.ID, "manual", ""))
+	player.expect(http.StatusOK, player.saveState(added.ID, "auto", ""))
+	backup := player.expect(http.StatusOK, player.get("/api/v1/roms/"+added.ID+"/saves_backup"))
+
+	// Put back on itself, there's nothing the player doesn't have
+	var result backupResult
+	player.expectJSON(http.StatusOK, &result, player.restoreBackup(added.ID, backup, false))
+	if result.GameSaves != 0 || result.States != 0 || len(player.listSaves(added.ID, "fceumm")) != 2 || len(player.listStates(added.ID)) != 2 {
+		t.Fatalf("put back on itself: %+v", result)
+	}
+
+	// Another account, with no saves of the game, gets them as they were: every version, at the times they were made
+	other.expectJSON(http.StatusOK, &result, other.restoreBackup(added.ID, backup, false))
+	if result.GameSaves != 2 || result.States != 2 || result.OtherGame != nil {
+		t.Fatalf("put back for another account: %+v", result)
+	}
+	mine, theirs := player.listSaves(added.ID, "fceumm"), other.listSaves(added.ID, "fceumm")
+	if len(theirs) != 2 || theirs[0].CreatedAt != mine[0].CreatedAt || theirs[1].CreatedAt != mine[1].CreatedAt {
+		t.Fatalf("their versions: %+v, the backup's: %+v", theirs, mine)
+	}
+	if body := other.expect(http.StatusOK, other.get("/api/v1/files/"+theirs[0].FileID)); string(body) != "second" {
+		t.Fatalf("their save in use: %q", body)
+	}
+	if !strings.HasPrefix(theirs[0].FileID, "game-saves/"+other.id+"/") || len(other.listSaves(added.ID, "nestopia")) != 1 {
+		t.Fatalf("kept as %s", theirs[0].FileID)
+	}
+	myStates, theirStates := player.listStates(added.ID), other.listStates(added.ID)
+	if len(theirStates) != 2 || theirStates[0].CreatedAt != myStates[0].CreatedAt || theirStates[0].Type != "manual" ||
+		theirStates[1].CreatedAt != myStates[1].CreatedAt || theirStates[1].Type != "auto" {
+		t.Fatalf("their snapshots: %+v, the backup's: %+v", theirStates, myStates)
+	}
+	if body := other.expect(http.StatusOK, other.get("/api/v1/files/"+theirStates[0].FileID)); string(body) != "state of "+added.ID {
+		t.Fatalf("their snapshot: %q", body)
+	}
+	other.expectJSON(http.StatusOK, &result, other.restoreBackup(added.ID, backup, false))
+	if result.GameSaves != 0 || result.States != 0 {
+		t.Fatalf("put back again: %+v", result)
+	}
+
+	// With a save of their own since, the backup's becomes the one in use and theirs stays among the earlier versions;
+	// a snapshot they deleted comes back
+	other.expect(http.StatusOK, other.sendGameSave(added.ID, "fceumm", "played on"))
+	other.expect(http.StatusOK, other.send(http.MethodDelete, "/api/v1/states/"+theirStates[0].ID, "", nil))
+	other.expectJSON(http.StatusOK, &result, other.restoreBackup(added.ID, backup, false))
+	if result.GameSaves != 1 || result.States != 1 {
+		t.Fatalf("put back over their own: %+v", result)
+	}
+	theirs = other.listSaves(added.ID, "fceumm")
+	if len(theirs) != 4 {
+		t.Fatalf("their versions: %+v", theirs)
+	}
+	for index, want := range []string{"second", "played on", "second", "first"} {
+		if body := other.expect(http.StatusOK, other.get("/api/v1/files/"+theirs[index].FileID)); string(body) != want {
+			t.Fatalf("version %d: %q, want %q", index, body, want)
+		}
+	}
+	if len(other.listStates(added.ID)) != 2 {
+		t.Fatalf("their snapshots: %+v", other.listStates(added.ID))
+	}
+
+	api.browser(t).expect(http.StatusUnauthorized, api.browser(t).restoreBackup(added.ID, backup, false))
+	player.expect(http.StatusNotFound, player.restoreBackup("missing", backup, false))
+}
+
+func TestSaveBackupRestoreChecks(t *testing.T) {
+	// About 1,000 bytes
+	t.Setenv("SAVES_QUOTA_GB", "0.000001")
+	api := newAPI(t)
+	admin := api.register(t, "admin")
+	player := api.register(t, "player")
+	admin.expect(http.StatusOK, admin.form(http.MethodPatch, "/api/v1/users/"+player.id, url.Values{"role": {"player"}}))
+	added := admin.addGame("Quest (USA).nes")
+	manifest := func(platform, fileName string) map[string]any {
+		return map[string]any{
+			"format": "retroassembly-saves", "version": 1,
+			"game": map[string]string{"fileName": fileName, "platform": platform, "title": "Quest"},
+			"gameSaves": []map[string]any{
+				{"core": "fceumm", "createdAt": "2020-01-02T03:04:05.678Z", "fileType": "srm", "inUse": true, "path": "a.srm"},
+				// Of an emulator the app doesn't run, of a kind no emulator names, and of a file that isn't there
+				{"core": "a1", "fileType": "srm", "inUse": true, "path": "a.srm"},
+				{"core": "nestopia", "fileType": "../x", "inUse": true, "path": "a.srm"},
+				{"core": "nestopia", "fileType": "srm", "inUse": true, "path": "missing.srm"},
+			},
+			"states": []map[string]any{
+				{"core": "fceumm", "createdAt": "2020-01-02T03:04:05.678Z", "path": "a.state", "type": "manual"},
+				{"core": "fceumm", "createdAt": "2020-01-02T03:04:06Z", "path": "a.state", "type": "sometimes"},
+			},
+		}
+	}
+	entries := map[string]string{"a.srm": "save", "a.state": "state"}
+	var result backupResult
+
+	// Not a zip, a zip that's no backup, and a backup of another kind
+	player.expect(http.StatusBadRequest, player.restoreBackup(added.ID, []byte("save"), false))
+	player.expect(http.StatusBadRequest, player.restoreBackup(added.ID, makeBackup(t, map[string]string{}, nil), false))
+	player.expect(http.StatusBadRequest, player.multipart(http.MethodPost, "/api/v1/roms/"+added.ID+"/saves_backup", nil, nil))
+	// A backup of a game for another console is never put back
+	player.expect(http.StatusBadRequest, player.restoreBackup(added.ID, makeBackup(t, manifest("snes", "Quest (USA).nes"), entries), true))
+
+	// One of a game with another file name is put back only once the player has confirmed
+	renamed := makeBackup(t, manifest("nes", "Quest (Europe).nes"), entries)
+	player.expectJSON(http.StatusOK, &result, player.restoreBackup(added.ID, renamed, false))
+	if result.OtherGame == nil || result.OtherGame.FileName != "Quest (Europe).nes" || len(player.listSaves(added.ID, "fceumm")) != 0 {
+		t.Fatalf("of another game: %+v", result)
+	}
+	result = backupResult{}
+	player.expectJSON(http.StatusOK, &result, player.restoreBackup(added.ID, renamed, true))
+	if result.GameSaves != 1 || result.States != 1 || result.OtherGame != nil {
+		t.Fatalf("of another game, confirmed: %+v", result)
+	}
+	saves, states := player.listSaves(added.ID, "fceumm"), player.listStates(added.ID)
+	if len(saves) != 1 || saves[0].CreatedAt != "2020-01-02T03:04:05.678Z" || len(states) != 1 ||
+		states[0].CreatedAt != "2020-01-02T03:04:05.678Z" || len(player.listSaves(added.ID, "nestopia")) != 0 {
+		t.Fatalf("saves: %+v, snapshots: %+v", saves, states)
+	}
+	if api.count(t, `SELECT COUNT(*) FROM game_saves WHERE core = 'a1'`) != 0 {
+		t.Fatal("a save of an unknown emulator was kept")
+	}
+
+	// A backup that would take the player's saves past their quota is refused whole; an admin has no limit
+	large := map[string]string{"a.srm": strings.Repeat("s", 600), "a.state": strings.Repeat("t", 600)}
+	player.expect(http.StatusInsufficientStorage, player.restoreBackup(added.ID, makeBackup(t, manifest("nes", "Quest (USA).nes"), large), false))
+	if len(player.listSaves(added.ID, "fceumm")) != 1 || len(player.listStates(added.ID)) != 1 {
+		t.Fatal("part of a refused backup was kept")
+	}
+	admin.expectJSON(http.StatusOK, &result, admin.restoreBackup(added.ID, makeBackup(t, manifest("nes", "Quest (USA).nes"), large), false))
+	if result.GameSaves != 1 || result.States != 1 {
+		t.Fatalf("an admin's: %+v", result)
+	}
 }

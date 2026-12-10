@@ -289,6 +289,7 @@ func (s *Server) Handler() (http.Handler, error) {
 		"DELETE /api/v1/roms/{id}/thumbnail/{thumbnailId...}":  s.signedIn(s.removeThumbnail),
 		"POST /api/v1/game_saves":                              s.signedIn(s.createGameSave),
 		"POST /api/v1/game_saves/{id}/restore":                 s.signedIn(s.restoreGameSave),
+		"POST /api/v1/roms/{id}/saves_backup":                  s.signedIn(s.restoreSaveBackup),
 		"POST /api/v1/roms":                                    s.signedIn(s.createRom),
 		"GET /api/v1/library/scan":                             s.signedIn(s.libraryScanStatus),
 		"POST /api/v1/library/scan":                            s.signedIn(s.startLibraryScan),

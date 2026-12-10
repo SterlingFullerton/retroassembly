@@ -2,6 +2,7 @@ package library
 
 import (
 	"archive/zip"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -9,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -214,4 +216,359 @@ func (b *SaveBackup) Write(w io.Writer) error {
 		return err
 	}
 	return archive.Close()
+}
+
+// ErrNotSaveBackup refuses a file that isn't a backup of a game's saves, or one whose files aren't what its manifest
+// says
+var ErrNotSaveBackup = failure.New(http.StatusBadRequest, "Not a backup of a game's saves")
+
+var (
+	errBackupOtherConsole = failure.New(http.StatusBadRequest, "This backup is of a game for another console")
+	errBackupTooLarge     = failure.New(http.StatusRequestEntityTooLarge, "This backup is too large")
+)
+
+const (
+	// The most a manifest, a snapshot's picture, and everything put back from one backup may take once unpacked: a zip
+	// can unpack to far more than was uploaded
+	maxBackupManifestSize  = 4 << 20
+	maxBackupThumbnailSize = 8 << 20
+	maxBackupSize          = 4 << 30
+	// The most saves a manifest may list: far more than a game's page ever keeps
+	maxBackupSaves = 5000
+)
+
+// SaveBackupRestore is a backup being put back on a game
+type SaveBackupRestore struct {
+	Archive *zip.Reader
+	// Whether the player has said to put it back though it was made from a game with another file name
+	Confirmed bool
+	// Whether a save is of an emulator the app runs: any other is left out
+	KnownCore func(core string) bool
+	// How many bytes a player's saves may take: see CheckSavesQuota
+	Quota int64
+	Rom   string
+}
+
+// SaveBackupResult is what was put back from a backup
+type SaveBackupResult struct {
+	// How many emulators' game saves were put in use, and how many snapshots were added
+	GameSaves int `json:"gameSaves"`
+	States    int `json:"states"`
+	// The game the backup was made from, when it's another than this one and the player hasn't confirmed: nothing was
+	// put back
+	OtherGame *SaveBackupGame `json:"otherGame"`
+}
+
+// atMost reads no more than a zip says a file holds: one that goes on isn't what its manifest says
+type atMost struct {
+	left   int64
+	reader io.Reader
+}
+
+func (a *atMost) Read(buffer []byte) (int, error) {
+	count, err := a.reader.Read(buffer)
+	a.left -= int64(count)
+	if a.left < 0 {
+		return count, ErrNotSaveBackup
+	}
+	return count, err
+}
+
+func openBackupFile(file *zip.File) (io.ReadCloser, error) {
+	content, err := file.Open()
+	if err != nil {
+		return nil, ErrNotSaveBackup
+	}
+	return struct {
+		io.Reader
+		io.Closer
+	}{&atMost{left: int64(file.UncompressedSize64), reader: content}, content}, nil
+}
+
+func readBackupFile(file *zip.File) ([]byte, error) {
+	content, err := openBackupFile(file)
+	if err != nil {
+		return nil, err
+	}
+	defer content.Close()
+	body, err := io.ReadAll(content)
+	if err != nil {
+		return nil, ErrNotSaveBackup
+	}
+	return body, nil
+}
+
+func readBackupManifest(files map[string]*zip.File) (*SaveBackupManifest, error) {
+	file := files[saveBackupManifest]
+	if file == nil || file.UncompressedSize64 > maxBackupManifestSize {
+		return nil, ErrNotSaveBackup
+	}
+	body, err := readBackupFile(file)
+	if err != nil {
+		return nil, err
+	}
+	var manifest SaveBackupManifest
+	if json.Unmarshal(body, &manifest) != nil || manifest.Format != saveBackupFormat || manifest.Version != saveBackupVersion {
+		return nil, ErrNotSaveBackup
+	}
+	if len(manifest.GameSaves)+len(manifest.States) > maxBackupSaves {
+		return nil, errBackupTooLarge
+	}
+	return &manifest, nil
+}
+
+// A game save to put back, and whether at the time it was made rather than as the newest
+type backupGameSave struct {
+	file   *zip.File
+	keepAt bool
+	save   SaveBackupGameSave
+}
+
+// gameSavesToRestore are the game saves to put back. An emulator the player has no save of the game with gets every
+// version, at the times they were made, as they were. One they have a save with gets only the version that was in use,
+// as its newest: the save they had stays among the earlier versions, to go back to. A save the same as theirs is left
+func gameSavesToRestore(ctx context.Context, scope Scope, input SaveBackupRestore, rom Rom, manifest *SaveBackupManifest,
+	files map[string]*zip.File) ([]backupGameSave, error) {
+	var cores []string
+	versions := map[string][]backupGameSave{}
+	for _, save := range manifest.GameSaves {
+		file := files[save.Path]
+		if file == nil || save.FileType == "" || !ValidFileType(save.FileType) || !input.KnownCore(save.Core) {
+			continue
+		}
+		if versions[save.Core] == nil {
+			cores = append(cores, save.Core)
+		}
+		versions[save.Core] = append(versions[save.Core], backupGameSave{file: file, save: save})
+	}
+
+	var restored []backupGameSave
+	for _, core := range cores {
+		latest, err := LatestGameSave(ctx, scope, core, rom.ID)
+		if err != nil {
+			return nil, err
+		}
+		if latest == nil {
+			oldestFirst := versions[core]
+			sort.SliceStable(oldestFirst, func(i, j int) bool {
+				return oldestFirst[i].save.CreatedAt.Before(oldestFirst[j].save.CreatedAt)
+			})
+			for _, version := range oldestFirst {
+				version.keepAt = true
+				restored = append(restored, version)
+			}
+			continue
+		}
+		inUse := versions[core][0]
+		for _, version := range versions[core] {
+			if version.save.InUse {
+				inUse = version
+				break
+			}
+		}
+		if inUse.save.Sha1 != latest.Sha1 {
+			restored = append(restored, inUse)
+		}
+	}
+	return restored, nil
+}
+
+// How a snapshot is told from the player's others: its emulator, when it was made and its size
+func stateKey(core string, createdAt time.Time, size int64) string {
+	return core + "|" + strconv.FormatInt(db.Millis(createdAt), 10) + "|" + strconv.FormatInt(size, 10)
+}
+
+type backupState struct {
+	file      *zip.File
+	state     SaveBackupState
+	thumbnail *zip.File
+}
+
+// statesToRestore are the snapshots to put back: those the player doesn't have already
+func statesToRestore(ctx context.Context, scope Scope, input SaveBackupRestore, rom Rom, manifest *SaveBackupManifest,
+	files map[string]*zip.File) ([]backupState, error) {
+	existing, err := GetStates(ctx, scope, StatesQuery{Rom: rom.ID, Type: "any"})
+	if err != nil {
+		return nil, err
+	}
+	have := map[string]bool{}
+	for _, state := range existing {
+		if filePath, ok := scope.Storage.Path(state.FileID); ok {
+			if info, err := os.Stat(filePath); err == nil {
+				have[stateKey(state.Core, time.Time(state.CreatedAt), info.Size())] = true
+			}
+		}
+	}
+	var restored []backupState
+	for _, state := range manifest.States {
+		file := files[state.Path]
+		if file == nil || !input.KnownCore(state.Core) || (state.Type != "auto" && state.Type != "manual") {
+			continue
+		}
+		key := stateKey(state.Core, state.CreatedAt, int64(file.UncompressedSize64))
+		if have[key] {
+			continue
+		}
+		have[key] = true
+		restored = append(restored, backupState{file: file, state: state, thumbnail: files[state.ThumbnailPath]})
+	}
+	return restored, nil
+}
+
+// The pictures a snapshot is kept with, by their extensions
+var thumbnailExtensions = map[string]bool{".png": true, ".webp": true}
+
+func restoreGameSave(ctx context.Context, scope Scope, rom Rom, version backupGameSave) (*GameSave, error) {
+	content, err := openBackupFile(version.file)
+	if err != nil {
+		return nil, err
+	}
+	defer content.Close()
+	// A game save is read twice, which a file in a zip can't be
+	held, err := os.CreateTemp("", "retroassembly-backup-*")
+	if err != nil {
+		return nil, err
+	}
+	defer os.Remove(held.Name())
+	defer held.Close()
+	if _, err := io.Copy(held, content); err != nil {
+		return nil, ErrNotSaveBackup
+	}
+	if _, err := held.Seek(0, io.SeekStart); err != nil {
+		return nil, err
+	}
+	fileType := version.save.FileType
+	save := NewGameSave{Content: held, Core: version.save.Core, FileType: &fileType, Rom: rom.ID}
+	if version.keepAt {
+		save.SavedAt = version.save.CreatedAt
+	}
+	return CreateGameSave(ctx, scope, save)
+}
+
+func restoreState(ctx context.Context, scope Scope, rom Rom, snapshot backupState) (*State, error) {
+	content, err := openBackupFile(snapshot.file)
+	if err != nil {
+		return nil, err
+	}
+	defer content.Close()
+	state := NewState{
+		Core: snapshot.state.Core, Rom: rom.ID, SavedAt: snapshot.state.CreatedAt, State: content,
+		Thumbnail: strings.NewReader(""), Type: snapshot.state.Type,
+	}
+	if len(snapshot.state.CoreOptions) <= 32 {
+		state.CoreOptions = snapshot.state.CoreOptions
+	}
+	if disc := snapshot.state.Disc; disc != nil && *disc >= 1 {
+		state.Disc = disc
+	}
+	if snapshot.thumbnail != nil {
+		picture, err := readBackupFile(snapshot.thumbnail)
+		if err != nil {
+			return nil, err
+		}
+		state.Thumbnail = bytes.NewReader(picture)
+		if extension := path.Ext(snapshot.thumbnail.Name); thumbnailExtensions[extension] {
+			state.ThumbnailExtension = extension
+		}
+	}
+	return CreateState(ctx, scope, state)
+}
+
+// RestoreSaveBackup puts a backup's saves back on a game, as the player's own: whoever made the backup, and on
+// whichever server. Nothing the player has is replaced or lost: see gameSavesToRestore and statesToRestore. A backup of
+// a game for another console is refused, and one of a game with another file name waits for the player to confirm
+func RestoreSaveBackup(ctx context.Context, scope Scope, input SaveBackupRestore) (*SaveBackupResult, error) {
+	rom, err := FindRom(ctx, scope, input.Rom)
+	if err != nil {
+		return nil, err
+	}
+	files := map[string]*zip.File{}
+	for _, file := range input.Archive.File {
+		files[file.Name] = file
+	}
+	manifest, err := readBackupManifest(files)
+	if err != nil {
+		return nil, err
+	}
+	if manifest.Game.Platform != rom.Platform {
+		return nil, errBackupOtherConsole
+	}
+	if manifest.Game.FileName != rom.FileName && !input.Confirmed {
+		return &SaveBackupResult{OtherGame: &manifest.Game}, nil
+	}
+
+	gameSaves, err := gameSavesToRestore(ctx, scope, input, rom, manifest, files)
+	if err != nil {
+		return nil, err
+	}
+	states, err := statesToRestore(ctx, scope, input, rom, manifest, files)
+	if err != nil {
+		return nil, err
+	}
+	var size uint64
+	for _, version := range gameSaves {
+		size += version.file.UncompressedSize64
+	}
+	for _, snapshot := range states {
+		size += snapshot.file.UncompressedSize64
+		if snapshot.thumbnail != nil {
+			if snapshot.thumbnail.UncompressedSize64 > maxBackupThumbnailSize {
+				return nil, errBackupTooLarge
+			}
+			size += snapshot.thumbnail.UncompressedSize64
+		}
+	}
+	if size > maxBackupSize {
+		return nil, errBackupTooLarge
+	}
+	if err := CheckSavesQuota(ctx, &scope, input.Quota, int64(size)); err != nil {
+		return nil, err
+	}
+
+	result := &SaveBackupResult{}
+	latest := map[string]string{}
+	changed := map[string]bool{}
+	for _, version := range gameSaves {
+		core := version.save.Core
+		if _, seen := latest[core]; !seen {
+			before, err := LatestGameSave(ctx, scope, core, rom.ID)
+			if err != nil {
+				return nil, err
+			}
+			latest[core] = ""
+			if before != nil {
+				latest[core] = before.ID
+			}
+		}
+		saved, err := restoreGameSave(ctx, scope, rom, version)
+		if err != nil {
+			return nil, err
+		}
+		if saved.ID != latest[core] {
+			latest[core], changed[core] = saved.ID, true
+		}
+	}
+	result.GameSaves = len(changed)
+
+	added := map[string]bool{}
+	for _, snapshot := range states {
+		state, err := restoreState(ctx, scope, rom, snapshot)
+		if err != nil {
+			return nil, err
+		}
+		added[state.ID] = true
+	}
+	// Past the newest few automatic snapshots, older ones were let go as they were added
+	if len(added) > 0 {
+		kept, err := GetStates(ctx, scope, StatesQuery{Rom: rom.ID, Type: "any"})
+		if err != nil {
+			return nil, err
+		}
+		for _, state := range kept {
+			if added[state.ID] {
+				result.States++
+			}
+		}
+	}
+	return result, nil
 }

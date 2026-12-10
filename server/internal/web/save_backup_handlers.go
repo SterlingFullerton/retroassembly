@@ -1,6 +1,7 @@
 package web
 
 import (
+	"archive/zip"
 	"log"
 	"mime"
 	"net/http"
@@ -26,4 +27,39 @@ func (s *Server) downloadSaveBackup(w http.ResponseWriter, r *http.Request, scop
 	if err := backup.Write(w); err != nil {
 		log.Printf("save backup of %s: %v", r.PathValue("id"), err)
 	}
+}
+
+// POST /api/v1/roms/{id}/saves_backup: puts a backup's saves back on a game, as the player's own (see
+// library.RestoreSaveBackup). With confirm, one made from a game with another file name is put back too
+func (s *Server) restoreSaveBackup(w http.ResponseWriter, r *http.Request, scope library.Scope) {
+	if !parseFormHolding(w, r, fileBodyLimit, saveFormMemory) {
+		return
+	}
+	values := r.PostForm
+	var check validation
+	upload := formFile(r, "file")
+	check.File("file", upload, values, "File")
+	if check.Failed(w) {
+		return
+	}
+	content, err := upload.Open()
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	defer content.Close()
+	archive, err := zip.NewReader(content, upload.Size)
+	if err != nil {
+		writeError(w, library.ErrNotSaveBackup)
+		return
+	}
+	result, err := library.RestoreSaveBackup(r.Context(), scope, library.SaveBackupRestore{
+		Archive: archive, Confirmed: values.Get("confirm") == "true", KnownCore: func(core string) bool { return s.cores[core] },
+		Quota: s.config.SavesQuota, Rom: r.PathValue("id"),
+	})
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, result)
 }

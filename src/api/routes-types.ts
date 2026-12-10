@@ -24,6 +24,7 @@ import type {
   Preference,
   RomPageData,
   RomRow,
+  SaveBackupResult,
   SearchCounts,
   SearchPage,
   Session,
@@ -192,6 +193,8 @@ export interface ApiRoutes {
         $post: Endpoint<Id & { form: { file: File } }, null | string>
       }
       launch_records: { $delete: Endpoint<Id, null> }
+      /** Its GET, the backup itself, is a link's address rather than a call */
+      saves_backup: { $post: Endpoint<Id & { form: { confirm?: string; file: File } }, SaveBackupResult> }
       states: { $get: Endpoint<Id & { query?: { type?: 'auto' | 'manual' } }, State[]> }
       thumbnail: {
         ':thumbnailId{.+}': { $delete: Endpoint<{ param: { id: string; thumbnailId: string } }, null | string> }
