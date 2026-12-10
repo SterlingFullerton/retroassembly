@@ -7,18 +7,23 @@ import { createLinkHub, everyone, hostId } from '#@/emulator/linked-ds/hub.ts'
 import { getNetpacket } from '#@/emulator/linked-ds/protocol.ts'
 import { createSaveReceiver, maxSaveSize, toPieces } from '#@/emulator/linked-ds/save-link.ts'
 
-/** A small deterministic PRNG, so a failing run can be replayed from its seed */
+/** A small deterministic PRNG, so a failing run can be replayed from its seed (a whole number under 2³¹) */
 function lcg(seed: number) {
-  let state = seed >>> 0
+  let state = seed % 2 ** 31
   return () => {
-    state = (state * 1103515245 + 12345) % 2 ** 31
+    state = (state * 1_103_515_245 + 12_345) % 2 ** 31
     return state / 2 ** 31
   }
 }
 
+/** Delivers to a console that isn't listened to here */
+function unheard() {
+  // Nothing to hear: these tests only count joins and leaves
+}
+
 function bytes(size: number, fill: number) {
   const out = new Uint8Array(size)
-  out.fill(fill & 0xff)
+  out.fill(fill % 256)
   return out
 }
 
@@ -29,27 +34,32 @@ function sameContent(a: Uint8Array | undefined, b: Uint8Array | undefined) {
   return a.length === b.length && a.every((byte, at) => byte === b[at])
 }
 
-describe('linked DS hub under stress', () => {
-  for (const seed of [1, 42, 1234, 987654321]) {
-    it(`keeps its promises over 2000 random joins, leaves and routes (seed ${seed})`, () => {
+await describe('linked DS hub under stress', async () => {
+  for (const seed of [1, 42, 1234, 987_654_321]) {
+    await it(`keeps its promises over 2000 random joins, leaves and routes (seed ${seed})`, () => {
       const rnd = lcg(seed)
       const joined = new Set<number>()
       const joins: number[] = []
       const leaves: number[] = []
-      const hub = createLinkHub({ onJoin: id => joins.push(id), onLeave: id => leaves.push(id) })
+      const hub = createLinkHub({ onJoin: (id) => joins.push(id), onLeave: (id) => leaves.push(id) })
       // What each console has been delivered, by id
       const received = new Map<number, { bytes: Uint8Array; from: number }[]>()
-      const deliverFor =
-        (id: number) =>
-        (delivery: Uint8Array, from: number) => {
-          received.get(id)!.push({ bytes: delivery, from })
+      function receivedBy(id: number) {
+        const list = received.get(id)
+        assert.ok(list, `console ${id} is listening`)
+        return list
+      }
+      function deliverFor(id: number) {
+        return (delivery: Uint8Array, from: number) => {
+          receivedBy(id).push({ bytes: delivery, from })
         }
+      }
       hub.join(hostId, deliverFor(hostId))
       received.set(hostId, [])
       joined.add(hostId)
 
       const others = [1, 2, 3]
-      for (let step = 0; step < 2000; step++) {
+      for (let step = 0; step < 2000; step += 1) {
         const roll = rnd()
         if (roll < 0.3) {
           const id = others[Math.floor(rnd() * others.length)]
@@ -77,9 +87,9 @@ describe('linked DS hub under stress', () => {
           const payload = bytes(1 + Math.floor(rnd() * 300), step)
           const before = new Map([...received].map(([id, list]) => [id, list.length]))
           hub.route(from, payload, to)
-          const targets = [...joined].filter(id => id !== from && (to === everyone || id === to))
+          const targets = [...joined].filter((id) => id !== from && (to === everyone || id === to))
           for (const id of joined) {
-            const got = received.get(id)!
+            const got = receivedBy(id)
             const expected = targets.includes(id) ? 1 : 0
             assert.equal(
               got.length - (before.get(id) ?? 0),
@@ -87,7 +97,8 @@ describe('linked DS hub under stress', () => {
               `console ${id} got ${expected} packets at step ${step} (route ${from} to ${to})`,
             )
             if (expected) {
-              const last = got.at(-1)!
+              const last = got.at(-1)
+              assert.ok(last)
               assert.equal(last.from, from)
               assert.ok(sameContent(last.bytes, payload), `console ${id}'s packet came through whole`)
             }
@@ -95,27 +106,31 @@ describe('linked DS hub under stress', () => {
           // Everyone but the last recipient is handed a copy; the last takes the original, to hand over if it likes
           if (targets.length > 1) {
             for (const id of targets.slice(0, -1)) {
-              assert.notEqual(received.get(id)!.at(-1)!.bytes, payload, 'an early recipient gets its own copy')
+              assert.notEqual(receivedBy(id).at(-1)?.bytes, payload, 'an early recipient gets its own copy')
             }
           }
-          assert.deepEqual([...hub.ids()].sort(), [...joined].sort(), 'the hub knows exactly who joined')
+          assert.deepEqual(
+            [...hub.ids()].toSorted((x, y) => x - y),
+            [...joined].toSorted((x, y) => x - y),
+            'the hub knows exactly who joined',
+          )
         }
       }
     })
   }
 
-  it('announces each join and leave exactly once over repeated churn', () => {
+  await it('announces each join and leave exactly once over repeated churn', () => {
     const joins: number[] = []
     const leaves: number[] = []
-    const hub = createLinkHub({ onJoin: id => joins.push(id), onLeave: id => leaves.push(id) })
-    hub.join(hostId, () => {})
+    const hub = createLinkHub({ onJoin: (id) => joins.push(id), onLeave: (id) => leaves.push(id) })
+    hub.join(hostId, unheard)
     const present = new Set<number>([hostId])
     const expectedJoins: number[] = []
     const expectedLeaves: number[] = []
-    for (let round = 0; round < 50; round++) {
+    for (let round = 0; round < 50; round += 1) {
       for (const id of [1, 2, 3]) {
-        hub.join(id, () => {})
-        hub.join(id, () => {}) // joining again says nothing
+        hub.join(id, unheard)
+        hub.join(id, unheard) // joining again says nothing
         if (!present.has(id)) {
           present.add(id)
           expectedJoins.push(id)
@@ -136,10 +151,12 @@ describe('linked DS hub under stress', () => {
     assert.ok(!joins.includes(hostId) && !leaves.includes(hostId))
   })
 
-  it('routes to nobody for a console that left, and back again when it rejoins', () => {
+  await it('routes to nobody for a console that left, and back again when it rejoins', () => {
     const hub = createLinkHub()
     const heard: number[] = []
-    const listen = (id: number) => (_bytes: Uint8Array, _from: number) => heard.push(id)
+    function listen(id: number) {
+      return () => heard.push(id)
+    }
     hub.join(hostId, listen(hostId))
     hub.join(1, listen(1))
     hub.leave(1)
@@ -151,14 +168,14 @@ describe('linked DS hub under stress', () => {
   })
 })
 
-describe('linked DS save channel under stress', () => {
-  it('round-trips saves of every size from blank to the 8 MB maximum', () => {
-    for (const size of [0, 1, 65535, 65536, 65537, 1024 * 1024, maxSaveSize]) {
+await describe('linked DS save channel under stress', async () => {
+  await it('round-trips saves of every size from blank to the 8 MB maximum', () => {
+    for (const size of [0, 1, 65_535, 65_536, 65_537, 1024 * 1024, maxSaveSize]) {
       for (const kind of ['save', 'start'] as const) {
         const content = bytes(size, size)
         const message = kind === 'start' ? { content, keep: size % 2 === 0, kind } : { content, kind }
         const got: { content?: Uint8Array; keep?: boolean; kind: string }[] = []
-        const take = createSaveReceiver(m => got.push(m))
+        const take = createSaveReceiver((m) => got.push(m))
         for (const piece of toPieces(message)) {
           take(piece)
         }
@@ -173,20 +190,20 @@ describe('linked DS save channel under stress', () => {
     }
   })
 
-  it('drops a save over the maximum, saying nothing', () => {
+  await it('drops a save over the maximum, saying nothing', () => {
     const oversized = { content: bytes(maxSaveSize + 1, 7), kind: 'save' } as const
     assert.deepEqual(toPieces(oversized), [])
     const got: unknown[] = []
-    const take = createSaveReceiver(m => got.push(m))
+    const take = createSaveReceiver((m) => got.push(m))
     for (const piece of toPieces(oversized)) {
       take(piece)
     }
     assert.deepEqual(got, [])
   })
 
-  it('ignores garbage headers, and hears the next real message all the same', () => {
+  await it('ignores garbage headers, and hears the next real message all the same', () => {
     const got: { kind: string }[] = []
-    const take = createSaveReceiver(m => got.push(m))
+    const take = createSaveReceiver((m) => got.push(m))
     take('not json')
     take(JSON.stringify({ kind: 'nonsense', size: 0 }))
     take(JSON.stringify({ kind: 'save', size: -1 }))
@@ -199,9 +216,9 @@ describe('linked DS save channel under stress', () => {
     assert.deepEqual(got, [{ kind: 'want' }])
   })
 
-  it('drops a message whose pieces overrun its header, and recovers for the next', () => {
+  await it('drops a message whose pieces overrun its header, and recovers for the next', () => {
     const got: { kind: string }[] = []
-    const take = createSaveReceiver(m => got.push(m))
+    const take = createSaveReceiver((m) => got.push(m))
     take(JSON.stringify({ kind: 'save', size: 4 }))
     take(bytes(5, 1)) // more than the header said
     take(bytes(1, 2))
@@ -211,19 +228,19 @@ describe('linked DS save channel under stress', () => {
     assert.equal(got.length, 1, 'the next message assembles')
   })
 
-  it('reassembles a hundred back-to-back saves with ArrayBuffer and Uint8Array pieces mixed', () => {
+  await it('reassembles a hundred back-to-back saves with ArrayBuffer and Uint8Array pieces mixed', () => {
     const rnd = lcg(7)
     const got: { content?: Uint8Array; kind: string }[] = []
-    const take = createSaveReceiver(m => got.push(m))
+    const take = createSaveReceiver((m) => got.push(m))
     const wanted: { content: Uint8Array; kind: string }[] = []
-    for (let i = 0; i < 100; i++) {
-      const content = bytes(Math.floor(rnd() * 200000), i)
+    for (let i = 0; i < 100; i += 1) {
+      const content = bytes(Math.floor(rnd() * 200_000), i)
       wanted.push({ content, kind: 'save' })
       for (const piece of toPieces({ content, kind: 'save' })) {
         if (typeof piece === 'string') {
           take(piece)
         } else {
-          take(rnd() < 0.5 ? piece : piece.slice().buffer)
+          take(rnd() < 0.5 ? piece : new Uint8Array(piece).buffer)
         }
       }
     }
@@ -234,8 +251,8 @@ describe('linked DS save channel under stress', () => {
   })
 })
 
-describe('the emulator netpacket bridge', () => {
-  it('delegates to the exports a linked core provides', () => {
+await describe('the emulator netpacket bridge', async () => {
+  await it('delegates to the exports a linked core provides', () => {
     const calls: string[] = []
     const module = {
       _netpacket_connected: (id: number) => calls.push(`connected:${id}`),
@@ -255,7 +272,7 @@ describe('the emulator netpacket bridge', () => {
     assert.deepEqual(calls, ['start:2', 'connected:1', 'disconnected:1', 'receive:1:10'])
   })
 
-  it('reads sane numbers and a refused receive from a module that lacks them', () => {
+  await it('reads sane numbers and a refused receive from a module that lacks them', () => {
     const link = getNetpacket({})
     assert.equal(link.frames(), 0)
     assert.equal(link.waitMs(), 0)
