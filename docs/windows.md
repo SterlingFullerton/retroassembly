@@ -21,15 +21,16 @@ node scripts/retroarch-cores.ts  # the emulators: public/cores is empty in a fre
 
 ## Commands
 
-| Task       | Command                                                                                 |
-| ---------- | --------------------------------------------------------------------------------------- |
-| Dev server | `corepack pnpm run dev` (port 8000, the Go API on the next free port)                   |
-| Unit tests | `corepack pnpm run test:unit`                                                           |
-| Go         | `corepack pnpm run test:go`; format with `gofmt -w server`                              |
-| Lint       | `corepack pnpm exec vp check --fix`                                                     |
-| Build      | `corepack pnpm run build` (the server goes to `dist\retroassembly.exe`)                 |
-| Serve      | `corepack pnpm run serve`, after `setup` has made the data folder                       |
-| E2E        | `corepack pnpm test`, or one file: `corepack pnpm test tests/e2e/tests/account.spec.ts` |
+| Task       | Command                                                                                                                                  |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Dev server | `corepack pnpm run dev` (port 8000, the Go API on the next free port)                                                                    |
+| Unit tests | `corepack pnpm run test:unit`                                                                                                            |
+| Go         | `corepack pnpm run test:go`; format with `gofmt -w server`                                                                               |
+| Lint       | `corepack pnpm exec vp check --fix`                                                                                                      |
+| Build      | `corepack pnpm run build` (the server goes to `dist\retroassembly.exe`)                                                                  |
+| Serve      | `corepack pnpm run serve`, after `setup` has made the data folder                                                                        |
+| E2E        | `corepack pnpm test`, or one file: `corepack pnpm test tests/e2e/tests/account.spec.ts`                                                  |
+| E2E split  | `corepack pnpm run test:parallel` (fast, skips `@state`-tagged tests) then `corepack pnpm run test:state` (state-changing tests, serial) |
 
 ## Differences from macOS and Linux
 
@@ -38,5 +39,6 @@ node scripts/retroarch-cores.ts  # the emulators: public/cores is empty in a fre
 - **Emulators** are unpacked with Windows' own `tar.exe` (System32), which reads the 7z archive. The GNU tar that
   comes with Git can't.
 - **Screenshot tests** compare against images recorded on macOS. Windows' rendering stays within the 5% allowed. If
-  they fail only on Windows, record new ones with `corepack pnpm test -- --update-snapshots`.
+  they fail only on Windows, record new ones with `corepack pnpm test --update-snapshots` (no `--`: pnpm passes it
+  through, and Playwright ignores every option after it).
 - **`nas-games`** builds only on Linux, in Docker.

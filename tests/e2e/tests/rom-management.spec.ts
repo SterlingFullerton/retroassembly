@@ -14,8 +14,9 @@ test('upload roms', async ({ page, pages: { library, login }, roms, user }) => {
 })
 
 // Every account plays from the server's one library, and tests run side by side: this one deletes a game of its own,
-// so it never takes a game from under another test
-test('delete roms', async ({ adminUser, page, pages: { library, login }, roms }, testInfo) => {
+// so it never takes a game from under another test. It's tagged @state because it removes games from the shared
+// library: `pnpm test:parallel` skips tagged tests, and `pnpm test:state` runs them alone, one at a time.
+test('delete roms', { tag: '@state' }, async ({ adminUser, page, pages: { library, login }, roms }, testInfo) => {
   const title = `e2edelete${Date.now()}`
   const romPath = testInfo.outputPath(`${title}.nes`)
   // A game no other test has: the same file would be the same game
