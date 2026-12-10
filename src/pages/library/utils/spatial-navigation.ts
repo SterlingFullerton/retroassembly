@@ -206,9 +206,13 @@ function nearestRow(from: Element, chosen: EventTarget | null, direction: Direct
     return chosen
   }
   const down = direction === 'down'
-  const gap = (rect: DOMRect) => (down ? rect.top - here.bottom : here.top - rect.bottom)
-  const beyond = (rect: DOMRect) =>
-    down ? rect.top + rect.height / 2 > here.bottom : rect.top + rect.height / 2 < here.top
+  // How far that way a control is from here, and whether its middle is past here
+  function gap(rect: DOMRect) {
+    return down ? rect.top - here.bottom : here.top - rect.bottom
+  }
+  function beyond(rect: DOMRect) {
+    return down ? rect.top + rect.height / 2 > here.bottom : rect.top + rect.height / 2 < here.top
+  }
   const candidates = controlsIn(area).filter((candidate) => {
     const rect = candidate.getBoundingClientRect()
     return (
@@ -223,9 +227,12 @@ function nearestRow(from: Element, chosen: EventTarget | null, direction: Direct
   if (candidates.length === 0) {
     return chosen
   }
-  const nearest = candidates.reduce((best, candidate) =>
-    gap(candidate.getBoundingClientRect()) < gap(best.getBoundingClientRect()) ? candidate : best,
-  )
+  let [nearest] = candidates
+  for (const candidate of candidates) {
+    if (gap(candidate.getBoundingClientRect()) < gap(nearest.getBoundingClientRect())) {
+      nearest = candidate
+    }
+  }
   const row = nearest.getBoundingClientRect()
   const inRow = candidates.filter((candidate) => {
     const rect = candidate.getBoundingClientRect()
