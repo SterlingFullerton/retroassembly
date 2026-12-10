@@ -14,8 +14,18 @@ is in use. Go changes need `pnpm dev` restarted.
 
 - Run all: `pnpm test`
 - Run single file: `pnpm test tests/e2e/tests/account.spec.ts`
-- Run by name: `pnpm test -- --grep "log in"`
+- Run by name: `pnpm test --grep "log in"` (no `--`: pnpm passes it through, and Playwright ignores every option after it)
 - Dev mode with UI: `pnpm dev:test -- --headed --ui`
+
+The suite is fully parallel: every test creates its own account, and the shared server library only grows. Tests that
+change state other tests can see get tagged, so they can be split out:
+
+- Parallel-safe tests only (fast loop): `pnpm test:parallel`
+- Tagged tests only, one at a time: `pnpm test:state`
+- Convention: tag state-changing tests with `{ tag: '@state' }` in the test options (currently `delete roms` in
+  `rom-management.spec.ts` and `delete my account` in `account-deletion.spec.ts`). Everything else must stay
+  parallel-safe — no shared accounts, no deleting or altering games another test could be using. Device-local state
+  (like the theme, which lives in localStorage) doesn't need the tag.
 
 **Database migrations** (Drizzle):
 

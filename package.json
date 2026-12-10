@@ -18,6 +18,8 @@
     "tag": "node scripts/tag.ts",
     "test": "playwright test -c tests/e2e --tsconfig=tests/e2e/tsconfig.playwright.json",
     "test:go": "go -C server vet ./... && go -C server test ./...",
+    "test:parallel": "playwright test -c tests/e2e --tsconfig=tests/e2e/tsconfig.playwright.json --grep-invert @state",
+    "test:state": "playwright test -c tests/e2e --tsconfig=tests/e2e/tsconfig.playwright.json --grep @state --workers=1",
     "test:unit": "node --test tests/unit/*.test.ts"
   },
   "devDependencies": {
