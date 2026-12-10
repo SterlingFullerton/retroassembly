@@ -46,6 +46,10 @@ await describe('auto-tuning', async () => {
       ['depthCopy', 'colorCopy', 'frameskip', 'cycles'],
     )
     assert.deepEqual(
+      getTuneSteps('mupen64plus_next', { 'mupen64plus-169screensize': '1280x720' }, '').map(({ label }) => label),
+      ['depthCopy', 'colorCopy', 'frameskip', 'cycles'],
+    )
+    assert.deepEqual(
       getTuneSteps('ppsspp', undefined, '').map(({ label }) => label),
       ['readbacks', 'splines', 'effectsResolution'],
     )
@@ -58,6 +62,13 @@ await describe('auto-tuning', async () => {
     assert.deepEqual(getTunedSettings(steps, 2), {
       coreOptions: { 'mupen64plus-EnableCopyColorToRDRAM': 'Off', 'mupen64plus-EnableCopyDepthToRDRAM': 'Off' },
       shaderOff: false,
+    })
+    // The N64's resolution is lowered for either aspect ratio: 4:3 games read one option, 16:9 the other (#38)
+    assert.deepEqual(getTunedSettings(steps, 3).coreOptions, {
+      'mupen64plus-43screensize': '320x240',
+      'mupen64plus-169screensize': '640x360',
+      'mupen64plus-EnableCopyColorToRDRAM': 'Off',
+      'mupen64plus-EnableCopyDepthToRDRAM': 'Off',
     })
     assert.equal(getTunedSettings(steps, 5).shaderOff, false)
     assert.equal(getTunedSettings(steps, 6).shaderOff, true)

@@ -48,7 +48,11 @@ const ladders: Record<string, TuneStep[]> = {
   mupen64plus_next: [
     { coreOptions: { 'mupen64plus-EnableCopyDepthToRDRAM': 'Off' }, label: 'depthCopy' },
     { coreOptions: { 'mupen64plus-EnableCopyColorToRDRAM': 'Off' }, label: 'colorCopy' },
-    { coreOptions: { 'mupen64plus-43screensize': '320x240' }, label: 'resolution' },
+    // Both resolutions: the emulator reads only the one its aspect ratio option picks, the wide one for 16:9
+    {
+      coreOptions: { 'mupen64plus-43screensize': '320x240', 'mupen64plus-169screensize': '640x360' },
+      label: 'resolution',
+    },
     { coreOptions: { 'mupen64plus-FrameDuping': 'True' }, label: 'frameskip' },
     // Fewer of the console's instructions run each frame: the most saved for a slow device, and the most a game may
     // notice, in its timing
