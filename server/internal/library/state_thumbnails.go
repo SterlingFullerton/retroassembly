@@ -13,13 +13,18 @@ import (
 	"retroassembly/server/internal/files"
 )
 
-// A save state's picture is a screenshot the browser sends as a PNG. It's kept as WebP, about a seventh of the size,
-// unless that isn't smaller or the picture can't be converted, when it's kept as it came. Saves made before are
-// converted once (see ConvertStateThumbnails)
+// A save state's picture is a screenshot the browser sends as a PNG, as large as the game's canvas on the player's
+// screen: up to 2704x2028 from a PSP game played full screen. It's kept as WebP, its longer side at most
+// thumbnailLongest pixels, unless that isn't smaller or the picture can't be converted, when it's kept as it came.
+// Saves made before are converted once (see ConvertStateThumbnails)
+
+// thumbnailLongest is the longest side a save's picture is kept at: about three times the largest it's shown (some 250
+// points wide), for phone screens, and more than any console's own picture (640x480 at most)
+const thumbnailLongest = 960
 
 // smallerThumbnail is a save state's picture as it's kept, and the extension of its file
 func smallerThumbnail(picture []byte) ([]byte, string) {
-	if webP, err := cdn.EncodeWebP(picture); err == nil && len(webP) < len(picture) {
+	if webP, err := cdn.EncodeWebP(picture, thumbnailLongest); err == nil && len(webP) < len(picture) {
 		return webP, ".webp"
 	}
 	return picture, ".png"

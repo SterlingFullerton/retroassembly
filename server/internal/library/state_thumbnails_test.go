@@ -8,16 +8,23 @@ import (
 	"image/png"
 	"strings"
 	"testing"
+
+	"github.com/gen2brain/webp"
 )
 
 // screenshotPNG is a picture with a game screenshot's detail, drawn twice its size as the browser sends it: one PNG
 // keeps larger than WebP. (A smooth gradient is the other way round: PNG keeps it smaller, so it's kept as PNG)
 func screenshotPNG(t *testing.T) []byte {
 	t.Helper()
-	picture := image.NewRGBA(image.Rect(0, 0, 512, 480))
+	return screenshotPNGSized(t, 512, 480)
+}
+
+func screenshotPNGSized(t *testing.T, width, height int) []byte {
+	t.Helper()
+	picture := image.NewRGBA(image.Rect(0, 0, width, height))
 	seed := uint32(1)
-	for y := 0; y < 480; y += 2 {
-		for x := 0; x < 512; x += 2 {
+	for y := 0; y < height; y += 2 {
+		for x := 0; x < width; x += 2 {
 			seed = seed*1_664_525 + 1_013_904_223
 			shade := color.RGBA{R: uint8(seed >> 24), G: uint8(seed >> 16), B: uint8(x / 2), A: 255}
 			for _, at := range [][2]int{{0, 0}, {1, 0}, {0, 1}, {1, 1}} {
@@ -62,6 +69,29 @@ func TestNewStatePicturesAreKeptAsWebP(t *testing.T) {
 	}
 	if kept, _ := scope.Storage.Read(odd.ThumbnailFileID); string(kept) != "not a picture" {
 		t.Fatalf("kept %q", kept)
+	}
+}
+
+func TestLargeStatePicturesAreScaledDown(t *testing.T) {
+	ctx := context.Background()
+	scope := savesScope(t, "owner")
+
+	// A PSP game played full screen on a large display; a DS game's two screens at twice their size are kept as they are
+	for _, each := range []struct{ width, height, wantWidth, wantHeight int }{{2704, 2028, 960, 720}, {512, 768, 512, 768}} {
+		state, err := CreateState(ctx, scope, NewState{Core: "fceumm", Rom: "rom1", State: strings.NewReader("s"),
+			Thumbnail: bytes.NewReader(screenshotPNGSized(t, each.width, each.height)), Type: "manual"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		kept, err := scope.Storage.Read(state.ThumbnailFileID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		size, err := webp.DecodeConfig(bytes.NewReader(kept))
+		if err != nil || size.Width != each.wantWidth || size.Height != each.wantHeight {
+			t.Fatalf("a %dx%d screenshot is kept at %dx%d, want %dx%d: %v", each.width, each.height, size.Width, size.Height,
+				each.wantWidth, each.wantHeight, err)
+		}
 	}
 }
 

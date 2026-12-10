@@ -134,9 +134,10 @@ func convertToWebP(source, copy string) (string, error) {
 	return copy, os.Rename(temporary, copy)
 }
 
-// EncodeWebP is a picture (a PNG or a JPEG) as WebP, at the quality box art is converted at, or why it can't be: it
-// isn't a picture, or it's too large. It waits its turn with the conversions of cached images
-func EncodeWebP(content []byte) ([]byte, error) {
+// EncodeWebP is a picture (a PNG or a JPEG) as WebP, at the quality box art is converted at, shrunk so its longer side
+// is at most longest pixels (0 keeps its size), or why it can't be: it isn't a picture, or it's too large. It waits its
+// turn with the conversions of cached images
+func EncodeWebP(content []byte, longest int) ([]byte, error) {
 	size, _, err := image.DecodeConfig(bytes.NewReader(content))
 	if err != nil {
 		return nil, err
@@ -150,6 +151,7 @@ func EncodeWebP(content []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	picture = scaleDown(picture, longest)
 	var output bytes.Buffer
 	if err := webp.Encode(&output, picture, webp.Options{Method: 4, Quality: webPQuality}); err != nil {
 		return nil, err
