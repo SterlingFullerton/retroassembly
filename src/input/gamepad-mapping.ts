@@ -1,0 +1,134 @@
+// A controller's mapping as Settings › Controls edits it: which of its buttons plays each of player 1's, and the
+// button pairs that pause, rewind and fast-forward
+
+export interface GamepadShortcutMapping {
+  $fast_forward: string
+  $pause: string
+  $rewind: string
+  [key: string]: unknown
+}
+
+/** How a controller's button is shown: a picture, or its name */
+export interface PadButtonName {
+  icon?: string
+  name: string
+}
+
+// The buttons of a standard controller, in the order browsers number them. The four under the right thumb are shown by
+// where they are, as their letters differ between makers
+const standardButtons: PadButtonName[] = [
+  { icon: 'icon-[mdi--gamepad-circle-down]', name: '0' },
+  { icon: 'icon-[mdi--gamepad-circle-right]', name: '1' },
+  { icon: 'icon-[mdi--gamepad-circle-left]', name: '2' },
+  { icon: 'icon-[mdi--gamepad-circle-up]', name: '3' },
+  { name: 'L1' },
+  { name: 'R1' },
+  { name: 'L2' },
+  { name: 'R2' },
+  { name: 'Select' },
+  { name: 'Start' },
+  { name: 'L3' },
+  { name: 'R3' },
+  { name: '↑' },
+  { name: '↓' },
+  { name: '←' },
+  { name: '→' },
+  { name: 'Home' },
+]
+
+/** A button as shown: named as on a standard controller, or by its number where the browser doesn't know the layout */
+export function getPadButtonName(button: number | string, standard: boolean): PadButtonName {
+  const known = standard && `${button}`.trim() !== '' ? standardButtons[Number(button)] : undefined
+  return known ?? { name: `${button}` }
+}
+
+/** The mapping as it's saved: without what's worked out from the shortcuts each time (see useGamepadMapping) */
+export function getPersistentMapping(mapping: GamepadShortcutMapping) {
+  const {
+    input_enable_hotkey: _inputEnableHotkey,
+    input_enable_hotkey_btn: _inputEnableHotkeyButton,
+    input_hold_fast_forward_btn: _inputHoldFastForwardButton,
+    input_rewind_btn: _inputRewindButton,
+    ...persistentMapping
+  } = mapping
+  return persistentMapping
+}
+
+/** The saved mapping with `button` playing `name`: whatever else was on that button loses it */
+export function bindPadButton(mapping: GamepadShortcutMapping, name: string, button: number) {
+  const persistentMapping: Record<string, unknown> = getPersistentMapping(mapping)
+  const changed = { ...persistentMapping, [name]: `${button}` }
+  for (const [other, code] of Object.entries(persistentMapping)) {
+    if (other !== name && code === `${button}`) {
+      changed[other] = null
+    }
+  }
+  return changed
+}
+
+/** Which of the controller's `count` buttons the mapping gives to nothing, such as Home */
+export function getUnmappedButtons(mapping: GamepadShortcutMapping, count: number) {
+  const mapped = new Set(
+    Object.entries(mapping)
+      .filter(([name]) => /^input_player1_\w+_btn$/u.test(name))
+      .map(([, code]) => code),
+  )
+  return Array.from({ length: count }, (_, button) => button).filter((button) => !mapped.has(`${button}`))
+}
+
+function getShortcut(shortcut: string) {
+  const [key, prefix] = shortcut.split(/\s+\+\s/u).toReversed()
+  return { key, prefix: prefix || '' }
+}
+
+function formatShortcut(prefix: string, key: string) {
+  return prefix ? `${prefix} + ${key}` : key
+}
+
+/** What a row shows: a button's number, or for a shortcut its pair, or the half of it the row sets */
+export function getMappingValue(mapping: GamepadShortcutMapping, name: string, shortcutPart?: 'key' | 'prefix') {
+  if (name === '$fast_forward' && shortcutPart === 'prefix') {
+    return getShortcut(mapping.$fast_forward).prefix
+  }
+  if ((name === '$fast_forward' || name === '$rewind') && shortcutPart === 'key') {
+    return formatShortcut(getShortcut(mapping.$fast_forward).prefix, getShortcut(mapping[name]).key)
+  }
+  const value = mapping[name]
+  return typeof value === 'string' ? value : ''
+}
+
+/** A shortcut's choices, each with the prefix held with it */
+export function getShortcutOptions(
+  mapping: GamepadShortcutMapping,
+  { options = [], shortcutPart }: { options?: readonly string[]; shortcutPart?: 'key' | 'prefix' },
+) {
+  if (shortcutPart !== 'key') {
+    return options
+  }
+  const { prefix } = getShortcut(mapping.$fast_forward)
+  return options.map((option) => formatShortcut(prefix, option))
+}
+
+/** The saved mapping with a shortcut changed. Rewind and fast-forward share their prefix */
+export function setShortcut(
+  mapping: GamepadShortcutMapping,
+  { name, shortcutPart, value }: { name: string; shortcutPart?: 'key' | 'prefix'; value: string },
+) {
+  const persistentMapping = getPersistentMapping(mapping)
+  if (name === '$pause') {
+    return { ...persistentMapping, $pause: value }
+  }
+  const fastForward = getShortcut(mapping.$fast_forward)
+  const rewind = getShortcut(mapping.$rewind)
+  if (name === '$fast_forward' && shortcutPart === 'prefix') {
+    return {
+      ...persistentMapping,
+      $fast_forward: formatShortcut(value, fastForward.key),
+      $rewind: formatShortcut(value, rewind.key),
+    }
+  }
+  return {
+    ...persistentMapping,
+    [name]: formatShortcut(name === '$fast_forward' ? fastForward.prefix : rewind.prefix, getShortcut(value).key),
+  }
+}

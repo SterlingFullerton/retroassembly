@@ -1,6 +1,5 @@
-import { Button, TextField } from '@radix-ui/themes'
 import { clsx } from 'clsx'
-import { type KeyboardEvent, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { defaultPreference } from '#@/constants/preference.ts'
 import { keyName } from '#@/input/hints.ts'
@@ -15,8 +14,11 @@ import {
 } from '#@/input/navigation-keys.ts'
 import { useInputMapping } from '#@/pages/library/hooks/use-input-mapping.ts'
 import { usePreference } from '#@/pages/library/hooks/use-preference.ts'
-import { getKeyNameFromCode } from '#@/pages/library/utils/keyboard.ts'
 import { UpdateButton } from '../update-button.tsx'
+import { BindingButton } from './binding-button.tsx'
+import { BindingPrompt } from './binding-prompt.tsx'
+import { ControlRow } from './control-row.tsx'
+import { useBindingListener } from './use-binding-listener.ts'
 
 type ShortcutName = HotkeyName | NavigationKeyName
 
@@ -43,47 +45,52 @@ function isNavigationKey(name: ShortcutName): name is NavigationKeyName {
 
 /**
  * The keyboard's keys that aren't a console's buttons: moving around the library, and pausing, rewinding and
- * fast-forwarding a game. A console's buttons are given keys on the console's own page
+ * fast-forwarding a game. A console's buttons are given keys on the console's own page. A row is pressed, then given its
+ * key
  */
 export function KeyboardShortcuts() {
   const { t } = useTranslation()
   const { isLoading, preference, update } = usePreference()
   const { navigationKeys } = useInputMapping()
   const mapping: Record<string, null | string | undefined> = preference.input.keyboardMapping
-  // A key a shortcut was refused, as it plays a game button
-  const [refused, setRefused] = useState<{ key: string; name: ShortcutName }>()
+  const [listening, setListening] = useState<ShortcutName>()
+  // A key the waiting shortcut was refused, as it plays a game button
+  const [refused, setRefused] = useState<string>()
+  const actions = useRef<HTMLSpanElement>(null)
 
   function valueOf(name: ShortcutName) {
     return isNavigationKey(name) ? navigationKeys[name] : (mapping[name] ?? '')
   }
 
-  async function bind(name: ShortcutName, key: string) {
-    if (isLoading) {
+  function stopListening() {
+    setListening(undefined)
+    setRefused(undefined)
+  }
+
+  async function bind(key: string) {
+    const name = listening
+    if (!name || isLoading) {
       return
     }
     if (!isNavigationKey(name) && playsGameButton(mapping, key, preference.input.consoleKeys)) {
-      setRefused({ key, name })
+      setRefused(key)
       return
     }
-    setRefused(undefined)
+    stopListening()
     const changes = isNavigationKey(name)
       ? bindNavigationKey(navigationKeys, name, key)
       : bindHotkey(mapping, name, key)
     await update({ input: { keyboardMapping: { ...mapping, ...changes } } })
   }
 
-  async function handleKeyDown(event: KeyboardEvent<HTMLInputElement>, name: ShortcutName) {
-    // Tab still moves on
-    if (event.key === 'Tab') {
-      return
-    }
-    event.preventDefault()
-    event.stopPropagation()
-    const key = getKeyNameFromCode(event.code)
-    if (key) {
-      await bind(name, key)
-    }
-  }
+  useBindingListener({
+    actions,
+    listening: Boolean(listening),
+    onKey: bind,
+    onStop: stopListening,
+    // Escape pauses until another key is chosen, so it can be given back to Pause
+    takesEscape: listening === '$pause',
+  })
 
   const defaults: Record<string, string> = defaultPreference.input.keyboardMapping
   const reset = {
@@ -102,50 +109,39 @@ export function KeyboardShortcuts() {
             </div>
             {group.map(({ iconClass, label, name }) => {
               const value = valueOf(name)
+              const waiting = listening === name
               return (
-                <div className='border-b border-(--gray-4) py-1.5' key={name}>
-                  <label className='flex items-center justify-between gap-3'>
-                    <span className='flex min-w-0 items-center gap-2 text-sm'>
-                      <span className='flex w-12 shrink-0 justify-center text-(--color-text)/70 max-[360px]:w-9'>
-                        <span className={clsx('size-6', iconClass)} />
-                      </span>
-                      <span className='leading-tight break-words'>{t(label)}</span>
-                    </span>
-                    {/* Out of the arrows' way: a box takes the next key pressed in it, so an arrow moving down
-                        the page would be kept as the key. Tab still reaches it */}
-                    <TextField.Root
-                      className='w-28 shrink-0 max-[360px]:w-24'
-                      data-sn-skip=''
-                      onChange={(event) => event.preventDefault()}
-                      onFocus={(event) => event.target.select()}
-                      onKeyDown={(event) => handleKeyDown(event, name)}
-                      readOnly={isLoading}
-                      size='2'
-                      value={value}
-                    >
-                      <TextField.Slot />
-                      <TextField.Slot>
-                        {value ? (
-                          <Button
-                            className='-translate-x-1!'
-                            data-sn-skip=''
-                            onClick={() => bind(name, '')}
-                            size='1'
-                            title={t('common.clear')}
-                            variant='ghost'
-                          >
-                            <span className='icon-[mdi--close]' />
-                          </Button>
-                        ) : null}
-                      </TextField.Slot>
-                    </TextField.Root>
-                  </label>
-                  {refused?.name === name ? (
-                    <div className='mt-1 text-right text-xs text-(--red-11)' role='alert'>
-                      {t('settings.keyPlaysGameButton', { key: keyName(refused.key) })}
-                    </div>
-                  ) : null}
-                </div>
+                <ControlRow
+                  icon={<span className={clsx('size-6', iconClass)} />}
+                  key={name}
+                  note={
+                    waiting ? (
+                      <BindingPrompt
+                        actions={actions}
+                        disabled={isLoading}
+                        message={
+                          refused
+                            ? t('settings.keyPlaysGameButton', { key: keyName(refused) })
+                            : t('settings.pressKeyFor', { button: t(label) })
+                        }
+                        onCancel={stopListening}
+                        onClear={() => bind('')}
+                        refused={Boolean(refused)}
+                      />
+                    ) : null
+                  }
+                  text={t(label)}
+                >
+                  <BindingButton
+                    label={t(label)}
+                    listening={waiting}
+                    onPick={() => {
+                      setRefused(undefined)
+                      setListening(waiting ? undefined : name)
+                    }}
+                    value={value ? keyName(value) : ''}
+                  />
+                </ControlRow>
               )
             })}
           </div>
