@@ -67,3 +67,28 @@ test('moving over the cover sizes leaves the setting as it is', async ({ page, p
   await page.keyboard.press('Enter')
   await expect.poll(() => coverSize(page)).toBe('small')
 })
+
+test('on a wide screen the arrows read the settings column by column', async ({ page, pages: { login }, user }) => {
+  await page.setViewportSize({ height: 1080, width: 1920 })
+  await login.login(user)
+  await page.goto('/library/settings')
+  // Display on the left; Language, Theme and Accessibility on the right
+  const menus = page.getByRole('combobox')
+  await expect(menus.nth(5)).toBeVisible()
+  const showFocusIndicators = menus.nth(0)
+  const interfaceLanguage = menus.nth(1)
+  const timeFormat = menus.nth(3)
+  // Down from the left column's last setting is the top of the right column, not the first one lower on the screen
+  await showFocusIndicators.focus()
+  await page.keyboard.press('ArrowDown')
+  await expect(interfaceLanguage).toBeFocused()
+  await page.keyboard.press('ArrowUp')
+  await expect(showFocusIndicators).toBeFocused()
+  // Across, the setting nearest in height in the other column, and back
+  const showGameTitles = page.getByRole('switch', { name: 'Show game titles' })
+  await showGameTitles.focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(timeFormat).toBeFocused()
+  await page.keyboard.press('ArrowLeft')
+  await expect(showGameTitles).toBeFocused()
+})
