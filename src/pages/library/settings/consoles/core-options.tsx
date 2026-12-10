@@ -1,6 +1,8 @@
 import { Button, Callout, Select } from '@radix-ui/themes'
 import { useTranslation } from 'react-i18next'
+import type { CoreOption } from '#@/constants/core-options/types.d.ts'
 import type { CoreName } from '#@/constants/core.ts'
+import { OptionDiagram } from '#@/pages/library/components/option-diagram.tsx'
 import { resetDeviceCoreOptions, useDeviceSettings } from '#@/pages/library/hooks/device-settings.ts'
 import { usePreference } from '#@/pages/library/hooks/use-preference.ts'
 
@@ -9,7 +11,7 @@ export function CoreOptions({
   coreOptions,
 }: Readonly<{
   core: CoreName
-  coreOptions: { defaultOption?: string; name: string; options: string[]; title?: string }[]
+  coreOptions: CoreOption[]
 }>) {
   const { t } = useTranslation()
   const { isLoading, preference, update } = usePreference()
@@ -49,7 +51,7 @@ export function CoreOptions({
 
         {/* A list: each option's name on the left and its choice on the right, in two columns on a computer */}
         <div className='mb-2 grid grid-cols-1 lg:grid-cols-2 lg:gap-x-8'>
-          {coreOptions.map(({ defaultOption, name, options, title }) => (
+          {coreOptions.map(({ defaultOption, diagrams, labels, name, options, title }) => (
             <label
               className='flex min-h-11 items-center justify-between gap-4 border-b border-(--gray-4) py-1.5'
               key={name}
@@ -66,7 +68,10 @@ export function CoreOptions({
                   <Select.Content>
                     {options.map((option) => (
                       <Select.Item key={option} value={option}>
-                        {option}
+                        <span className='flex items-center gap-2'>
+                          {diagrams?.[option] ? <OptionDiagram diagram={diagrams[option]} /> : null}
+                          {labels?.[option] ?? option}
+                        </span>
                       </Select.Item>
                     ))}
                   </Select.Content>

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { coreDisplayNameMap, coreOptionsMap } from '#@/constants/core.ts'
 import { useSession } from '#@/pages/library/components/emulator-portal/emulator-session-provider.tsx'
 import { useGameOverlay } from '#@/pages/library/components/emulator-portal/hooks/use-game-overlay.ts'
+import { OptionDiagram } from '#@/pages/library/components/option-diagram.tsx'
 import { resetDeviceCoreOptions, useDeviceSettings } from '#@/pages/library/hooks/device-settings.ts'
 import { usePreference } from '#@/pages/library/hooks/use-preference.ts'
 
@@ -81,7 +82,7 @@ export function GameOverlayEmulatorOptions() {
 
       {/* Each option's name, and its value between buttons that step through the choices: two columns where there's room */}
       <div className='grid grid-cols-1 gap-x-6 @2xl:grid-cols-2'>
-        {options.map(({ defaultOption, name, options: choices, title }) => {
+        {options.map(({ defaultOption, diagrams, labels, name, options: choices, title }) => {
           const value = valueOf(name, defaultOption, choices)
           const isChanged = name in pending
           return (
@@ -100,15 +101,15 @@ export function GameOverlayEmulatorOptions() {
               <span
                 aria-live='polite'
                 className={clsx(
-                  'w-28 shrink-0 truncate text-center text-sm',
+                  'flex shrink-0 items-center justify-center gap-2 text-sm',
+                  diagrams ? 'w-40' : 'w-28',
                   isChanged ? 'font-semibold text-white' : 'text-white/75',
                 )}
-                title={value}
+                title={labels?.[value] ?? value}
               >
-                {value}
-                {isChanged ? (
-                  <span className='ml-1 inline-block size-1.5 rounded-full bg-(--accent-9) align-middle' />
-                ) : null}
+                {diagrams?.[value] ? <OptionDiagram diagram={diagrams[value]} /> : null}
+                <span className='truncate'>{labels?.[value] ?? value}</span>
+                {isChanged ? <span className='inline-block size-1.5 shrink-0 rounded-full bg-(--accent-9)' /> : null}
               </span>
               <button
                 aria-label={t('pauseMenu.nextValue', { name: title || name })}

@@ -54,3 +54,28 @@ test('apply the settings a speed test recommended', async ({ page, pages: { logi
   await performance.getByRole('button', { name: 'Use defaults' }).click()
   await expect(performance.getByText('1 recommended')).toBeVisible()
 })
+
+// Emulator options are kept on the device too. The DS's emulator by default, melonDS DS, offers the screen layout
+test('choose a DS screen layout and keep it across a reload', async ({ page, pages: { login }, user }) => {
+  await login.login(user)
+  // The DS isn't among the consoles a new account starts with
+  const shown = await page.request.post('api/v1/preference', { data: { ui: { platforms: ['nds', 'nes'] } } })
+  expect(shown.ok()).toBe(true)
+  await page.goto('library/settings/consoles/nds', { waitUntil: 'load' })
+
+  const options = page.getByRole('button', { name: 'Emulator options' })
+  await options.click()
+  const layout = page.locator('label').filter({ hasText: 'Screen layout' })
+  await expect(layout.getByRole('combobox')).toHaveText('Top/Bottom')
+  await layout.getByRole('combobox').click()
+  // Turning the picture is the pause menu's Rotate, so the emulator's turned layouts aren't offered
+  await expect(page.getByRole('option', { name: /rotate/iu })).toHaveCount(0)
+  await page.getByRole('option', { exact: true, name: 'Left/Right' }).click()
+  await expect(layout.getByRole('combobox')).toHaveText('Left/Right')
+
+  await page.reload({ waitUntil: 'load' })
+  await page.getByRole('button', { name: 'Emulator options' }).click()
+  await expect(page.locator('label').filter({ hasText: 'Screen layout' }).getByRole('combobox')).toHaveText(
+    'Left/Right',
+  )
+})

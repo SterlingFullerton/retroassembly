@@ -421,24 +421,30 @@ func (s *Server) nasCores(w http.ResponseWriter, r *http.Request, _ library.Scop
 const linkedCore = "melondsds"
 
 // melonDS DS's settings for a linked console: each console's wireless address made from its player's name, so the two
-// tell each other apart; drawn by the processor, as the service has no screen; a DS, not a DSi; and no pointer dot
-// on the touch screen, which the player's own pointer is
+// tell each other apart; drawn by the processor, as the service has no screen; a DS, not a DSi; no pointer dot
+// on the touch screen, which the player's own pointer is; and both screens, one over the other with no gap, whatever
+// the starter's own layout, so every player's picture is the same shape (as in the browser, see linked-ds/kinds.ts)
 var linkedOptions = map[string]string{
-	"melonds_console_mode":     "ds",
-	"melonds_mac_address_mode": "from-username",
-	"melonds_render_mode":      "software",
-	"melonds_show_cursor":      "disabled",
+	"melonds_console_mode":             "ds",
+	"melonds_mac_address_mode":         "from-username",
+	"melonds_number_of_screen_layouts": "1",
+	"melonds_render_mode":              "software",
+	"melonds_screen_gap":               "0",
+	"melonds_screen_layout1":           "top-bottom",
+	"melonds_show_cursor":              "disabled",
 }
 
 // The settings an emulator always has on the NAS, whatever the player's, so that one game can't take what the others
 // need: the console's own resolution, or close to it, and the usual renderer and processor emulation. N64 games are
 // emulated by the dynamic recompiler, which the browser doesn't have. A DS's touch screen follows the player's own
 // pointer, as in the browser: in the emulators' own mouse mode, they draw a cursor of their own on it, left at its
-// corner
+// corner. melonDS DS draws no pointer dot, and keeps one screen layout, the player's: its button for the next layout
+// would otherwise swap it for another
 var serverCoreOptions = map[string]map[string]string{
 	"desmume":     {"desmume_internal_resolution": "256x192", "desmume_pointer_type": "touch"},
 	"desmume2015": {"desmume_internal_resolution": "256x192", "desmume_pointer_type": "touch"},
 	"melonds":     {"melonds_touch_mode": "Touch"},
+	"melondsds":   {"melonds_number_of_screen_layouts": "1", "melonds_show_cursor": "disabled"},
 	"mame2003_plus": {
 		"mame2003-plus_art_resolution":    "1",
 		"mame2003-plus_vector_resolution": "640x480",
