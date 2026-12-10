@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { failureWordsFor, isGameGone, isNASCode } from '#@/emulator/nas-games.ts'
 import { standardButton } from '#@/input/guest-pad.ts'
-import { holdsShortcut, remapController, serverGameTitle } from '#@/pages/library/join/controller.ts'
+import { getRotationKey, holdsShortcut, remapController, serverGameTitle } from '#@/pages/library/join/controller.ts'
 
 function pad(pressed: number[]) {
   return {
@@ -65,5 +65,22 @@ await describe('the join page', async () => {
     assert.equal(serverGameTitle('Dr. Kawashima’s Brain Training', 'nds'), 'Dr. Kawashima’s Brain Training')
     assert.equal(serverGameTitle('Mr. Driller - Drill Spirits (USA).nds', 'nds'), 'Mr. Driller - Drill Spirits')
     assert.equal(serverGameTitle('Mr. Driller - Drill Spirits (USA).nds'), 'Mr. Driller - Drill Spirits')
+  })
+
+  await it('keeps a DS game’s turning under the game in the library, where the invitation says which', () => {
+    const game = { controls: 'ds', platform: 'nds', title: 'Brain Age' }
+    // A game on the server, a linked console whose friend has the game, and one whose friend hasn't
+    assert.equal(getRotationKey({ ...game, playRom: 'played', rom: 'hosted' }), 'played')
+    assert.equal(getRotationKey({ ...game, rom: 'hosted', save: { rom: 'own' } }), 'own')
+    assert.equal(getRotationKey({ ...game, rom: 'hosted', save: {} }), 'hosted')
+  })
+
+  await it('keeps the turning of a DS game shared by a person under its console and name', () => {
+    assert.equal(getRotationKey({ controls: 'ds', platform: 'nds', title: 'Brain Age' }), 'nds:Brain Age')
+    assert.equal(getRotationKey({ controls: 'ds', title: 'Brain Age' }), 'nds:Brain Age')
+  })
+
+  await it('turns no other console’s game', () => {
+    assert.equal(getRotationKey({ controls: 'gba', platform: 'gba', playRom: 'played', title: 'Wario' }), undefined)
   })
 })

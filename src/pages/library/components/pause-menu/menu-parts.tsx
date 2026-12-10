@@ -2,7 +2,9 @@ import { clsx } from 'clsx'
 import { type ReactNode, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { isAlwaysFullscreen } from '#@/constants/preference.ts'
+import type { GameRotation } from '#@/emulator/rotate-game.ts'
 import { GameOverlayVolume } from '#@/pages/library/components/emulator-portal/game-overlay/game-overlay-volume.tsx'
+import { useGameRotation } from '#@/pages/library/hooks/use-game-rotation.ts'
 import { useNotice } from '#@/pages/library/hooks/use-notice.ts'
 import { usePerfOverlay } from '#@/pages/library/hooks/use-perf-overlay.ts'
 import { usePreference } from '#@/pages/library/hooks/use-preference.ts'
@@ -160,6 +162,50 @@ export function FullscreenSwitch({
       onToggle={onToggle}
       testId={testId}
     />
+  )
+}
+
+// A choice of one of several, in the style of the settings page's tabs
+const choiceClass =
+  'h-9 rounded-full border border-solid px-4 text-sm transition-colors aria-pressed:border-white aria-pressed:bg-white aria-pressed:text-black border-white/40 text-white/90 hover:bg-white/15'
+
+/**
+ * How a DS game's picture is turned on this device, for games held on their side like a book: a choice of three, kept
+ * for this game alone (`gameKey`) and applied at once. The same in every menu: a game on this device turns its own
+ * picture, and a game joined or on the server the picture it's sent, for this player only
+ */
+export function GameRotationChoice({ gameKey }: Readonly<{ gameKey: string }>) {
+  const { t } = useTranslation()
+  const [rotation, setRotation] = useGameRotation(gameKey)
+  const choices: { label: string; value: GameRotation }[] = [
+    { label: t('pauseMenu.rotateOff'), value: 'none' },
+    { label: t('pauseMenu.rotateLeft'), value: 'left' },
+    { label: t('pauseMenu.rotateRight'), value: 'right' },
+  ]
+  return (
+    <fieldset
+      className='game-overlay-peek-dim m-0 flex min-w-0 flex-col gap-2 border-0 p-0'
+      data-testid='game-rotation'
+    >
+      <legend className='mb-2 p-0 text-sm font-semibold tracking-wide text-white/70 uppercase'>
+        {t('pauseMenu.rotate')}
+      </legend>
+      <div className='flex flex-wrap gap-2'>
+        {choices.map(({ label, value }) => (
+          <button
+            aria-pressed={rotation === value}
+            className={choiceClass}
+            data-sn-enabled
+            data-sn-focus-style={JSON.stringify({ backgroundColor: 'rgba(255, 255, 255, 0.3)', borderRadius: '18px' })}
+            key={value}
+            onClick={() => setRotation(value)}
+            type='button'
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    </fieldset>
   )
 }
 

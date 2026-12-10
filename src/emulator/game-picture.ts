@@ -1,4 +1,5 @@
 import { type DrawingContext, watchDraws } from './draw-watch.ts'
+import type { GameRotation } from './rotate-game.ts'
 
 // Where on its canvas a game's picture is. The canvas fills the window, and the emulator draws the picture as large as
 // fits, with black around it; on a phone it also keeps clear of the on-screen controls. Whoever shows the canvas
@@ -86,11 +87,34 @@ export function watchGamePicture(canvas: HTMLCanvasElement, onChange: (area: Pic
 
 /**
  * How a video of the whole canvas is laid out to show only the picture: the styles of a box, and of the video in it.
- * `room` is the height the picture may take, in pixels, where it's less than the screen's
+ * `room` is the height the picture may take, in pixels, where it's less than the screen's. A picture turned on its
+ * side by `rotation`, for a DS game held like a book, is sized as the screen is turned and turned about the screen's
+ * centre, which it fills: `room` isn't kept for it
  */
-export function getPictureLayout(area: PictureArea | undefined, room?: number) {
+export function getPictureLayout(area: PictureArea | undefined, room?: number, rotation: GameRotation = 'none') {
   if (!area) {
     return
+  }
+  // The video is made large enough that the picture fills the box, and moved so the picture's corner is the box's
+  const video = {
+    height: `${100 / area.height}%`,
+    left: `${(-area.left / area.width) * 100}%`,
+    top: `${(-area.top / area.height) * 100}%`,
+    width: `${100 / area.width}%`,
+  }
+  if (rotation !== 'none') {
+    return {
+      // The box's width runs up the screen and its height across it
+      box: {
+        aspectRatio: String(area.aspect),
+        left: '50%',
+        position: 'absolute' as const,
+        top: '50%',
+        transform: `translate(-50%, -50%) rotate(${rotation === 'left' ? -90 : 90}deg)`,
+        width: `min(100dvh, calc(100vw * ${area.aspect}))`,
+      },
+      video,
+    }
   }
   const height = room === undefined ? '100dvh' : `${room}px`
   return {
@@ -99,12 +123,6 @@ export function getPictureLayout(area: PictureArea | undefined, room?: number) {
       aspectRatio: String(area.aspect),
       width: `min(100vw, calc(${height} * ${area.aspect}))`,
     },
-    // The video is made large enough that the picture fills the box, and moved so the picture's corner is the box's
-    video: {
-      height: `${100 / area.height}%`,
-      left: `${(-area.left / area.width) * 100}%`,
-      top: `${(-area.top / area.height) * 100}%`,
-      width: `${100 / area.width}%`,
-    },
+    video,
   }
 }

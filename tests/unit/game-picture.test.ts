@@ -77,4 +77,37 @@ await describe('showing only the picture from a video of the whole canvas', asyn
     assert.equal(layout?.video.top, '0%')
     assert.equal(layout?.box.width, `min(100vw, calc(100dvh * ${4 / 3}))`)
   })
+
+  await it('keeps the picture above the controls where there’s only so much room', () => {
+    const layout = getPictureLayout(toPictureArea([0, 0, 256, 384], 256, 384), 300)
+    assert.equal(layout?.box.width, `min(100vw, calc(300px * ${256 / 384}))`)
+  })
+
+  await it('sizes a turned picture as the screen is turned, about the screen’s centre', () => {
+    const area = toPictureArea([0, 0, 256, 384], 256, 384)
+    const right = getPictureLayout(area, undefined, 'right')
+    // Its width runs up the screen, and its height, the width over its shape, across it
+    assert.equal(right?.box.width, `min(100dvh, calc(100vw * ${256 / 384}))`)
+    assert.equal(right?.box.aspectRatio, String(256 / 384))
+    assert.deepEqual(
+      { ...right?.box, aspectRatio: undefined, width: undefined },
+      {
+        aspectRatio: undefined,
+        left: '50%',
+        position: 'absolute',
+        top: '50%',
+        transform: 'translate(-50%, -50%) rotate(90deg)',
+        width: undefined,
+      },
+    )
+    const left = getPictureLayout(area, undefined, 'left')
+    assert.match(String(left?.box.transform), /rotate\(-90deg\)$/u)
+    // The video is cut to the picture the same either way
+    assert.deepEqual(right?.video, getPictureLayout(area)?.video)
+  })
+
+  await it('lets a turned picture fill the screen rather than sit above the controls', () => {
+    const area = toPictureArea([0, 0, 256, 384], 256, 384)
+    assert.deepEqual(getPictureLayout(area, 300, 'left'), getPictureLayout(area, undefined, 'left'))
+  })
 })

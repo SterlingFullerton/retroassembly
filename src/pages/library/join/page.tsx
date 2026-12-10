@@ -20,6 +20,7 @@ import {
   type SharedPause,
   type Stylus,
 } from '#@/emulator/play-together.ts'
+import { shareOfTurned } from '#@/emulator/rotate-game.ts'
 import { getConsoleKeys } from '#@/input/console-keys.ts'
 import { getConsoleKeyInputs, getKeyButtons, type KeyInputs, mergePads, stickAxes } from '#@/input/guest-pad.ts'
 import { getPadKeys } from '#@/input/pad.ts'
@@ -39,6 +40,7 @@ import { Countdown } from '#@/pages/library/components/emulator-portal/game-over
 import { VirtualGamepadButton } from '#@/pages/library/components/emulator-portal/game-overlay/virtual-gamepad-button.tsx'
 import { UserAvatar } from '#@/pages/library/components/user-avatar.tsx'
 import { useFocusIndicator } from '#@/pages/library/hooks/use-focus-indicator.ts'
+import { useGameRotation } from '#@/pages/library/hooks/use-game-rotation.ts'
 import { useGamepadMapping } from '#@/pages/library/hooks/use-gamepad-mapping.ts'
 import { useGamepads } from '#@/pages/library/hooks/use-gamepads.ts'
 import { useKeyboardMapping } from '#@/pages/library/hooks/use-keyboard-mapping.ts'
@@ -53,7 +55,7 @@ import { cancel, holdLayer } from '#@/pages/library/utils/spatial-navigation.ts'
 import { routes } from '#@/pages/routes.ts'
 import { dropFullscreen, enterGameFullscreen } from '#@/utils/client/fullscreen.ts'
 import { Gamepad, getActiveGamepad } from '#@/utils/client/gamepad.ts'
-import { holdsShortcut, remapController, serverGameTitle } from './controller.ts'
+import { getRotationKey, holdsShortcut, remapController, serverGameTitle } from './controller.ts'
 import { GuestPauseMenu, ServerPauseMenu } from './server-pause-menu.tsx'
 import { getServerShader, ServerShaderLayer } from './server-shader.tsx'
 import { canSetVolume, closeSound, contextReady, playThroughContext, readySound } from './sound.ts'
@@ -656,7 +658,12 @@ export default function JoinPage() {
     globalThis.visualViewport?.addEventListener('resize', measure, { signal: abortController.signal })
     return () => abortController.abort()
   }, [showControls])
-  const layout = getPictureLayout(area, showControls ? room : undefined)
+  // A DS game's picture as this player has it turned, for a game held on its side like a book: theirs alone, whoever
+  // else is in the game. Turned, it fills the screen rather than sitting above the controls, as on this device
+  const rotationKey = found ? getRotationKey(found.invitation) : undefined
+  const [rotation] = useGameRotation(rotationKey)
+  const layout = getPictureLayout(area, showControls ? room : undefined, rotation)
+  const turned = Boolean(layout) && rotation !== 'none'
   const guestLook = useGuestLook()
 
   // The game's sound plays as loud as the volume in the pause menu's settings, the same one games on this device use.
@@ -719,18 +726,19 @@ export default function JoinPage() {
     if (!stylus.current || overlayOpen) {
       return
     }
-    const box = event.currentTarget.getBoundingClientRect()
     const isDown = down ?? stylus.current.down
     // Only where it touches, or drags, counts: a mouse moving over the picture with no button down is no stylus
     if (down === undefined && !isDown) {
       return
     }
     event.preventDefault()
-    stylus.current = {
-      down: isDown,
-      x: (event.clientX - box.left) / box.width,
-      y: (event.clientY - box.top) / box.height,
-    }
+    // Where it is across the picture as the game draws it, upright, however the picture is turned here
+    const share = shareOfTurned(
+      { x: event.clientX, y: event.clientY },
+      event.currentTarget.getBoundingClientRect(),
+      turned ? rotation : 'none',
+    )
+    stylus.current = { down: isDown, ...share }
     if (down) {
       stylusPress.current = stylus.current
     }
@@ -992,11 +1000,12 @@ export default function JoinPage() {
       <div
         className={clsx('overflow-hidden', playing ? 'relative' : 'hidden', {
           // Under the top bar's buttons, which are 44 points tall, unless it's kept above the controls
-          'portrait:mt-safe-offset-11': touchControls && (!showControls || room === undefined),
-          'portrait:self-start': touchControls,
+          'portrait:mt-safe-offset-11': touchControls && !turned && (!showControls || room === undefined),
+          'portrait:self-start': touchControls && !turned,
           'size-full': !layout,
         })}
         data-testid='guest-picture'
+        data-turned={turned ? rotation : undefined}
         onPointerCancel={(event) => moveStylus(event, false)}
         onPointerDown={(event) => {
           if (stylus.current) {
@@ -1098,6 +1107,7 @@ export default function JoinPage() {
           pad={padKeys}
           platform={platform}
           players={nasNumbers?.players}
+          rotationKey={rotationKey}
           startedHere={startedHere}
           title={title}
         />
@@ -1115,6 +1125,7 @@ export default function JoinPage() {
               : undefined
           }
           player={guestPlayer}
+          rotationKey={rotationKey}
           running={sharedPause.state !== 'paused'}
           title={title}
         />

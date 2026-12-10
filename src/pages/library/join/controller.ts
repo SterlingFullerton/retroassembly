@@ -82,3 +82,27 @@ export function serverGameTitle(title: string, platform?: string) {
   const name = extension ? title.slice(0, -extension.length) : title
   return getRomGoodcodes({ name, platform }).rom || title
 }
+
+/**
+ * What a joined game's turning is kept under on this device, for a DS game, the only kind held on its side: the game
+ * in the library where the invitation says which, so it's turned as it is played on this device, else its console and
+ * name. Nothing for any other console's game
+ */
+export function getRotationKey(invitation: {
+  controls: string
+  platform?: string
+  playRom?: string
+  rom?: string
+  save?: { rom?: string }
+  title: string
+}) {
+  if (invitation.controls !== 'ds') {
+    return
+  }
+  return (
+    invitation.playRom ??
+    invitation.save?.rom ??
+    invitation.rom ??
+    `${invitation.platform ?? 'nds'}:${invitation.title}`
+  )
+}
