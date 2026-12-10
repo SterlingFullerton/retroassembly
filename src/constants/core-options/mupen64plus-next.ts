@@ -21,7 +21,9 @@ export const mupen64plusNextOptions: CoreOption[] = [
     options: ['cxd4', 'parallel', 'hle'],
     title: 'RSP Plugin',
   },
-  // CPU Core
+  // CPU Core. The browser's build has no dynamic recompiler (WITH_DYNAREC is empty for emscripten), so the core offers
+  // only these two, the cached interpreter by default. Games on the server are run by the recompiler, which the server
+  // sets itself (see serverCoreOptions in server/internal/web/nas_games_handlers.go)
   {
     defaultOption: 'cached_interpreter',
     name: 'mupen64plus-cpucore',
