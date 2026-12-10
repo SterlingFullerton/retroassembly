@@ -136,9 +136,9 @@ To run the app from a clone instead of Docker:
 
 - Node 26.5 or later; pnpm comes through Node's corepack, which reads the version pinned in `package.json`
 - Go, at the version listed in `server/go.mod`
-- Chrome or Chromium, for the end-to-end tests
+- Google Chrome, for the end-to-end tests
 
-On Windows, all three come from `winget` (PowerShell, no elevation needed):
+On Windows, all three come from `winget` (PowerShell):
 
 ```powershell
 winget install OpenJS.NodeJS     # Node 26.x

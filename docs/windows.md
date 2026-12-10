@@ -6,11 +6,11 @@ The repo works on Windows as it does on macOS and Linux. Only the server binary'
 
 - Node 26.5 or later (`engines`). pnpm comes through corepack, which ships with Node and reads the version pinned in
   `package.json`; there is nothing separate to install
-- Go, at the version in `server/go.mod` (1.27.4 now)
+- Go, at the version in `server/go.mod`
 - Google Chrome, for the end-to-end tests: Playwright drives your installed Chrome (`channel: 'chrome'` in
   `tests/e2e/playwright.config.ts`), so no `playwright install` download is needed
 
-Install all three with winget; none of them need elevation:
+Install all three with winget:
 
 ```powershell
 winget install OpenJS.NodeJS     # Node 26.x
