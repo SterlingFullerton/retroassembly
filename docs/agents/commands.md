@@ -3,7 +3,7 @@
 **Development**: `pnpm dev` (port 8000). Vite serves the browser app and builds and starts the Go server on the first
 free port after it, passing `/api`, `/cdn`, `/login/oidc` and `/logout` to it; if the Go server stops, so does `pnpm dev`. Typically it's already running: check whether port 8000
 is in use. Go changes need `pnpm dev` restarted.
-**Build**: `pnpm build` (the browser app, then the Go server to `dist/retroassembly`)
+**Build**: `pnpm build` (the browser app, then the Go server to `dist/retroassembly`, `dist\retroassembly.exe` on Windows)
 **Lint**: `pnpm vp check --fix`. _DO NOT_ ignore warnings, treat them as errors.
 **Type check**: It's already included in linting, so no separate command needed. _DO NOT_ run `pnpm tsc`.
 **Unit tests**: `npm run test:unit` (Node's test runner, `tests/unit`)
@@ -21,3 +21,5 @@ is in use. Go changes need `pnpm dev` restarted.
 
 - Generate: `drizzle-kit generate`
 - Apply: The Go server applies them when it starts, keeping Drizzle's record of them
+
+**On Windows**: see [Developing on Windows](../windows.md).

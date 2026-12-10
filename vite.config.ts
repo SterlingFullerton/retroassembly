@@ -187,7 +187,13 @@ export default defineConfig(async (env) => {
       Reflect.set(globalThis, 'retroassemblyGoServerPort', apiPort)
       // Built rather than run with `go run`, so it starts in this folder, where its defaults (the migrations, the game
       // info database, the built browser app) are
-      const binary = path.resolve('node_modules', '.cache', 'retroassembly', 'retroassembly-dev')
+      // With a .exe extension on Windows: without one, Node won't run it (see scripts/build-server.ts)
+      const binary = path.resolve(
+        'node_modules',
+        '.cache',
+        'retroassembly',
+        process.platform === 'win32' ? 'retroassembly-dev.exe' : 'retroassembly-dev',
+      )
       await $({
         stderr: 'inherit',
         stdout: 'inherit',
