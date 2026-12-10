@@ -1,6 +1,7 @@
 import { Kbd } from '@radix-ui/themes'
 import { type ReactNode, type RefObject, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { KeyLabel } from '#@/pages/library/components/key-label.tsx'
 import { useConfirmButtonStyle } from '#@/pages/library/hooks/use-confirm-button-style.ts'
 import { useGamepads } from '#@/pages/library/hooks/use-gamepads.ts'
 import { useKeyboardHints } from '#@/pages/library/hooks/use-touch-controls.ts'
@@ -51,9 +52,18 @@ function useFocusInFrame(container: RefObject<HTMLElement | null>) {
   return inFrame
 }
 
-function Key({ children, label }: Readonly<{ children: ReactNode; label: string }>) {
+// With `shift`, Shift and the key pressed together: two keys joined by a plus, as in the status bar's Jump
+function Key({ children, label, shift = false }: Readonly<{ children: ReactNode; label: string; shift?: boolean }>) {
   return (
     <span className='flex items-center gap-2'>
+      {shift ? (
+        <>
+          <Kbd className='text-xs! text-(--accent-9)!' size='1'>
+            Shift
+          </Kbd>
+          +
+        </>
+      ) : null}
       <Kbd className='text-xs! text-(--accent-9)!' size='1'>
         {children}
       </Kbd>
@@ -95,12 +105,20 @@ export function MediaViewerKeys({
       </>
     )
   } else if (inFrame) {
-    keys = <Key label={t('game.media.leaveVideo')}>Shift Tab</Key>
+    keys = (
+      <Key label={t('game.media.leaveVideo')} shift>
+        Tab
+      </Key>
+    )
   } else {
     keys = (
       <>
         {playable ? <Key label={t('game.media.playPause')}>Space</Key> : null}
-        {several ? <Key label={t('game.media.previousNext')}>← →</Key> : null}
+        {several ? (
+          <Key label={t('game.media.previousNext')}>
+            <KeyLabel>← →</KeyLabel>
+          </Key>
+        ) : null}
         <Key label={t('common.close')}>Esc</Key>
       </>
     )

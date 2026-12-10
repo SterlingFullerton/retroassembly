@@ -6,6 +6,7 @@ import { useConfirmButtonStyle } from '../../hooks/use-confirm-button-style.ts'
 import { useGamepads } from '../../hooks/use-gamepads.ts'
 import { useInputMapping } from '../../hooks/use-input-mapping.ts'
 import { usePreference } from '../../hooks/use-preference.ts'
+import { KeyLabel } from '../key-label.tsx'
 import { LayoutMenu } from './layout-menu/layout-menu.tsx'
 import { UploadBadge } from './upload-badge.tsx'
 
@@ -69,17 +70,24 @@ export function StatusBar() {
           </span>
           <span className='flex items-center gap-2'>
             <Kbd className='text-xs! text-(--accent-9)!' size='1'>
-              {[navigationKeys.$up, navigationKeys.$down, navigationKeys.$left, navigationKeys.$right]
-                .filter(Boolean)
-                .map((key) => ({ down: '↓', left: '←', right: '→', up: '↑' })[key] || capitalize(key))
-                .join(' ')}
+              <KeyLabel>
+                {[navigationKeys.$up, navigationKeys.$down, navigationKeys.$left, navigationKeys.$right]
+                  .filter(Boolean)
+                  .map((key) => ({ down: '↓', left: '←', right: '→', up: '↑' })[key] || capitalize(key))
+                  .join(' ')}
+              </KeyLabel>
             </Kbd>
             {t('common.move')}
           </span>
 
+          {/* Shift and an arrow, pressed together: two keys joined by a plus, as in a game's hints */}
           <span className='flex items-center gap-2'>
             <Kbd className='text-xs! text-(--accent-9)!' size='1'>
-              Shift ↑ ↓ ← →
+              Shift
+            </Kbd>
+            +
+            <Kbd className='text-xs! text-(--accent-9)!' size='1'>
+              <KeyLabel>↑ ↓ ← →</KeyLabel>
             </Kbd>
             {t('nav.jump')}
           </span>
