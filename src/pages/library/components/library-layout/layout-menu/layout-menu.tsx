@@ -1,6 +1,6 @@
 import { DropdownMenu } from '@radix-ui/themes'
 import { clsx } from 'clsx'
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { useGlobalLoaderData } from '#@/pages/hooks/use-global-loader-data.ts'
@@ -8,6 +8,7 @@ import { UserAvatar } from '#@/pages/library/components/user-avatar.tsx'
 import { routes } from '#@/pages/routes.ts'
 import { useViewport } from '../../../hooks/use-viewport.ts'
 import { getSettingsPath, useSettingsOrigin } from '../../../settings/sections.ts'
+import { focus } from '../../../utils/spatial-navigation.ts'
 import { AboutDialog } from './about-dialog.tsx'
 import { LogoutDialog } from './logout-dialog.tsx'
 import { ThemeMenuItem } from './theme-menu-item.tsx'
@@ -40,6 +41,14 @@ export function LayoutMenu({ large = false }: Readonly<{ large?: boolean }>) {
   }
 
   // The settings are a page, which goes back to where it was opened from
+  // A dialog opened from the menu hands the focus back to the account button when it closes, rather than to the menu's
+  // item, which is gone by then
+  const accountButton = useRef<HTMLButtonElement>(null)
+  function focusAccountButton(event: Event) {
+    event.preventDefault()
+    focus(accountButton.current)
+  }
+
   async function handleClickSettings() {
     await navigate(getSettingsPath(), { state: linkState })
   }
@@ -66,6 +75,7 @@ export function LayoutMenu({ large = false }: Readonly<{ large?: boolean }>) {
         >
           <button
             aria-label={t('common.account')}
+            ref={accountButton}
             className={clsx(
               'group grid shrink-0 place-items-center rounded-full transition-colors hover:bg-white/10',
               large ? 'size-10' : 'size-8',
@@ -133,12 +143,16 @@ export function LayoutMenu({ large = false }: Readonly<{ large?: boolean }>) {
         </DropdownMenu.Content>
       </DropdownMenu.Root>
 
-      <LogoutDialog onOpenChange={setLogoutDialogOpen} open={logoutDialogOpen} />
-      <AboutDialog onOpenChange={setAboutDialogOpen} open={aboutDialogOpen} />
+      <LogoutDialog onCloseAutoFocus={focusAccountButton} onOpenChange={setLogoutDialogOpen} open={logoutDialogOpen} />
+      <AboutDialog onCloseAutoFocus={focusAccountButton} onOpenChange={setAboutDialogOpen} open={aboutDialogOpen} />
       {/* Fetched when first opened, then kept, so closing still animates */}
       {storageDialogOpened ? (
         <Suspense fallback={null}>
-          <DeviceStorageDialog onOpenChange={setStorageDialogOpen} open={storageDialogOpen} />
+          <DeviceStorageDialog
+            onCloseAutoFocus={focusAccountButton}
+            onOpenChange={setStorageDialogOpen}
+            open={storageDialogOpen}
+          />
         </Suspense>
       ) : null}
     </>

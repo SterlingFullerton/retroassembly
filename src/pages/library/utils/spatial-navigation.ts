@@ -105,6 +105,15 @@ export function isArrowForMoving(element: unknown, key: string) {
   return !(sideways && element.matches('[role="slider"], [data-sn-adjust]'))
 }
 
+/**
+ * For a radio option's `onFocus`. Radix chooses a radio option when an arrow key moves the focus onto it, for stepping
+ * through a group with the arrows. Here the arrows move around the page, so passing through a group of options, such as
+ * the cover size, would change the setting: an option is chosen only with Enter, Space, the confirm button or a click
+ */
+export function chooseOnlyWhenPressed(event: { preventDefault: () => void }) {
+  event.preventDefault()
+}
+
 type CancelHandler = () => void
 let cancelHandler: CancelHandler | undefined
 export function onCancel(handler: CancelHandler) {
@@ -179,6 +188,50 @@ function shownInRow(element: unknown) {
     }
   }
   return best ?? element
+}
+
+/**
+ * Up and down with nothing straight above or below go to the nearest row that way, and in it the control nearest across.
+ * The library ranks such controls by how far across they are first, so from a button on the left, a wide control on the
+ * right several rows down beat the narrower ones in the rows between, such as the switches and menus in Settings
+ */
+function nearestRow(from: Element, chosen: EventTarget | null, direction: Direction) {
+  if (!(from instanceof HTMLElement) || !(chosen instanceof HTMLElement)) {
+    return chosen
+  }
+  const here = from.getBoundingClientRect()
+  const there = chosen.getBoundingClientRect()
+  const area = areaOf(chosen)
+  if (!area || (there.right > here.left && there.left < here.right)) {
+    return chosen
+  }
+  const down = direction === 'down'
+  const gap = (rect: DOMRect) => (down ? rect.top - here.bottom : here.top - rect.bottom)
+  const beyond = (rect: DOMRect) =>
+    down ? rect.top + rect.height / 2 > here.bottom : rect.top + rect.height / 2 < here.top
+  const candidates = controlsIn(area).filter((candidate) => {
+    const rect = candidate.getBoundingClientRect()
+    return (
+      candidate !== from &&
+      beyond(rect) &&
+      gap(rect) < gap(there) &&
+      inSidebar(candidate) === inSidebar(chosen) &&
+      inTopLayer(candidate) &&
+      !candidate.closest('[inert]')
+    )
+  })
+  if (candidates.length === 0) {
+    return chosen
+  }
+  const nearest = candidates.reduce((best, candidate) =>
+    gap(candidate.getBoundingClientRect()) < gap(best.getBoundingClientRect()) ? candidate : best,
+  )
+  const row = nearest.getBoundingClientRect()
+  const inRow = candidates.filter((candidate) => {
+    const rect = candidate.getBoundingClientRect()
+    return rect.bottom > row.top + 1 && rect.top < row.bottom - 1
+  })
+  return nearestAcross(inRow, here.left + here.width / 2)
 }
 
 /**
@@ -281,7 +334,9 @@ export function move(direction?: Direction) {
       found = true
       moving = true
       focus(currentActiveElement)
-      const nextActiveElement = vertical ? shownInRow(event.target) : event.target
+      const nextActiveElement = vertical
+        ? shownInRow(nearestRow(currentActiveElement, event.target, direction))
+        : event.target
       event.preventDefault()
       // Up and down from the sidebar stay in it; left and right go to the page
       if (vertical && inSidebar(currentActiveElement) && !inSidebar(nextActiveElement)) {

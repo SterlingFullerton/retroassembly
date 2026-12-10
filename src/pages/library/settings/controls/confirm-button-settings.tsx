@@ -2,6 +2,7 @@ import { RadioCards } from '@radix-ui/themes'
 import type { ReactNode } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { usePreference } from '#@/pages/library/hooks/use-preference.ts'
+import { chooseOnlyWhenPressed } from '#@/pages/library/utils/spatial-navigation.ts'
 import { SettingsTitle } from '../settings-title.tsx'
 
 const rightButtonIcon = <span className='icon-[mdi--gamepad-circle-right] text-lg' />
@@ -40,14 +41,14 @@ export function ConfirmButtonSettings() {
           onValueChange={handleConfirmButtonChange}
           value={preference.input.confirmButtonStyle}
         >
-          <RadioCards.Item value='auto'>
+          <RadioCards.Item onFocus={chooseOnlyWhenPressed} value='auto'>
             <span className='icon-[mdi--auto-mode] text-lg' /> {t('settings.automaticStyle')}
           </RadioCards.Item>
           <span className='-mt-2 flex flex-wrap items-center gap-1 text-sm'>
             {t('settings.automaticButtonExplanation')}
           </span>
 
-          <RadioCards.Item value='nintendo'>
+          <RadioCards.Item onFocus={chooseOnlyWhenPressed} value='nintendo'>
             <Logo icon={switchIcon} /> {t('settings.nintendoStyle')}
           </RadioCards.Item>
           <span className='-mt-2 flex flex-wrap items-center gap-1 text-sm'>
@@ -60,7 +61,7 @@ export function ConfirmButtonSettings() {
             />
           </span>
 
-          <RadioCards.Item value='xbox'>
+          <RadioCards.Item onFocus={chooseOnlyWhenPressed} value='xbox'>
             <Logo icon={xboxIcon} /> {t('settings.xboxStyle')}
           </RadioCards.Item>
           <span className='-mt-2 flex flex-wrap items-center gap-1 text-sm'>

@@ -158,8 +158,13 @@ export function useSpatialNavigation() {
       // With Shift, a jump: to the next part of the page, or the end of the row
       await (event.shiftKey ? jump(direction) : move(direction))
     } else if (keyName === inputMapping.confirmKey || keyName === 'enter' || keyName === 'space') {
-      // With nothing chosen, Space scrolls the page as it does anywhere
-      if (keyName === 'space' && (!document.activeElement || document.activeElement === document.body)) {
+      // With nothing chosen, Space scrolls the page as it does anywhere. A key that already moved the focus, such as a
+      // menu item's Enter opening a dialog, is done with: pressing what has the focus now would press something else,
+      // such as that dialog's Close
+      if (
+        event.target !== document.activeElement ||
+        (keyName === 'space' && (!document.activeElement || document.activeElement === document.body))
+      ) {
         return
       }
       event.preventDefault()

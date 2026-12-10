@@ -5,7 +5,11 @@ import { Logo } from '#@/pages/components/logo.tsx'
 import { DialogCloseButton } from '#@/pages/library/components/dialog-close-button.tsx'
 import { DialogRoot } from '../../dialog-root.tsx'
 
-export function AboutDialog({ onOpenChange, ...props }: Readonly<Dialog.RootProps>) {
+export function AboutDialog({
+  onCloseAutoFocus,
+  onOpenChange,
+  ...props
+}: Readonly<Dialog.RootProps & Pick<Dialog.ContentProps, 'onCloseAutoFocus'>>) {
   const { t } = useTranslation()
 
   function handleOpenChange(open: boolean) {
@@ -14,7 +18,7 @@ export function AboutDialog({ onOpenChange, ...props }: Readonly<Dialog.RootProp
 
   return (
     <DialogRoot {...props} onOpenChange={handleOpenChange}>
-      <Dialog.Content aria-describedby={undefined} width='340px'>
+      <Dialog.Content aria-describedby={undefined} onCloseAutoFocus={onCloseAutoFocus} width='340px'>
         <VisuallyHidden>
           <Dialog.Title className='flex items-center gap-2'>{t('common.about')}</Dialog.Title>
         </VisuallyHidden>

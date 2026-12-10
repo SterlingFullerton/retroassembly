@@ -3,6 +3,7 @@ import { clsx } from 'clsx'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Role } from '#@/api/types.ts'
+import { chooseOnlyWhenPressed } from '#@/pages/library/utils/spatial-navigation.ts'
 
 // The roles, each allowed all the one before it may do and more
 const roles: { label: string; value: Role }[] = [
@@ -65,7 +66,7 @@ export function RolePicker({
           value={value}
         >
           {roles.map(({ label, value: role }) => (
-            <RadioCards.Item className='max-sm:px-2!' key={role} value={role}>
+            <RadioCards.Item className='max-sm:px-2!' key={role} onFocus={chooseOnlyWhenPressed} value={role}>
               {t(label)}
             </RadioCards.Item>
           ))}

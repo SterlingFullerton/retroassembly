@@ -2,6 +2,7 @@ import { RadioGroup } from '@radix-ui/themes'
 import { clsx } from 'clsx'
 import { useTranslation } from 'react-i18next'
 import { useGamepads } from '#@/pages/library/hooks/use-gamepads.ts'
+import { chooseOnlyWhenPressed } from '#@/pages/library/utils/spatial-navigation.ts'
 import { chooseController } from '#@/utils/client/gamepad.ts'
 import { SettingsTitle } from '../settings-title.tsx'
 import { GamepadLiveButtons } from './gamepad-live-buttons.tsx'
@@ -34,7 +35,7 @@ export function PlayerOneController() {
             key={pad.index}
           >
             <span className='flex items-baseline gap-2 px-4 font-medium'>
-              <RadioGroup.Item className='self-center' value={`${pad.index}`} />
+              <RadioGroup.Item className='self-center' onFocus={chooseOnlyWhenPressed} value={`${pad.index}`} />
               <GamepadTitle id={pad.id} />
             </span>
             <GamepadLiveButtons caption={false} id={pad.id} index={pad.index} />
