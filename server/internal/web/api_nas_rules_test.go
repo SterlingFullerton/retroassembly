@@ -371,3 +371,42 @@ func TestNASGameIDTyped(t *testing.T) {
 		t.Error("a person's code taken for a game on the NAS")
 	}
 }
+
+func TestServerGameScreenLayoutForDS(t *testing.T) {
+	nas := &fakeNAS{}
+	api := withNAS(t, nas)
+	player := api.register(t, "player")
+	addDS := func(name string) game {
+		var ds game
+		player.expectJSON(http.StatusOK, &ds, player.multipart(http.MethodPost, "/api/v1/roms", map[string]string{"platform": "nds"},
+			map[string]uploadFile{"file": {content: []byte(name), name: name}}))
+		return ds
+	}
+	alone, turned := addDS("Mario Kart DS (USA).nds"), addDS("Brain Age (USA).nds")
+	player.expect(http.StatusOK, player.json(http.MethodPost, "/api/v1/preference", map[string]any{
+		"emulator": map[string]any{"core": map[string]any{"melondsds": map[string]any{
+			"melonds_hybrid_ratio": "3", "melonds_number_of_screen_layouts": "8", "melonds_screen_gap": "64",
+			"melonds_screen_layout1": "left-right", "melonds_screen_layout2": "top", "melonds_show_cursor": "always",
+		}}},
+	}))
+
+	// Alone, the game has the player's layout, and only that one: the emulator's button for the next layout has none
+	// to go to. A turned layout isn't offered (the app turns the picture itself), so it isn't taken either
+	player.expect(http.StatusOK, player.json(http.MethodPost, "/api/v1/nas_games",
+		map[string]string{"controls": "ds", "core": "melondsds", "rom": alone.ID}))
+	options, _ := nas.games[0]["options"].(map[string]any)
+	if options["melonds_screen_layout1"] != "left-right" || options["melonds_screen_gap"] != "64" ||
+		options["melonds_hybrid_ratio"] != "3" || options["melonds_number_of_screen_layouts"] != "1" ||
+		options["melonds_screen_layout2"] != nil || options["melonds_show_cursor"] != "disabled" {
+		t.Fatalf("alone: options %+v", options)
+	}
+	player.expect(http.StatusOK, player.json(http.MethodPost, "/api/v1/preference", map[string]any{
+		"emulator": map[string]any{"core": map[string]any{"melondsds": map[string]any{"melonds_screen_layout1": "rotate-left"}}},
+	}))
+	player.expect(http.StatusOK, player.json(http.MethodPost, "/api/v1/nas_games",
+		map[string]string{"controls": "ds", "core": "melondsds", "rom": turned.ID}))
+	options, _ = nas.games[len(nas.games)-1]["options"].(map[string]any)
+	if options["melonds_screen_layout1"] != nil {
+		t.Fatalf("turned: options %+v", options)
+	}
+}

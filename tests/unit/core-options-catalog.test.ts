@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { it } from 'node:test'
 import { coreOptionsMap } from '#@/constants/core.ts'
+import { platformMap } from '#@/constants/platform.ts'
+import { defaultPreference } from '#@/constants/preference.ts'
 
 await it('gives every listed emulator setting choices to pick from, its default among them', () => {
   for (const [core, options] of Object.entries(coreOptionsMap)) {
@@ -14,4 +16,24 @@ await it('gives every listed emulator setting choices to pick from, its default 
       }
     }
   }
+})
+
+await it("offers the screen layout for the DS's emulator by default, without the layouts that turn the picture", () => {
+  const [core] = platformMap.nds.cores
+  assert.equal(core, 'melondsds')
+  const layout = coreOptionsMap[core].find(({ name }) => name === 'melonds_screen_layout1')
+  assert.ok(layout)
+  // The emulator's own default first, which is what's shown until the player picks another
+  assert.equal(layout.options[0], 'top-bottom')
+  for (const wanted of ['left-right', 'right-left', 'top', 'bottom']) {
+    assert.ok(layout.options.includes(wanted), `no ${wanted} layout`)
+  }
+  // The pause menu's Rotate turns the picture: a turned layout as well would turn it twice
+  assert.deepEqual(
+    layout.options.filter((each) => each.startsWith('rotate')),
+    [],
+  )
+  // One layout only, so the emulator's button for the next layout can't swap the chosen one for another
+  assert.equal(defaultPreference.emulator.core.melondsds?.melonds_number_of_screen_layouts, '1')
+  assert.ok(!coreOptionsMap[core].some(({ name }) => name === 'melonds_number_of_screen_layouts'))
 })

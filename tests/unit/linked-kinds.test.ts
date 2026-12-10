@@ -21,6 +21,23 @@ await describe('linked consoles', async () => {
     assert.equal(getLinkedKind('nds')?.eager, false)
   })
 
+  await it("draws every linked DS with both screens, one over the other, whatever the host's own layout", () => {
+    const kind = getLinkedKind('nds')
+    assert.ok(kind)
+    // The host's console is given their own options with the linked ones over them (see use-emulator.ts)
+    const own = {
+      melonds_number_of_screen_layouts: '1',
+      melonds_screen_gap: '64',
+      melonds_screen_layout1: 'left-right',
+    }
+    const options: Record<string, string> = { ...own, ...kind.coreOptions }
+    assert.equal(options.melonds_screen_layout1, 'top-bottom')
+    assert.equal(options.melonds_screen_gap, '0')
+    assert.equal(options.melonds_number_of_screen_layouts, '1')
+    // The frame each console is drawn in: two screens of 256 by 192
+    assert.deepEqual(kind.screen, { height: 384, width: 256 })
+  })
+
   await it("keeps a Game Boy save as Gambatte's, and as the player's own emulator's with its clock", () => {
     const save = getLinkedKind('gb')?.save
     assert.ok(save)

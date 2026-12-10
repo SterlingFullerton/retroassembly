@@ -175,6 +175,9 @@ export const defaultPreference: ResolvedPreference = {
         melonds_touch_mode: 'Touch',
       },
       melondsds: {
+        // One screen layout, the one chosen in the emulator's options: the core's own two would have its Next Screen
+        // Layout button (the right stick's click) swap the chosen one for another
+        melonds_number_of_screen_layouts: '1',
         // No dot drawn on the touch screen under the pointer, which the player's own pointer or finger already is
         melonds_show_cursor: 'disabled',
       },

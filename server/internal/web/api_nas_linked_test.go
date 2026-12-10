@@ -115,6 +115,13 @@ func TestLinkedDSGamesOnTheNAS(t *testing.T) {
 		map[string]string{"core": "melonds", "rom": ds.ID, "fileType": "sav"},
 		map[string]uploadFile{"file": {content: []byte("a melonDS save"), name: "blob"}}))
 
+	// The starter's own screen layout isn't a linked console's: each has both screens, one over the other
+	owner.expect(http.StatusOK, owner.json(http.MethodPost, "/api/v1/preference", map[string]any{
+		"emulator": map[string]any{"core": map[string]any{"melondsds": map[string]any{
+			"melonds_screen_gap": "64", "melonds_screen_layout1": "left-right",
+		}}},
+	}))
+
 	var codes map[string]string
 	start := map[string]any{"controls": "ds", "core": "desmume", "linked": true, "rom": ds.ID, "saveFileType": "dsv"}
 	owner.expectJSON(http.StatusOK, &codes, owner.json(http.MethodPost, "/api/v1/nas_games", start))
@@ -126,6 +133,8 @@ func TestLinkedDSGamesOnTheNAS(t *testing.T) {
 	if asked["linked"] != true || asked["core"] != "melondsds" || asked["saveType"] != nil ||
 		options["melonds_mac_address_mode"] != "from-username" || options["melonds_render_mode"] != "software" ||
 		options["melonds_console_mode"] != "ds" || options["melonds_show_cursor"] != "disabled" ||
+		options["melonds_screen_layout1"] != "top-bottom" || options["melonds_screen_gap"] != "0" ||
+		options["melonds_number_of_screen_layouts"] != "1" ||
 		asked["keepAsCore"] != "melonds" || asked["keepAsFileType"] != "sav" {
 		t.Fatalf("asked the NAS for %+v", asked)
 	}

@@ -794,6 +794,23 @@
       "melonds_mic_input": ["Blow Noise", "White Noise"],
       "melonds_language": ["English", "Japanese", "French", "German", "Italian", "Spanish"]
     },
+    "melondsds": {
+      "melonds_screen_layout1": [
+        "top-bottom",
+        "bottom-top",
+        "left-right",
+        "right-left",
+        "top",
+        "bottom",
+        "largescreen-top",
+        "largescreen-bottom",
+        "hybrid-top",
+        "hybrid-bottom"
+      ],
+      "melonds_screen_gap": ["0", "8", "16", "32", "64", "90", "126"],
+      "melonds_hybrid_ratio": ["2", "3"],
+      "melonds_hybrid_small_screen": ["both", "one"]
+    },
     "mgba": {
       "mgba_solar_sensor_level": ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"],
       "mgba_allow_opposing_directions": ["no", "yes"],
@@ -2494,9 +2511,6 @@
     "vba_next": {
       "vbanext_bios": ["enabled", "disabled"],
       "vbanext_rtc": ["auto", "enabled"]
-    },
-    "melondsds": {
-      "melonds_show_cursor": ["disabled"]
     }
   },
   "cores": [
@@ -2575,6 +2589,7 @@
           "melonds_touch_mode": "Touch"
         },
         "melondsds": {
+          "melonds_number_of_screen_layouts": "1",
           "melonds_show_cursor": "disabled"
         },
         "mgba": {

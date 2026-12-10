@@ -85,8 +85,16 @@ const kinds: Partial<Record<string, LinkedKind>> = {
   nds: {
     core: 'melondsds',
     // A DS's wireless address is made from its console's nickname. No dot drawn on the touch screen under the pointer,
-    // which the player's own pointer already is (as on the server, see nas_games_handlers.go)
-    coreOptions: { melonds_mac_address_mode: 'from-username', melonds_show_cursor: 'disabled' },
+    // which the player's own pointer already is. Both screens, one over the other with no gap, whatever the host's own
+    // layout: every console is drawn in a frame of that shape (see screen below), and a friend's console is given only
+    // these options (as on the server, see nas_games_handlers.go)
+    coreOptions: {
+      melonds_mac_address_mode: 'from-username',
+      melonds_number_of_screen_layouts: '1',
+      melonds_screen_gap: '0',
+      melonds_screen_layout1: 'top-bottom',
+      melonds_show_cursor: 'disabled',
+    },
     eager: false,
     files: 'melondsds_linked',
     maxConsoles: 4,

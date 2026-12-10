@@ -115,6 +115,7 @@
               "melonds_touch_mode": "Touch"
             },
             "melondsds": {
+              "melonds_number_of_screen_layouts": "1",
               "melonds_show_cursor": "disabled"
             },
             "mgba": {
@@ -415,6 +416,7 @@
               "melonds_touch_mode": "Touch"
             },
             "melondsds": {
+              "melonds_number_of_screen_layouts": "1",
               "melonds_show_cursor": "disabled"
             },
             "mgba": {
@@ -719,6 +721,7 @@
               "melonds_touch_mode": "Touch"
             },
             "melondsds": {
+              "melonds_number_of_screen_layouts": "1",
               "melonds_show_cursor": "disabled"
             },
             "mgba": {
@@ -1023,6 +1026,7 @@
               "melonds_touch_mode": "Touch"
             },
             "melondsds": {
+              "melonds_number_of_screen_layouts": "1",
               "melonds_show_cursor": "disabled"
             },
             "mgba": {
@@ -1327,6 +1331,7 @@
               "melonds_touch_mode": "Touch"
             },
             "melondsds": {
+              "melonds_number_of_screen_layouts": "1",
               "melonds_show_cursor": "disabled"
             },
             "mgba": {
@@ -1632,6 +1637,7 @@
               "melonds_touch_mode": "Touch"
             },
             "melondsds": {
+              "melonds_number_of_screen_layouts": "1",
               "melonds_show_cursor": "disabled"
             },
             "mgba": {
@@ -1937,6 +1943,7 @@
               "melonds_touch_mode": "Touch"
             },
             "melondsds": {
+              "melonds_number_of_screen_layouts": "1",
               "melonds_show_cursor": "disabled"
             },
             "mgba": {
@@ -2243,6 +2250,7 @@
               "melonds_touch_mode": "Touch"
             },
             "melondsds": {
+              "melonds_number_of_screen_layouts": "1",
               "melonds_show_cursor": "disabled"
             },
             "mgba": {
@@ -2525,6 +2533,7 @@
               "melonds_touch_mode": "Touch"
             },
             "melondsds": {
+              "melonds_number_of_screen_layouts": "1",
               "melonds_show_cursor": "disabled"
             },
             "mgba": {
@@ -2843,6 +2852,7 @@
               "melonds_touch_mode": "Touch"
             },
             "melondsds": {
+              "melonds_number_of_screen_layouts": "1",
               "melonds_show_cursor": "disabled"
             },
             "mgba": {
@@ -3152,6 +3162,7 @@
               "melonds_touch_mode": "Touch"
             },
             "melondsds": {
+              "melonds_number_of_screen_layouts": "1",
               "melonds_show_cursor": "disabled"
             },
             "mgba": {
@@ -3456,6 +3467,7 @@
               "melonds_touch_mode": "Touch"
             },
             "melondsds": {
+              "melonds_number_of_screen_layouts": "1",
               "melonds_show_cursor": "disabled"
             },
             "mgba": {
