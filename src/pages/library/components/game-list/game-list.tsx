@@ -6,6 +6,7 @@ import { useSelectedGames } from '../../atoms.ts'
 import { usePreference } from '../../hooks/use-preference.ts'
 import { useRoms } from '../../hooks/use-roms.ts'
 import { GameEntry } from '../game-entry/game-entry.tsx'
+import { ActiveFilters } from './active-filters.tsx'
 import { GameListActions } from './game-list-actions.tsx'
 import { GameListEmpty } from './game-list-empty.tsx'
 import { GameListLetters, letterOf } from './game-list-letters.tsx'
@@ -13,12 +14,12 @@ import { GameListPagination } from './game-list-pagination.tsx'
 import { GameListSearching } from './game-list-searching.tsx'
 
 export interface GameListProps {
-  /** At the start of the Favorites and Sort line */
+  /** At the start of the Filters and Sort line */
   actionsLeading?: ReactNode
-  /** After Favorites and Sort */
+  /** After Filters and Sort */
   actionsTrailing?: ReactNode
   /**
-   * On a phone, the page's count at the left of the Favorites and Sort line, which then starts the page: the page's own
+   * On a phone, the page's count at the left of the Filters and Sort line, which then starts the page: the page's own
    * title and count are left out there, its name being in the red bar
    */
   phoneSummary?: ReactNode
@@ -61,6 +62,7 @@ export function GameList({ actionsInHeader, actionsLeading, actionsTrailing, pho
         summary={phoneSummary}
         trailing={actionsTrailing}
       />
+      <ActiveFilters flush={Boolean(phoneSummary)} />
       {roms?.length ? (
         <div className='mt-4 flex gap-2' data-sn-section=''>
           <div

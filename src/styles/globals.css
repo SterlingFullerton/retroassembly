@@ -551,6 +551,34 @@ a.pending:focus {
 }
 
 /*
+ * A game list's filters. On a phone they are a sheet at the bottom of the screen, as wide as it, with the choices
+ * scrolling between the title and the buttons, clear of an iPhone's home bar
+ */
+@media (width < 40rem) {
+  .rt-BaseDialogScrollPadding:has(> .filters-dialog) {
+    min-width: 0;
+    margin-bottom: 0;
+    padding: 0;
+  }
+  .filters-dialog {
+    display: flex;
+    flex-direction: column;
+    width: 100% !important;
+    max-width: none !important;
+    max-height: 85dvh;
+    border-radius: var(--radius-5) var(--radius-5) 0 0 !important;
+    padding-right: max(var(--space-4), env(safe-area-inset-right));
+    padding-bottom: max(var(--space-4), env(safe-area-inset-bottom));
+    padding-left: max(var(--space-4), env(safe-area-inset-left));
+  }
+  .filters-dialog .filters-scroll {
+    flex: 1;
+    max-height: none;
+    min-height: 0;
+  }
+}
+
+/*
  * The page goes fullscreen as a game starts loading (see use-emulator.ts). The browser pins a fullscreen element in
  * place, so without this the page couldn't be scrolled until the game was ready, and Start, with how far the download
  * has got, could be out of sight below. Once the game is on screen the page is kept still again (overflow-hidden)

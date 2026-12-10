@@ -11,7 +11,7 @@ import { SelectionInfo } from './selection-info.tsx'
 import { useGameListActions } from './use-game-list-actions.ts'
 
 /**
- * Favorites and Sort, or what to do with the selected games; `leading` goes before them, as a console's page puts its
+ * Filters and Sort, or what to do with the selected games; `leading` goes before them, as a console's page puts its
  * game count and Add there, and `trailing` after. `summary`, on a phone, is the page's count at the far left of the line
  */
 export function GameListActions({

@@ -17,7 +17,7 @@ export default function LibraryROMsPage() {
   }
 
   return (
-    // Favorites and Sort sit in the header on a computer, as on a console's page
+    // Filters and Sort sit in the header on a computer, as on a console's page
     <GameListMain
       actionsInHeader
       actionsTrailing={<UploadSelectButton />}
