@@ -1,7 +1,8 @@
 // Packs the emulators that come from RetroArch's official browser build into public/cores, so the app serves them
 // itself. The archive is downloaded once from libretro's build server, checked against its known fingerprint, and
 // only the emulators the app uses are kept, each as a zip of its .js and .wasm as the app loads them.
-// Needs `bsdtar` (libarchive), which reads the 7z archive and writes the zips.
+// Needs `bsdtar` (libarchive), which reads the 7z archive and writes the zips: on Windows, the bsdtar that ships as
+// its System32 tar.exe.
 //
 //   node scripts/retroarch-cores.ts [folder for emulators, public/cores by default]
 //
@@ -16,6 +17,13 @@ import { pipeline } from 'node:stream/promises'
 import type { ReadableStream as WebReadableStream } from 'node:stream/web'
 import { officialRetroArch } from '../src/consoles/assets.ts'
 import { emulators } from '../src/consoles/emulators.ts'
+
+// Windows has no bsdtar by that name, but its System32 tar.exe is one (libarchive), at a path no other tar on the
+// PATH can shadow (Git's own tar is GNU's, which can't read the archive)
+const bsdtar =
+  process.platform === 'win32'
+    ? path.join(process.env.SystemRoot ?? String.raw`C:\Windows`, 'System32', 'tar.exe')
+    : 'bsdtar'
 
 const outputDir = path.resolve(
   process.argv[2] ?? path.join('public', 'cores'),
@@ -61,12 +69,12 @@ async function main() {
   const work = mkdtempSync(path.join(tmpdir(), 'retroarch-'))
   try {
     const members = missing.flatMap((core) => [`retroarch/${core}_libretro.js`, `retroarch/${core}_libretro.wasm`])
-    execFileSync('bsdtar', ['-xf', archivePath, '-C', work, ...members], { stdio: 'inherit' })
+    execFileSync(bsdtar, ['-xf', archivePath, '-C', work, ...members], { stdio: 'inherit' })
     mkdirSync(outputDir, { recursive: true })
     for (const core of missing) {
       const zip = path.join(outputDir, `${core}_libretro.zip`)
       execFileSync(
-        'bsdtar',
+        bsdtar,
         [
           '--format',
           'zip',

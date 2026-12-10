@@ -8,11 +8,11 @@
   "scripts": {
     "build": "node --run=build:client && node --run=build:server",
     "build:client": "react-router build && node scripts/precompress.ts",
-    "build:server": "go -C server build -tags nodynamic -o ../dist/retroassembly ./cmd/retroassembly",
+    "build:server": "node scripts/build-server.ts",
     "dev": "react-router dev",
     "dev:test": "node --run=test -- --headed --ui",
     "lint": "vp check",
-    "serve": "dist/retroassembly",
+    "serve": "node scripts/serve.ts",
     "setup": "node scripts/setup.ts",
     "start": "node --run=serve",
     "tag": "node scripts/tag.ts",
