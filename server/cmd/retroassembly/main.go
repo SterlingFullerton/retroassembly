@@ -162,6 +162,8 @@ func run() error {
 	log.Printf("RetroAssembly is running at http://0.0.0.0:%d/", c.Port)
 	// Jobs that need the internet start once the server is listening, so the library is up quickly even without it
 	server.StartBackgroundJobs()
+	// The games folder on the server, when there is one, for games added to it while the server was stopped
+	go server.ScanLibraryAtStart()
 
 	httpServer := &http.Server{
 		Handler: handler,

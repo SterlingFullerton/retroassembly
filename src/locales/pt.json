@@ -747,5 +747,20 @@
   "game.resetBoxArt": "Redefinir capa?",
   "game.saved": "Salvo",
   "game.saveFailed": "Não foi possível salvar. Tente novamente.",
-  "game.dateFormat": "Use uma data como {{example}}"
+  "game.dateFormat": "Use uma data como {{example}}",
+  "error.gameFileMissing": "O arquivo deste jogo não está no servidor.",
+  "libraryScan.title": "Pasta de jogos no servidor",
+  "libraryScan.note": "Adiciona os jogos e arquivos de BIOS da pasta onde estão. Os arquivos nela nunca são alterados.",
+  "libraryScan.scan": "Verificar pasta",
+  "libraryScan.running": "Verificando…",
+  "libraryScan.failed": "Não foi possível iniciar a verificação.",
+  "libraryScan.showAdded": "Ver jogos adicionados",
+  "libraryScan.added_one": "{{count}} jogo adicionado",
+  "libraryScan.added_other": "{{count}} jogos adicionados",
+  "libraryScan.bioses_one": "{{count}} arquivo de BIOS adicionado",
+  "libraryScan.bioses_other": "{{count}} arquivos de BIOS adicionados",
+  "libraryScan.skipped_one": "{{count}} arquivo ignorado",
+  "libraryScan.skipped_other": "{{count}} arquivos ignorados",
+  "libraryScan.missing_one": "Falta o arquivo de {{count}} jogo",
+  "libraryScan.missing_other": "Faltam os arquivos de {{count}} jogos"
 }

@@ -8,11 +8,14 @@ export type DownloadKind = 'emulator' | 'files' | 'game'
 /** A download that failed, and what it was for */
 export class DownloadError extends Error {
   readonly kind: DownloadKind
+  /** The server's answer, when it gave one: 404 for a game whose file isn't on the server */
+  readonly status: number | undefined
 
-  constructor(kind: DownloadKind, cause: unknown) {
+  constructor(kind: DownloadKind, cause: unknown, status?: number) {
     super(`Failed to download the ${kind}`, { cause })
     this.name = 'DownloadError'
     this.kind = kind
+    this.status = status
   }
 }
 
@@ -29,7 +32,7 @@ export async function downloadWithProgress(
   try {
     const response = await fetch(url, { signal })
     if (!response.ok) {
-      throw new Error(`${response.status} ${response.statusText}`)
+      throw new DownloadError(kind, new Error(`${response.status} ${response.statusText}`), response.status)
     }
     const total = expectedSize(response)
     onProgress?.(0, total)
@@ -60,6 +63,6 @@ export async function downloadWithProgress(
     onProgress?.(loaded, loaded)
     return loaded === buffer.length ? buffer.buffer : buffer.slice(0, loaded).buffer
   } catch (error) {
-    throw new DownloadError(kind, error)
+    throw error instanceof DownloadError ? error : new DownloadError(kind, error)
   }
 }

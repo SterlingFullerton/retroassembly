@@ -747,5 +747,20 @@
   "game.resetBoxArt": "Ripristinare la copertina?",
   "game.saved": "Salvato",
   "game.saveFailed": "Salvataggio non riuscito. Riprova.",
-  "game.dateFormat": "Usa una data come {{example}}"
+  "game.dateFormat": "Usa una data come {{example}}",
+  "error.gameFileMissing": "Il file di questo gioco non è sul server.",
+  "libraryScan.title": "Cartella dei giochi sul server",
+  "libraryScan.note": "Aggiunge i giochi e i file BIOS della cartella dove si trovano. I suoi file non vengono mai modificati.",
+  "libraryScan.scan": "Analizza cartella",
+  "libraryScan.running": "Analisi…",
+  "libraryScan.failed": "Impossibile avviare l'analisi.",
+  "libraryScan.showAdded": "Mostra giochi aggiunti",
+  "libraryScan.added_one": "{{count}} gioco aggiunto",
+  "libraryScan.added_other": "{{count}} giochi aggiunti",
+  "libraryScan.bioses_one": "{{count}} file BIOS aggiunto",
+  "libraryScan.bioses_other": "{{count}} file BIOS aggiunti",
+  "libraryScan.skipped_one": "{{count}} file saltato",
+  "libraryScan.skipped_other": "{{count}} file saltati",
+  "libraryScan.missing_one": "Manca il file di {{count}} gioco",
+  "libraryScan.missing_other": "Mancano i file di {{count}} giochi"
 }

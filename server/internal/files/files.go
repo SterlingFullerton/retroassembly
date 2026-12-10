@@ -37,7 +37,8 @@ func KindOf(id string) (Kind, bool) {
 		return Kind{}, false
 	}
 	parts := strings.Split(id, "/")
-	if len(parts) < 3 {
+	// A game at the top of the games folder on the server is library/<file>
+	if len(parts) < 3 && (len(parts) != 2 || parts[0] != "library") {
 		return Kind{}, false
 	}
 	for _, part := range parts {
@@ -52,6 +53,8 @@ func KindOf(id string) (Kind, bool) {
 		return Kind{Name: "avatar", UserID: parts[1]}, true
 	case "bioses":
 		return Kind{Name: "bios"}, true
+	case "library":
+		return Kind{Name: "library"}, true
 	case "game-saves":
 		return Kind{Name: "game-save", UserID: parts[1]}, true
 	case "roms":
@@ -138,6 +141,30 @@ func CanRead(ctx context.Context, database *sql.DB, reader Reader, id string) (b
 			return false, nil
 		}
 		return err == nil, err
+	case "library":
+		// A game or BIOS file found in the games folder on the server: read as the library's games and its owner's BIOS
+		// files are
+		var romID string
+		err := database.QueryRowContext(ctx,
+			`SELECT id FROM roms WHERE file_id = ? AND user_id = ? AND status = ? LIMIT 1`,
+			id, reader.LibraryOwnerID, db.StatusNormal,
+		).Scan(&romID)
+		if err == nil {
+			return true, nil
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return false, err
+		}
+		for _, owner := range []string{reader.UserID, reader.LibraryOwnerID} {
+			fileIDs, err := biosFileIDs(ctx, database, owner)
+			if err != nil {
+				return false, err
+			}
+			if slices.Contains(fileIDs, id) {
+				return true, nil
+			}
+		}
+		return false, nil
 	case "game-save", "state":
 		return kind.UserID == reader.UserID, nil
 	}
@@ -245,4 +272,10 @@ func Serve(w http.ResponseWriter, r *http.Request, id, filePath string) {
 		return
 	}
 	io.CopyN(w, file, end-start+1)
+}
+
+// IsInPlace tells whether a file id is of a file in the games folder found on the server (LIBRARY_DIR), which is
+// read where it is and never written, moved or deleted
+func IsInPlace(id string) bool {
+	return strings.HasPrefix(id, "library/")
 }
