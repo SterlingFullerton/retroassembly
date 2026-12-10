@@ -225,6 +225,48 @@ func TestGamesShownToEveryone(t *testing.T) {
 	}
 }
 
+// A game whose host has gone, their page closed without withdrawing it, is no longer offered: no one would answer
+func TestGamesOfHostsWhoLeftAreNotShown(t *testing.T) {
+	invitations := New()
+	now := time.Now()
+	invitations.now = func() time.Time { return now }
+	code, _ := invitations.Open("host", game)
+
+	// While the host's request for the answer waits, however long, the game is offered
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		invitations.WaitForAnswer(ctx, code, "host", time.Hour)
+		close(done)
+	}()
+	for asking := 0; asking == 0; {
+		invitations.mu.Lock()
+		asking = invitations.waiting[code].asking
+		invitations.mu.Unlock()
+	}
+	now = now.Add(away * 3)
+	if list := invitations.List(); len(list) != 1 {
+		t.Fatalf("while the host waits: %+v", list)
+	}
+
+	// The host's page closed: their request ended and none followed
+	cancel()
+	<-done
+	now = now.Add(away / 2)
+	if list := invitations.List(); len(list) != 1 {
+		t.Fatalf("a moment after, the host may be asking again: %+v", list)
+	}
+	now = now.Add(away)
+	if list := invitations.List(); len(list) != 0 {
+		t.Fatalf("after the host left: %+v", list)
+	}
+	// Still theirs for a while, for a host who comes back, and offered again once they do
+	invitations.WaitForAnswer(context.Background(), code, "host", time.Millisecond)
+	if list := invitations.List(); len(list) != 1 || list[0].Code != code {
+		t.Fatalf("after the host came back: %+v", list)
+	}
+}
+
 func TestNormalize(t *testing.T) {
 	for typed, kept := range map[string]string{"ab cd ef": "ABCDEF", " 0abc d ": "0ABCD", "oabcd": "0ABCD"} {
 		if got := Normalize(typed); got != kept {
