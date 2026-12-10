@@ -8,6 +8,7 @@ import { GuestLookPicker } from '#@/pages/library/components/emulator-portal/gam
 import { PadView } from '#@/pages/library/components/emulator-portal/game-overlay/keyboard-pad.tsx'
 import {
   FullscreenSwitch,
+  GameRotationChoice,
   MenuSettings,
   menuSettingsPage,
   useExitActions,
@@ -157,6 +158,7 @@ export function ServerPauseMenu({
   pad,
   platform,
   players,
+  rotationKey,
   startedHere,
   title,
 }: Readonly<{
@@ -172,6 +174,8 @@ export function ServerPauseMenu({
   /** The game's console, whose shader it shows */
   platform?: string
   players?: number
+  /** What a DS game's turning is kept under on this device: its picture can be turned, for this player alone */
+  rotationKey?: string
   startedHere: boolean
   title: string
 }>) {
@@ -241,7 +245,9 @@ export function ServerPauseMenu({
               <MenuSettings
                 fullscreen={<PageFullscreen />}
                 shader={platform ? <ServerShaderPicker platform={platform} /> : undefined}
-              />
+              >
+                {rotationKey ? <GameRotationChoice gameKey={rotationKey} /> : null}
+              </MenuSettings>
             </div>
           ),
           together: (
@@ -279,6 +285,7 @@ export function GuestPauseMenu({
   pad,
   pausedBy,
   player,
+  rotationKey,
   running,
   title,
 }: Readonly<{
@@ -292,6 +299,8 @@ export function GuestPauseMenu({
   pausedBy?: string
   /** Which player this guest is, when the host has said */
   player?: number | null
+  /** What a DS game's turning is kept under on this device: its picture can be turned, for this player alone */
+  rotationKey?: string
   /** Whether the game runs on behind the menu, the host not having paused it */
   running?: boolean
   title: string
@@ -322,7 +331,9 @@ export function GuestPauseMenu({
           load: null,
           settings: (
             <div className={menuSettingsPage}>
-              <MenuSettings fullscreen={<PageFullscreen />} shader={<GuestLookPicker />} />
+              <MenuSettings fullscreen={<PageFullscreen />} shader={<GuestLookPicker />}>
+                {rotationKey ? <GameRotationChoice gameKey={rotationKey} /> : null}
+              </MenuSettings>
             </div>
           ),
           together: player ? (

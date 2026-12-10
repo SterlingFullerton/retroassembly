@@ -24,6 +24,26 @@ export function unturnPoint(point: { x: number; y: number }, center: { x: number
   return { x: center.x + cos * dx + sin * dy, y: center.y - sin * dx + cos * dy }
 }
 
+/**
+ * Where a point on the screen falls on a picture turned by `rotation`, as shares of the upright picture from its top
+ * left. `box` is the turned picture's place on the screen: a quarter turn swaps its width and height about its centre
+ */
+export function shareOfTurned(
+  point: { x: number; y: number },
+  box: { height: number; left: number; top: number; width: number },
+  rotation: GameRotation,
+) {
+  const sideways = rotation !== 'none'
+  const width = sideways ? box.height : box.width
+  const height = sideways ? box.width : box.height
+  const center = { x: box.left + box.width / 2, y: box.top + box.height / 2 }
+  const upright = unturnPoint(point, center, degreesOf[rotation])
+  return {
+    x: (upright.x - (center.x - width / 2)) / width,
+    y: (upright.y - (center.y - height / 2)) / height,
+  }
+}
+
 const pointerEvents = [
   'mousedown',
   'mousemove',
