@@ -9,7 +9,13 @@ export function CoreOptions({
   coreOptions,
 }: Readonly<{
   core: CoreName
-  coreOptions: { defaultOption?: string; name: string; options: string[]; title?: string }[]
+  coreOptions: {
+    defaultOption?: string
+    labels?: Record<string, string>
+    name: string
+    options: string[]
+    title?: string
+  }[]
 }>) {
   const { t } = useTranslation()
   const { isLoading, preference, update } = usePreference()
@@ -49,7 +55,7 @@ export function CoreOptions({
 
         {/* A list: each option's name on the left and its choice on the right, in two columns on a computer */}
         <div className='mb-2 grid grid-cols-1 lg:grid-cols-2 lg:gap-x-8'>
-          {coreOptions.map(({ defaultOption, name, options, title }) => (
+          {coreOptions.map(({ defaultOption, labels, name, options, title }) => (
             <label
               className='flex min-h-11 items-center justify-between gap-4 border-b border-(--gray-4) py-1.5'
               key={name}
@@ -66,7 +72,7 @@ export function CoreOptions({
                   <Select.Content>
                     {options.map((option) => (
                       <Select.Item key={option} value={option}>
-                        {option}
+                        {labels?.[option] ?? option}
                       </Select.Item>
                     ))}
                   </Select.Content>

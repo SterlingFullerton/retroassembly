@@ -66,16 +66,16 @@ test('choose a DS screen layout and keep it across a reload', async ({ page, pag
   const options = page.getByRole('button', { name: 'Emulator options' })
   await options.click()
   const layout = page.locator('label').filter({ hasText: 'Screen layout' })
-  await expect(layout.getByRole('combobox')).toHaveText('top-bottom')
+  await expect(layout.getByRole('combobox')).toHaveText('Top/Bottom')
   await layout.getByRole('combobox').click()
   // Turning the picture is the pause menu's Rotate, so the emulator's turned layouts aren't offered
-  await expect(page.getByRole('option', { name: /rotate/u })).toHaveCount(0)
-  await page.getByRole('option', { exact: true, name: 'left-right' }).click()
-  await expect(layout.getByRole('combobox')).toHaveText('left-right')
+  await expect(page.getByRole('option', { name: /rotate/iu })).toHaveCount(0)
+  await page.getByRole('option', { exact: true, name: 'Left/Right' }).click()
+  await expect(layout.getByRole('combobox')).toHaveText('Left/Right')
 
   await page.reload({ waitUntil: 'load' })
   await page.getByRole('button', { name: 'Emulator options' }).click()
   await expect(page.locator('label').filter({ hasText: 'Screen layout' }).getByRole('combobox')).toHaveText(
-    'left-right',
+    'Left/Right',
   )
 })

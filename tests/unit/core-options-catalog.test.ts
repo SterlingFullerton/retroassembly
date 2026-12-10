@@ -28,6 +28,8 @@ await it("offers the screen layout for the DS's emulator by default, without the
   for (const wanted of ['left-right', 'right-left', 'top', 'bottom']) {
     assert.ok(layout.options.includes(wanted), `no ${wanted} layout`)
   }
+  // Every layout is shown by a name to read, not the emulator's own
+  assert.deepEqual(Object.keys(layout.labels ?? {}).toSorted(), layout.options.toSorted())
   // The pause menu's Rotate turns the picture: a turned layout as well would turn it twice
   assert.deepEqual(
     layout.options.filter((each) => each.startsWith('rotate')),
@@ -36,4 +38,14 @@ await it("offers the screen layout for the DS's emulator by default, without the
   // One layout only, so the emulator's button for the next layout can't swap the chosen one for another
   assert.equal(defaultPreference.emulator.core.melondsds?.melonds_number_of_screen_layouts, '1')
   assert.ok(!coreOptionsMap[core].some(({ name }) => name === 'melonds_number_of_screen_layouts'))
+})
+
+await it('a name given to an option value is for a value the option has', () => {
+  for (const [core, options] of Object.entries(coreOptionsMap)) {
+    for (const { labels, name, options: values } of options) {
+      for (const value of Object.keys(labels ?? {})) {
+        assert.ok(values.includes(value), `${core} ${name}: no value ${value}`)
+      }
+    }
+  }
 })

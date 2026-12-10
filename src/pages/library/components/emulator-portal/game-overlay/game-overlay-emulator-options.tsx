@@ -81,7 +81,7 @@ export function GameOverlayEmulatorOptions() {
 
       {/* Each option's name, and its value between buttons that step through the choices: two columns where there's room */}
       <div className='grid grid-cols-1 gap-x-6 @2xl:grid-cols-2'>
-        {options.map(({ defaultOption, name, options: choices, title }) => {
+        {options.map(({ defaultOption, labels, name, options: choices, title }) => {
           const value = valueOf(name, defaultOption, choices)
           const isChanged = name in pending
           return (
@@ -103,9 +103,9 @@ export function GameOverlayEmulatorOptions() {
                   'w-28 shrink-0 truncate text-center text-sm',
                   isChanged ? 'font-semibold text-white' : 'text-white/75',
                 )}
-                title={value}
+                title={labels?.[value] ?? value}
               >
-                {value}
+                {labels?.[value] ?? value}
                 {isChanged ? (
                   <span className='ml-1 inline-block size-1.5 rounded-full bg-(--accent-9) align-middle' />
                 ) : null}

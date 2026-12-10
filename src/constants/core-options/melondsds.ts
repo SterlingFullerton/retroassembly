@@ -7,6 +7,18 @@ import type { CoreOption } from './types.d.ts'
 // hybrid layouts are left out too, to keep the list short enough to step through
 export const melondsdsOptions: CoreOption[] = [
   {
+    labels: {
+      bottom: 'Bottom Only',
+      'bottom-top': 'Bottom/Top',
+      'hybrid-bottom': 'Hybrid Bottom',
+      'hybrid-top': 'Hybrid Top',
+      'largescreen-bottom': 'Large Bottom',
+      'largescreen-top': 'Large Top',
+      'left-right': 'Left/Right',
+      'right-left': 'Right/Left',
+      top: 'Top Only',
+      'top-bottom': 'Top/Bottom',
+    },
     name: 'melonds_screen_layout1',
     options: [
       'top-bottom',
@@ -37,6 +49,7 @@ export const melondsdsOptions: CoreOption[] = [
   },
   // Which screens a hybrid layout shows small beside the large one: both, or only the one that isn't large
   {
+    labels: { both: 'Both', one: 'One' },
     name: 'melonds_hybrid_small_screen',
     options: ['both', 'one'],
     title: 'Hybrid small screens',
