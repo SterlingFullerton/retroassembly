@@ -130,6 +130,38 @@ Unless `thumbnails` is prefetched, box art and screenshots are cached once someo
 
 The longer names these settings had before (`RETROASSEMBLY_RUN_TIME_ROMS_DIRECTORY` and so on) still work.
 
+## Development
+
+To run the app from a clone instead of Docker:
+
+- Node 26.5 or later; pnpm comes through Node's corepack, which reads the version pinned in `package.json`
+- Go, at the version listed in `server/go.mod`
+- Google Chrome, for the end-to-end tests
+
+On Windows, all three come from `winget` (PowerShell):
+
+```powershell
+winget install OpenJS.NodeJS     # Node 26.x
+winget install GoToolchain.Go    # Go, onto PATH
+winget install Google.Chrome     # the e2e tests drive your installed Chrome
+```
+
+Then, from the clone:
+
+```sh
+corepack pnpm install
+corepack pnpm run setup           # types, the data folder and the migrations
+node scripts/retroarch-cores.ts   # the emulators: public/cores is empty in a fresh clone, so no game starts without them
+corepack pnpm run dev             # http://localhost:8000, with the Go API on the next free port
+```
+
+`pnpm dev` serves the browser app through Vite and runs the Go server behind it; restart it to pick up Go changes.
+The other tasks are `corepack pnpm run test:unit` (unit tests), `corepack pnpm run test:go` (`go vet` and `go test`),
+`corepack pnpm run lint`, `corepack pnpm run build` and `corepack pnpm test` (end-to-end, with Playwright).
+
+The Go server is documented in `server/README.md`. The game service in `nas-games/README.md` builds only on Linux, in
+Docker. On Windows, the server binary's name and a few setup steps differ: see [Developing on Windows](docs/windows.md).
+
 ## Supported consoles
 
 Emulation is powered by [Nostalgist.js](https://nostalgist.js.org/) and RetroArch cores.
