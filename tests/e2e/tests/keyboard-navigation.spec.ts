@@ -14,6 +14,12 @@ async function coverSize(page: Page) {
   return preference.ui.libraryCoverSize
 }
 
+async function keyboardMapping(page: Page) {
+  const response = await page.request.get('/api/v1/preference')
+  const preference = await response.json()
+  return preference.input.keyboardMapping
+}
+
 test('about opened from the account menu with the keyboard stays open', async ({ page, pages: { login }, user }) => {
   await login.login(user)
   await accountButton(page).focus()
@@ -91,4 +97,42 @@ test('on a wide screen the arrows read the settings column by column', async ({ 
   await expect(timeFormat).toBeFocused()
   await page.keyboard.press('ArrowLeft')
   await expect(showGameTitles).toBeFocused()
+})
+
+test('down on a console goes through every setting, not past them to a wide one', async ({
+  page,
+  pages: { login },
+  user,
+}) => {
+  await login.login(user)
+  await page.goto('/library/settings/consoles/nes')
+  const back = page.getByRole('link', { name: 'Back' })
+  await expect(back).toBeVisible()
+  await back.focus()
+  // Emulator options spans the page, so it counted as straight below Back, past the controls and menus on the right
+  const shader = page.getByRole('combobox').first()
+  for (let step = 0; step < 12 && !(await shader.evaluate((menu) => menu === document.activeElement)); step += 1) {
+    await page.keyboard.press('ArrowDown')
+    await expect(page.getByRole('button', { name: 'Emulator options' })).not.toBeFocused()
+  }
+  await expect(shader).toBeFocused()
+})
+
+test('the arrows pass the key boxes in the controls without changing a key', async ({
+  page,
+  pages: { login },
+  user,
+}) => {
+  await login.login(user)
+  const before = await keyboardMapping(page)
+  await page.goto('/library/settings/controls')
+  const keyboard = page.getByRole('radio', { name: 'Keyboard' })
+  await expect(keyboard).toBeVisible()
+  await keyboard.focus()
+  // A box keeps the next key pressed in it, so the arrows go past them; Tab still reaches them
+  for (let step = 0; step < 4; step += 1) {
+    await page.keyboard.press('ArrowDown')
+    await expect(page.locator('main input:focus')).toHaveCount(0)
+  }
+  expect(await keyboardMapping(page)).toEqual(before)
 })
