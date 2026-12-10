@@ -24,8 +24,10 @@ export function encodePadState(
     buttons: readonly { pressed: boolean }[]
   },
   stylus?: Stylus,
+  sequence?: number,
 ): Uint8Array<ArrayBuffer> {
-  const bytes = new Uint8Array(stylus ? padStateSize + stylusSize : padStateSize)
+  const size = stylus ? padStateSize + stylusSize : padStateSize
+  const bytes = new Uint8Array(sequence === undefined ? size : size + 1)
   for (let index = 0; index < padButtonCount; index += 1) {
     if (pad.buttons[index]?.pressed) {
       bytes[Math.floor(index / 8)] += 2 ** (index % 8)
@@ -41,6 +43,10 @@ export function encodePadState(
     const x = acrossPicture(stylus.x)
     const y = acrossPicture(stylus.y)
     bytes.set([x % 256, Math.floor(x / 256), y % 256, Math.floor(y / 256), stylus.down ? 1 : 0], padStateSize)
+  }
+  if (sequence !== undefined) {
+    // Last, so what comes before it reads the same with or without it
+    bytes[size] = sequence % 256
   }
   return bytes
 }
@@ -91,6 +97,74 @@ export function decodePadState(bytes: Uint8Array, pad: PadState) {
   return true
 }
 
+// How long a controller's last state stands with nothing more heard. The guest says it again every 100 ms, so this long
+// without a word means their page has stopped saying, and a button held then would stay held for as long as it's stopped
+export const padExpiresAfter = 400
+
+/**
+ * Whether a message numbered `sequence` was sent after the one numbered `last`. The numbers are a byte that comes round
+ * again, so it's after when it's within half a turn ahead
+ */
+export function isLaterPadState(sequence: number, last: number) {
+  const ahead = (sequence - last + 256) % 256
+  return ahead > 0 && ahead < 128
+}
+
+/**
+ * Takes a guest's controller as it arrives and keeps `pad` to it, for the host. The messages come in any order and some
+ * never come, so one numbered (see encodePadState) that was sent before the last one taken is passed over, rather than
+ * pressing again a button since let go. And everything is let go once nothing has been heard for a while (see
+ * padExpiresAfter): `expire()` is called often, with the time
+ */
+export function receivePadStates(pad: PadState, onStylus?: (stylus: Stylus) => void) {
+  let lastAt: number | undefined
+  let lastSequence: number | undefined
+  let stylusDown: Stylus | undefined
+
+  function letGo() {
+    decodePadState(new Uint8Array(padStateSize), pad)
+    if (stylusDown) {
+      onStylus?.({ ...stylusDown, down: false })
+      stylusDown = undefined
+    }
+    lastAt = undefined
+    // Whatever comes next is taken: the guest may have started over
+    lastSequence = undefined
+  }
+
+  return {
+    expire(now: number) {
+      if (lastAt !== undefined && now - lastAt > padExpiresAfter) {
+        letGo()
+      }
+    },
+    letGo,
+    /** False for bytes that aren't a controller, or that were sent before the last ones taken */
+    take(bytes: Uint8Array, now: number) {
+      const numbered = bytes.length === padStateSize + 1 || bytes.length === padStateSize + stylusSize + 1
+      const state = numbered ? bytes.subarray(0, -1) : bytes
+      if (state.length !== padStateSize && state.length !== padStateSize + stylusSize) {
+        return false
+      }
+      if (numbered) {
+        const sequence = bytes.at(-1) ?? 0
+        if (lastSequence !== undefined && !isLaterPadState(sequence, lastSequence)) {
+          return false
+        }
+        lastSequence = sequence
+      }
+      decodePadState(state, pad)
+      lastAt = now
+      const stylus = decodeStylus(state)
+      if (stylus) {
+        stylusDown = stylus.down ? stylus : undefined
+        onStylus?.(stylus)
+      }
+      return true
+    },
+  }
+}
+
 function createGuestGamepad(): EmulatorGamepad {
   return {
     axes: Array.from({ length: padAxisCount }, () => 0),
@@ -104,7 +178,9 @@ function createGuestGamepad(): EmulatorGamepad {
 }
 
 // The channel the guest's controller travels on. Both ends open it under the same number, so it needs no arranging.
-// What's sent is the controller as it is now, so a message lost is made up for by the next and never sent again
+// What's sent is the controller as it is now, so a message lost is made up for by the next and never sent again. They
+// arrive in any order: a guest of a person's game numbers them, so the host passes over one that's late (see
+// receivePadStates). A game on the NAS takes them as they come
 const inputChannel = { id: 0, label: 'input', options: { maxRetransmits: 0, negotiated: true, ordered: false } }
 
 // The channel the host tells the guest on where the game's picture is in what's sent, and its shape. What's sent is
@@ -387,16 +463,14 @@ export function hostGame(options: HostOptions) {
   let ended = false
   const channel = connection.createDataChannel(inputChannel.label, { ...inputChannel.options, id: inputChannel.id })
   channel.binaryType = 'arraybuffer'
+  const padStates = receivePadStates(gamepad, onStylus)
   channel.addEventListener('message', (event: MessageEvent<unknown>) => {
     if (event.data instanceof ArrayBuffer) {
-      const bytes = new Uint8Array(event.data)
-      decodePadState(bytes, gamepad)
-      const stylus = onStylus && decodeStylus(bytes)
-      if (stylus) {
-        onStylus(stylus)
-      }
+      padStates.take(new Uint8Array(event.data), performance.now())
     }
   })
+  // A guest whose page stops sending, with the connection still up, has their buttons let go
+  const watchPad = setInterval(() => padStates.expire(performance.now()), 100)
 
   // Told to the guest: which player they are, when they join and whenever the host moves them
   const controlChannel = connection.createDataChannel(commandChannel.label, {
@@ -524,7 +598,7 @@ export function hostGame(options: HostOptions) {
     } else if (state === 'disconnected') {
       // A guest whose network changes is out of reach for a moment and usually back within seconds, so the game goes
       // on. Their buttons are let go meanwhile, rather than held down until they're back
-      decodePadState(new Uint8Array(padStateSize), gamepad)
+      padStates.letGo()
     } else if (state === 'failed' || state === 'closed') {
       // Gone for good, or never reached: a guest whose network can't reach this one gets as far as answering
       endGuest()
@@ -541,6 +615,7 @@ export function hostGame(options: HostOptions) {
       ended = true
       connection.removeEventListener('connectionstatechange', handleState)
       clearInterval(checkCopy)
+      clearInterval(watchPad)
       detachGamepad?.()
       detachGamepad = undefined
       stopWatchingPicture()
@@ -732,6 +807,9 @@ export async function joinGame({
   })
   await connection.setRemoteDescription(parseDescription(offer, 'offer'))
   await connection.setLocalDescription(await connection.createAnswer())
+  // The controller's messages to a person's game are numbered, so one that arrives late is told from the latest. A game
+  // on the NAS reads the controller alone
+  let sequence = 0
 
   return {
     answer: await describe(connection, reachableAt),
@@ -758,7 +836,8 @@ export async function joinGame({
     /** Sends the controller as it is now; dropped silently until the host is reached */
     sendPad(pad: Parameters<typeof encodePadState>[0], stylus?: Stylus) {
       if (channel.readyState === 'open') {
-        channel.send(encodePadState(pad, stylus))
+        sequence = (sequence + 1) % 256
+        channel.send(encodePadState(pad, stylus, commands ? undefined : sequence))
       }
     },
   }

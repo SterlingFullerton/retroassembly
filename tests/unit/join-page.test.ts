@@ -2,7 +2,14 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { failureWordsFor, isGameGone, isNASCode } from '#@/emulator/nas-games.ts'
 import { standardButton } from '#@/input/guest-pad.ts'
-import { getRotationKey, holdsShortcut, remapController, serverGameTitle } from '#@/pages/library/join/controller.ts'
+import {
+  getRotationKey,
+  holdKey,
+  holdsShortcut,
+  isAway,
+  remapController,
+  serverGameTitle,
+} from '#@/pages/library/join/controller.ts'
 
 function pad(pressed: number[]) {
   return {
@@ -82,5 +89,52 @@ await describe('the join page', async () => {
 
   await it('turns no other console’s game', () => {
     assert.equal(getRotationKey({ controls: 'gba', platform: 'gba', playRom: 'played', title: 'Wario' }), undefined)
+  })
+
+  await it('plays nothing once the player has left the page', () => {
+    assert.ok(!isAway({ hasFocus: () => true, visibilityState: 'visible' }))
+    // Another window in front: a controller's buttons may read as they were when the player left
+    assert.ok(isAway({ hasFocus: () => false, visibilityState: 'visible' }))
+    assert.ok(isAway({ hasFocus: () => true, visibilityState: 'hidden' }))
+  })
+
+  await it('holds a key until it is let go, another key pressed meanwhile or not', () => {
+    const inputs = {
+      buttons: new Map([
+        ['x', 'a' as const],
+        ['left', 'left' as const],
+      ]),
+      sticks: new Map([['i', [1, -1] as [number, number]]]),
+    }
+    const held = new Set<'a' | 'left'>()
+    const stickHeld = new Set<string>()
+    assert.ok(holdKey({ down: true, keyName: 'x', menuOpen: false }, inputs, { held, stickHeld }))
+    assert.ok(holdKey({ down: true, keyName: 'left', menuOpen: false }, inputs, { held, stickHeld }))
+    assert.ok(holdKey({ down: true, keyName: 'i', menuOpen: false }, inputs, { held, stickHeld }))
+    assert.deepEqual([...held], ['a', 'left'])
+    assert.deepEqual([...stickHeld], ['i'])
+    assert.ok(holdKey({ down: false, keyName: 'left', menuOpen: false }, inputs, { held, stickHeld }))
+    assert.deepEqual([...held], ['a'])
+    // A key that plays nothing is the page's
+    assert.ok(!holdKey({ down: true, keyName: 'q', menuOpen: false }, inputs, { held, stickHeld }))
+    assert.deepEqual([...held], ['a'])
+  })
+
+  await it('lets go of a key released with the menu open, and holds none pressed there', () => {
+    const inputs = {
+      buttons: new Map([
+        ['x', 'a' as const],
+        ['z', 'b' as const],
+      ]),
+      sticks: new Map([['i', [1, -1] as [number, number]]]),
+    }
+    const held = new Set<'a' | 'b'>(['a'])
+    const stickHeld = new Set(['i'])
+    assert.ok(!holdKey({ down: true, keyName: 'z', menuOpen: true }, inputs, { held, stickHeld }))
+    assert.deepEqual([...held], ['a'])
+    assert.ok(!holdKey({ down: false, keyName: 'x', menuOpen: true }, inputs, { held, stickHeld }))
+    assert.ok(!holdKey({ down: false, keyName: 'i', menuOpen: true }, inputs, { held, stickHeld }))
+    assert.equal(held.size, 0)
+    assert.equal(stickHeld.size, 0)
   })
 })

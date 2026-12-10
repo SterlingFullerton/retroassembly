@@ -1,7 +1,7 @@
 import { platformMap } from '#@/constants/platform.ts'
 import { padButtonCount } from '#@/emulator/play-together.ts'
-import { type PadSource, standardButton } from '#@/input/guest-pad.ts'
-import { retroPadButtons } from '#@/input/retropad.ts'
+import { type KeyInputs, type PadSource, standardButton } from '#@/input/guest-pad.ts'
+import { type RetroPadButton, retroPadButtons } from '#@/input/retropad.ts'
 import { getRomGoodcodes } from '#@/utils/client/library.ts'
 
 // What the join page plays with and shows, worked out apart from the page so it can be tested
@@ -30,6 +30,45 @@ export function remapController(
     }
   }
   return { axes: controller.axes, buttons }
+}
+
+/**
+ * Whether the player has left the page: it's out of view, or another window or app has the keys. Nothing plays then,
+ * the controller included, whose buttons a browser may go on reporting as they were when the player left
+ */
+export function isAway(page: { hasFocus: () => boolean; visibilityState: string }) {
+  return page.visibilityState === 'hidden' || !page.hasFocus()
+}
+
+/**
+ * Holds or lets go of the button or stick a key plays, in `held` and `stickHeld`. With the menu open the keys move in
+ * it and play nothing, but one held as it opened is still let go of, so it isn't held when the menu closes. True when
+ * the key played, and so is kept from the page
+ */
+export function holdKey(
+  { down, keyName, menuOpen }: { down: boolean; keyName: string; menuOpen: boolean },
+  inputs: KeyInputs,
+  { held, stickHeld }: { held: Set<RetroPadButton>; stickHeld: Set<string> },
+) {
+  const button = inputs.buttons.get(keyName)
+  const stick = inputs.sticks.has(keyName)
+  if (!button && !stick) {
+    return false
+  }
+  if (!down) {
+    if (button) {
+      held.delete(button)
+    } else {
+      stickHeld.delete(keyName)
+    }
+  } else if (!menuOpen) {
+    if (button) {
+      held.add(button)
+    } else {
+      stickHeld.add(keyName)
+    }
+  }
+  return !menuOpen
 }
 
 // The settings' names for the buttons a shortcut such as pause is made of

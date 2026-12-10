@@ -55,7 +55,7 @@ import { cancel, holdLayer } from '#@/pages/library/utils/spatial-navigation.ts'
 import { routes } from '#@/pages/routes.ts'
 import { dropFullscreen, enterGameFullscreen } from '#@/utils/client/fullscreen.ts'
 import { Gamepad, getActiveGamepad } from '#@/utils/client/gamepad.ts'
-import { getRotationKey, holdsShortcut, remapController, serverGameTitle } from './controller.ts'
+import { getRotationKey, holdKey, holdsShortcut, isAway, remapController, serverGameTitle } from './controller.ts'
 import { GuestPauseMenu, ServerPauseMenu } from './server-pause-menu.tsx'
 import { getServerShader, ServerShaderLayer } from './server-shader.tsx'
 import { canSetVolume, closeSound, contextReady, playThroughContext, readySound } from './sound.ts'
@@ -556,7 +556,9 @@ export default function JoinPage() {
         const controller = getController()
         const own = controller ? remapController(controller, gamepadMappings.current[controller.id]) : undefined
         // With the menu open nothing plays, the controller that moves in it included: the host's game may be running on
-        const inMenu = latest.current.menuOpen
+        // Nor with the page out of view or another window in front: a controller isn't read there, and a button held
+        // as the player left would stay held
+        const inMenu = latest.current.menuOpen || isAway(document)
         const pad = inMenu
           ? mergePads([], [])
           : mergePads([...keysHeld.current, ...touchHeld.current], [keyStick, own, onScreen])
@@ -699,6 +701,9 @@ export default function JoinPage() {
   // For the loop that sends the controller, which outlives a render
   useEffect(() => {
     keyInputsSent.current = keyInputs
+    // Keys held under the last ones are let go: a key's release may be another button's now
+    keysHeld.current.clear()
+    stickKeysHeld.current.clear()
   }, [keyInputs])
   const padKeys = gameConsole ? getPadKeys(gameConsole, keyboard, { own: ownKeys }) : undefined
   // A game on the NAS by its name as the library shows it; a person's game by the name its host gave
@@ -792,49 +797,35 @@ export default function JoinPage() {
   })
   useEffect(() => Gamepad.onPress(handleGamepadPress), [])
 
+  // Read as each key arrives, so the page drawn again, as it is each second in a game on the NAS, neither listens
+  // again nor lets go of a key still held
+  const handleKey = useEffectEvent((event: KeyboardEvent) => {
+    const keyName = getKeyNameFromCode(event.code)
+    const down = event.type === 'keydown'
+    if (down && keyName === keyboard.$pause) {
+      event.preventDefault()
+      if (!event.repeat) {
+        pressPause()
+      }
+      return
+    }
+    const played = holdKey({ down, keyName, menuOpen: overlayOpen }, keyInputs, {
+      held: keysHeld.current,
+      stickHeld: stickKeysHeld.current,
+    })
+    // Enter and Space aren't for whatever button of the page has the focus: Space held out of habit doesn't leave the game
+    if (played || (!overlayOpen && (keyName === 'enter' || keyName === 'space'))) {
+      event.preventDefault()
+    }
+  })
+  // Keys held are let go when the game stops
   useEffect(() => {
     if (!playing) {
       return
     }
-    const { buttons, sticks } = keyInputs
     const held = keysHeld.current
     const stickHeld = stickKeysHeld.current
     const abortController = new AbortController()
-    function handleKey(event: KeyboardEvent) {
-      const keyName = getKeyNameFromCode(event.code)
-      if (event.type === 'keydown' && keyName === keyboard.$pause) {
-        event.preventDefault()
-        if (!event.repeat) {
-          pressPause()
-        }
-        return
-      }
-      // With the menu open, the keys move in it, and play nothing
-      if (overlayOpen) {
-        return
-      }
-      const button = buttons.get(keyName)
-      const stick = sticks.has(keyName)
-      const down = event.type === 'keydown'
-      if (button) {
-        event.preventDefault()
-        if (down) {
-          held.add(button)
-        } else {
-          held.delete(button)
-        }
-      } else if (stick) {
-        event.preventDefault()
-        if (down) {
-          stickHeld.add(keyName)
-        } else {
-          stickHeld.delete(keyName)
-        }
-      } else if (keyName === 'enter' || keyName === 'space') {
-        // Not for whatever button of the page has the focus: Space held out of habit doesn't leave the game
-        event.preventDefault()
-      }
-    }
     document.addEventListener('keydown', handleKey, { signal: abortController.signal })
     document.addEventListener('keyup', handleKey, { signal: abortController.signal })
     return () => {
@@ -842,7 +833,7 @@ export default function JoinPage() {
       held.clear()
       stickHeld.clear()
     }
-  })
+  }, [playing])
 
   // Keys and buttons held as the player switches to another window or app are let go, since their release goes there.
   // A player alone in a game on the NAS who switches away has it paused, and finds its menu when they're back
