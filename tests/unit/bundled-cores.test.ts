@@ -43,3 +43,18 @@ await it("builds the server's melonDS from the browser's patch, at the browser's
   assert.ok(dockerfileCommit, "melonDS's commit not found in nas-games/Dockerfile")
   assert.ok(dockerfileCommit.startsWith(readmeCommit), `${dockerfileCommit} is not ${readmeCommit}`)
 })
+
+// melonDS DS is built for the server from a copy of the browser's patch too, so linked consoles behave alike wherever
+// they run. The patch is what keeps a DS from hearing what was sent before its wireless was on or while it wasn't
+// listening. The queue itself can only be tested against melonDS DS's source, which isn't here
+await it("builds the server's melonDS DS from the browser's patch, which drops packets a DS would have missed", async () => {
+  const browserPatch = await readFile(path.join(coresDir, 'melondsds_libretro.patch'))
+  const serverPatch = await readFile(path.join('nas-games', 'patches', 'melondsds.patch'))
+  assert.ok(
+    browserPatch.equals(serverPatch),
+    'nas-games/patches/melondsds.patch differs from src/assets/cores/melondsds_libretro.patch',
+  )
+  const patch = browserPatch.toString('utf8')
+  assert.match(patch, /\+\s+MelonDsDs::Core\.MpBegin\(\);/u, "wireless turning on doesn't clear the queues")
+  assert.match(patch, /\+constexpr auto PACKET_STALE = /u, 'old packets are kept')
+})

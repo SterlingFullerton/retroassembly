@@ -13,11 +13,14 @@ index 5fcf40a..c3a3267 100644
  
      constexpr retro_core_option_v2_definition MicInputButton {
 diff --git a/src/libretro/core/core.hpp b/src/libretro/core/core.hpp
-index bb52319..410cfa8 100644
+index bb52319..26ad242 100644
 --- a/src/libretro/core/core.hpp
 +++ b/src/libretro/core/core.hpp
-@@ -95,8 +95,10 @@ namespace MelonDsDs {
+@@ -93,10 +93,13 @@ namespace MelonDsDs {
+         void MpStarted(retro_netpacket_send_t send, retro_netpacket_poll_receive_t poll_receive) noexcept;
+         void MpPacketReceived(const void *buf, size_t len, uint16_t client_id) noexcept;
          void MpStopped() noexcept;
++        void MpBegin() noexcept;
          bool MpSendPacket(const Packet &p) noexcept;
          std::optional<Packet> MpNextPacket() noexcept;
 -        std::optional<Packet> MpNextPacketBlock() noexcept;
@@ -173,7 +176,7 @@ index 1ef81b9..2bcec8d 100644
  
  #endif //MELONDS_DS_LIBRETRO_HPP
 diff --git a/src/libretro/net/mp.cpp b/src/libretro/net/mp.cpp
-index caa185d..f79ad90 100644
+index caa185d..76415fa 100644
 --- a/src/libretro/net/mp.cpp
 +++ b/src/libretro/net/mp.cpp
 @@ -15,7 +15,7 @@
@@ -227,7 +230,7 @@ index caa185d..f79ad90 100644
      ret.insert(ret.end(), _data.begin(), _data.end());
      return ret;
  }
-@@ -110,37 +120,83 @@ void MpState::PacketReceived(const void *buf, size_t len, uint16_t client_id) no
+@@ -110,37 +120,108 @@ void MpState::PacketReceived(const void *buf, size_t len, uint16_t client_id) no
          _hostId = client_id;
          //retro::debug("Host client id is {}", client_id);
      }
@@ -237,11 +240,34 @@ index caa185d..f79ad90 100644
 +    } else if (p.PacketType() == Packet::Type::Cmd) {
 +        receivedHostPackets.push(std::move(p));
 +    } else {
++        DropStalePackets();
 +        receivedPackets.push(std::move(p));
 +    }
- }
- 
--std::optional<Packet> MpState::NextPacket() noexcept {
++}
++
++// Any other packet (a beacon, or a frame of joining a game) sent longer ago than this is one a DS would have missed:
++// its wireless was off or not listening when it was sent. Kept, it would be read once the DS listens again, ahead of
++// what the other consoles are sending now: a game closed since would be found, and one open now found late
++constexpr auto PACKET_STALE = std::chrono::seconds(1);
++
++// Drops the other packets sent too long ago, as they arrive and as they're read: so they don't pile up, either, on a
++// console that isn't listening
++void MpState::DropStalePackets() noexcept {
++    uint64_t now = SteadyNow();
++    uint64_t stale = std::chrono::duration_cast<std::chrono::nanoseconds>(PACKET_STALE).count();
++    while (!receivedPackets.empty() && now > receivedPackets.front().SentAt() + stale) {
++        receivedPackets.pop();
++    }
++}
++
++// The DS's wireless has just been turned on: whatever was sent while it was off, it never heard (as melonDS's own
++// multiplayer on one machine has it, LocalMP)
++void MpState::Begin() noexcept {
++    receivedPackets = {};
++    receivedReplies = {};
++    receivedHostPackets = {};
++}
++
 +// A host packet sent longer ago than the host waits for its replies, and a little more, belongs to an exchange the host
 +// has given up on. Timed from when the host sent it, not from when it was read here: a packet that arrives while the
 +// client sleeps between frames is read only at its next frame, and is still the one the host is waiting on
@@ -253,6 +279,7 @@ index caa185d..f79ad90 100644
 +    if (kind == Kind::Reply) {
 +        queue = &receivedReplies;
 +    } else {
++        DropStalePackets();
 +        if (kind == Kind::Host) {
 +            uint64_t now = SteadyNow();
 +            uint64_t stale = std::chrono::duration_cast<std::chrono::nanoseconds>(HOST_PACKET_STALE).count();
@@ -273,8 +300,9 @@ index caa185d..f79ad90 100644
 +    Packet p = queue->front();
 +    queue->pop();
 +    return p;
-+}
-+
+ }
+ 
+-std::optional<Packet> MpState::NextPacket() noexcept {
 +std::optional<Packet> MpState::NextPacket(Kind kind) noexcept {
      retro_assert(IsReady());
 -    if(receivedPackets.empty()) {
@@ -330,7 +358,7 @@ index caa185d..f79ad90 100644
      }
      _timeoutCount++;
      if (_timeoutCount >= SUCCESSIVE_TIMEOUTS_WARNING && !_warnedHighLatency) {
-@@ -156,6 +212,8 @@ void MpState::SendPacket(const Packet &p) noexcept {
+@@ -156,6 +237,8 @@ void MpState::SendPacket(const Packet &p) noexcept {
      uint16_t dest = RETRO_NETPACKET_BROADCAST;
      if(p.PacketType() == Packet::Type::Cmd) {
          _hostId = std::nullopt;
@@ -340,7 +368,7 @@ index caa185d..f79ad90 100644
      if(p.PacketType() == Packet::Type::Reply && _hostId.has_value()) {
          dest = _hostId.value();
 diff --git a/src/libretro/net/mp.hpp b/src/libretro/net/mp.hpp
-index f6b5dfc..1102e5e 100644
+index f6b5dfc..32a9dc6 100644
 --- a/src/libretro/net/mp.hpp
 +++ b/src/libretro/net/mp.hpp
 @@ -14,6 +14,7 @@
@@ -378,12 +406,13 @@ index f6b5dfc..1102e5e 100644
      uint64_t _timestamp;
      uint8_t _aid;
      Packet::Type _type;
-@@ -64,14 +71,31 @@ public:
+@@ -64,14 +71,33 @@ public:
      void SetPollFn(retro_netpacket_poll_receive_t pollFn) noexcept;
      bool IsReady() const noexcept;
      void SendPacket(const Packet &p) noexcept;
 -    std::optional<Packet> NextPacket() noexcept;
 -    std::optional<Packet> NextPacketBlock() noexcept;
++    void Begin() noexcept;
 +    // Replies, which only the host waits for, are kept apart from every other packet, as melonDS's own multiplayer
 +    // on one machine keeps them (LocalMP): a read for other packets can't take a reply the host is about to wait for
 +    // Host packets (commands and acks), which a client waits for, are kept apart too: a client's routine read for other
@@ -410,13 +439,14 @@ index f6b5dfc..1102e5e 100644
 +    std::queue<Packet> receivedReplies;
 +    std::queue<Packet> receivedHostPackets;
 +    std::optional<Packet> Take(Kind kind) noexcept;
++    void DropStalePackets() noexcept;
  };
  }
 diff --git a/src/libretro/platform/mp.cpp b/src/libretro/platform/mp.cpp
-index 30ee4c2..5dd32ac 100644
+index 30ee4c2..eebeb41 100644
 --- a/src/libretro/platform/mp.cpp
 +++ b/src/libretro/platform/mp.cpp
-@@ -73,12 +73,12 @@ std::optional<MelonDsDs::Packet> MelonDsDs::CoreState::MpNextPacket() noexcept {
+@@ -73,21 +73,30 @@ std::optional<MelonDsDs::Packet> MelonDsDs::CoreState::MpNextPacket() noexcept {
      return _mpState.NextPacket();
  }
  
@@ -431,3 +461,22 @@ index 30ee4c2..5dd32ac 100644
  }
  
  bool MelonDsDs::CoreState::MpActive() const noexcept {
+     return _mpState.IsReady();
+ }
+ 
+-// Not much we can do in Begin and End
++namespace MelonDsDs {
++    extern CoreState& Core;
++}
++
++void MelonDsDs::CoreState::MpBegin() noexcept {
++    _mpState.Begin();
++}
++
++// The DS's wireless is turned on: it starts from what's sent from now on. Nothing to do as it's turned off
+ void Platform::MP_Begin(void*) {
+     ZoneScopedN(TracyFunction);
++    MelonDsDs::Core.MpBegin();
+ }
+ 
+ void Platform::MP_End(void*) {
