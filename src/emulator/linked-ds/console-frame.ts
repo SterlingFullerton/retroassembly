@@ -92,6 +92,7 @@ async function launch(save?: Uint8Array) {
 
 async function start(message: StartMessage, port: MessagePort) {
   game = { message, port }
+  buttonCodes = getButtonCodes(message.retroarchConfig)
   // Heard by the friend playing it, not here: what they're sent is taken before the volume
   applyVolume({ level: 0, muted: true })
   port.addEventListener('message', ({ data }: MessageEvent<{ bytes: Uint8Array; from: number }>) => {
@@ -295,6 +296,115 @@ async function letGuestGo() {
   reply({ type: 'console-frame:guest-closed' })
 }
 
+// RetroArch's names for the keys it binds, and what each is as a DOM event's code. The emulator overwrites the
+// retroarch.cfg it was started with with its own defaults, wiping the player's bindings, so nostalgia's own lookup
+// of them finds nothing and every press it's sent here dies in silence. These maps are kept beside the emulator,
+// built from the config the page started the console with, which is never lost
+const keyCodes: Record<string, string> = {
+  add: 'NumpadAdd',
+  alt: 'AltLeft',
+  backquote: 'Backquote',
+  backslash: '',
+  backspace: 'Backspace',
+  capslock: 'CapsLock',
+  comma: 'Comma',
+  ctrl: 'ControlLeft',
+  del: 'Delete',
+  divide: 'NumpadDivide',
+  down: 'ArrowDown',
+  end: 'End',
+  enter: 'Enter',
+  equals: 'Equal',
+  escape: 'Escape',
+  home: 'Home',
+  insert: 'Insert',
+  kp_enter: 'NumpadEnter',
+  kp_equals: 'NumpadEquals',
+  kp_minus: 'NumpadSubtract',
+  kp_period: 'NumpadDecimal',
+  kp_plus: 'NumpadAdd',
+  left: 'ArrowLeft',
+  leftbracket: 'BracketLeft',
+  minus: 'Minus',
+  multiply: 'NumpadMultiply',
+  numlock: 'NumLock',
+  pagedown: 'PageDown',
+  pageup: 'PageUp',
+  pause: 'Pause',
+  period: 'Period',
+  print_screen: 'PrintScreen',
+  quote: 'Quote',
+  ralt: 'AltRight',
+  rctrl: 'ControlRight',
+  right: 'ArrowRight',
+  rightbracket: 'BracketRight',
+  rshift: 'ShiftRight',
+  scroll_lock: 'ScrollLock',
+  semicolon: 'Semicolon',
+  shift: 'ShiftLeft',
+  slash: 'Slash',
+  space: 'Space',
+  subtract: 'NumpadSubtract',
+  tab: 'Tab',
+  tilde: '',
+  up: 'ArrowUp',
+}
+
+/** A RetroArch binding as nostalgia's own would read it: a letter, a function or number key, or a name above */
+function toKeyCode(key: string) {
+  if (!key || key === 'nul') {
+    return ''
+  }
+  if (key.length === 1) {
+    return `Key${key.toUpperCase()}`
+  }
+  if (key.startsWith('f') && (key.length === 2 || key.length === 3)) {
+    return key.toUpperCase()
+  }
+  if (key.length === 4 && key.startsWith('num')) {
+    return `Numpad${key.at(-1)}`
+  }
+  if (key.length === 7 && key.startsWith('keypad')) {
+    return `Digit${key.at(-1)}`
+  }
+  return keyCodes[key] ?? ''
+}
+
+// The console's first player's buttons, as DOM codes, from the config the page started it with
+let buttonCodes: Map<string, string> | undefined
+
+function getButtonCodes(retroarchConfig: Record<string, unknown>) {
+  const codes = new Map<string, string>()
+  for (const [setting, value] of Object.entries(retroarchConfig)) {
+    if (setting.startsWith('input_player1_') && typeof value === 'string') {
+      codes.set(setting.slice('input_player1_'.length), toKeyCode(value))
+    }
+  }
+  return codes
+}
+
+/**
+ * Presses or releases one of the console's buttons. Through the emulator's own keys, said by the code the page's
+ * config binds them to: the emulator's config file no longer holds them (see keyCodes), and nostalgia's button
+ * lookup reads that file
+ */
+function press(message: Extract<ConsoleFrameMessage, { type: 'console-frame:input' }>) {
+  const code = buttonCodes?.get(message.button)
+  const keys = nostalgist as unknown as
+    | { keyboardDown?: (code: string) => void; keyboardUp?: (code: string) => void }
+    | undefined
+  const key = keys?.[message.down ? 'keyboardDown' : 'keyboardUp']
+  if (code && key) {
+    key.call(keys, code)
+    return
+  }
+  if (message.down) {
+    nostalgist?.pressDown(message.button)
+  } else {
+    nostalgist?.pressUp(message.button)
+  }
+}
+
 addEventListener('message', async (event: MessageEvent<ConsoleFrameMessage>) => {
   if (event.source !== parent) {
     return
@@ -314,11 +424,7 @@ addEventListener('message', async (event: MessageEvent<ConsoleFrameMessage>) => 
       guest?.tellPause(message.pause)
       break
     case 'console-frame:input':
-      if (message.down) {
-        nostalgist?.pressDown(message.button)
-      } else {
-        nostalgist?.pressUp(message.button)
-      }
+      press(message)
       break
     case 'console-frame:pause':
       paused = true
