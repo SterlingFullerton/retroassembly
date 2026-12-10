@@ -156,6 +156,42 @@ export interface TuneStore {
   cores?: Record<string, TestedCore>
   enabled: boolean
   games: Record<string, GameTuning>
+  /** Which of the changes to the steps below (see upgradeTuneStore) the levels kept already take into account */
+  version?: number
+}
+
+/**
+ * Changes to the steps that move what a level kept means, each with the emulators whose levels move down by one: a
+ * level counts steps, so when a step goes, the steps after it come a level sooner. 1: the DS's resolution step, which
+ * changed nothing, went from both DeSmuMEs (#37)
+ */
+const removedFirstSteps: Record<number, string[]> = { 1: ['desmume', 'desmume2015'] }
+
+/** The version a store kept now is at */
+export const tuneStoreVersion = 1
+
+/** `store` with its levels made to mean what they meant when they were kept, after any change to the steps since */
+export function upgradeTuneStore(store: TuneStore): TuneStore {
+  const from = store.version ?? 0
+  if (from >= tuneStoreVersion) {
+    return store
+  }
+  const cores = { ...store.cores }
+  const games = { ...store.games }
+  for (let version = from + 1; version <= tuneStoreVersion; version += 1) {
+    for (const core of removedFirstSteps[version] ?? []) {
+      const tested = cores[core]
+      if (tested && tested.level > 0) {
+        cores[core] = { ...tested, level: tested.level - 1 }
+      }
+      for (const [key, tuning] of Object.entries(games)) {
+        if (key.startsWith(`${core}:`) && tuning.level > 0) {
+          games[key] = { ...tuning, level: tuning.level - 1 }
+        }
+      }
+    }
+  }
+  return { ...store, cores, games, version: tuneStoreVersion }
 }
 
 // When a console's test last changed what it asks of a device: a result from before says nothing of the test as it is
