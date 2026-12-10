@@ -164,7 +164,6 @@ export default defineConfig(async (env) => {
       allowedHosts: true,
       hmr: { overlay: true },
       host: true,
-      open: true,
       port,
       // The stress tests' sources and builds (benchmarks/) aren't the app's: building one shouldn't reload the page
       watch: { ignored: ['**/benchmarks/**'] },
