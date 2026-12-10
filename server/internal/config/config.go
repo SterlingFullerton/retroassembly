@@ -281,6 +281,50 @@ func absolute(parts ...string) string {
 	return result
 }
 
+// LibraryOverlap is the setting of the app's own folder that the games folder on the server (LIBRARY_DIR) is, is in, or
+// holds, with that folder, or none. Scanning such a folder would add the app's own files, such as its uploads under
+// their digests, as games again. The data folder only counts when the games folder holds it: one of its own inside the
+// data folder, beside the database, holds none of the app's files
+func (d Directories) LibraryOverlap() (setting, folder string) {
+	if d.Library == "" {
+		return "", ""
+	}
+	library := realPath(d.Library)
+	if within(realPath(d.Data), library) {
+		return "DATA_DIR", d.Data
+	}
+	for _, each := range []struct{ setting, folder string }{
+		{"ROMS_DIR", d.Roms}, {"STORAGE_DIR", d.Storage}, {"BIOSES_DIR", d.Bioses},
+		{"SAVES_DIR", d.GameSaves}, {"STATES_DIR", d.States}, {"ARTWORK_DIR", d.Artwork}, {"CACHE_DIR", d.Cache},
+		{"ATTACHMENTS_DIR", d.Attachments},
+	} {
+		if each.folder == "" {
+			continue
+		}
+		own := realPath(each.folder)
+		if within(library, own) || within(own, library) {
+			return each.setting, each.folder
+		}
+	}
+	return "", ""
+}
+
+// realPath is a folder's absolute path with its links followed, as far as it's there
+func realPath(folder string) string {
+	folder = absolute(folder)
+	if resolved, err := filepath.EvalSymlinks(folder); err == nil {
+		return resolved
+	}
+	return folder
+}
+
+// within tells whether a path is a folder or in it
+func within(filePath, folder string) bool {
+	relative, err := filepath.Rel(folder, filePath)
+	return err == nil && relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator)) &&
+		!filepath.IsAbs(relative)
+}
+
 // libraryDirectory is LIBRARY_DIR as an absolute path, or none when it isn't set
 func libraryDirectory(value string) string {
 	if strings.TrimSpace(value) == "" {

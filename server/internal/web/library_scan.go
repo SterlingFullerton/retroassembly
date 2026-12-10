@@ -126,6 +126,10 @@ func (s *Server) scanLibrary(ctx context.Context, report *ScanReport) error {
 	if info, err := os.Stat(folder); err != nil || !info.IsDir() {
 		return errors.New("the games folder on the server can't be read: " + folder)
 	}
+	// The app's own files, such as uploads stored under their digests, would be added again as games
+	if setting, _ := s.config.Directories.LibraryOverlap(); setting != "" {
+		return errors.New("LIBRARY_DIR overlaps " + setting + ". Use a separate folder.")
+	}
 	ownerID, err := auth.AdminID(ctx, s.database)
 	if err != nil {
 		return err

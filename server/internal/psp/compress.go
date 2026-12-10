@@ -90,6 +90,11 @@ func exists(filePath string) bool {
 }
 
 func (c *Compressor) compress(isoFileID string) error {
+	// A disc in the games folder found on the server (LIBRARY_DIR) is the player's own and only ever read: no CSO is
+	// written beside it, and it's never removed
+	if files.IsInPlace(isoFileID) {
+		return nil
+	}
 	csoFileID := CsoFileID(isoFileID)
 	isoPath, isoOK := c.FilePath(isoFileID)
 	csoPath, csoOK := c.FilePath(csoFileID)
@@ -203,7 +208,7 @@ func (c *Compressor) removeUnusedISO(isoFileID string, evenWithoutCso bool) {
 // CompressAll runs at startup: it compresses PSP ISOs uploaded before compression existed, or whose compression was
 // cut short, removes ISOs left behind by a restart during the wait after a swap, and CSOs no game uses
 func (c *Compressor) CompressAll() error {
-	rows, err := c.Database.Query(`SELECT DISTINCT file_id FROM roms WHERE platform = 'psp' AND status = ? AND file_id LIKE '%.iso'`,
+	rows, err := c.Database.Query(`SELECT DISTINCT file_id FROM roms WHERE platform = 'psp' AND status = ? AND file_id LIKE '%.iso' AND file_id NOT LIKE 'library/%'`,
 		db.StatusNormal)
 	if err != nil {
 		return err

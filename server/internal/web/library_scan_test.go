@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"retroassembly/server/internal/config"
 	"retroassembly/server/internal/files"
 )
 
@@ -192,5 +193,84 @@ func TestFolderFilesAreNeverWritten(t *testing.T) {
 	}
 	if got, _ := os.ReadFile(filepath.Join(folder, "NES", "Quest.nes")); string(got) != "x" {
 		t.Fatalf("changed: %q", got)
+	}
+}
+
+// A PSP disc in the folder isn't compressed, as uploaded ones are when the server starts: no CSO is written beside it,
+// the game keeps it, and it isn't removed
+func TestFolderPSPDiscsAreNotCompressed(t *testing.T) {
+	folder := t.TempDir()
+	t.Setenv("LIBRARY_DIR", folder)
+	disc := string(bytes.Repeat([]byte{0}, 4<<20))
+	writeLibrary(t, folder, map[string]string{"psp/Disc (USA).iso": disc})
+	api := newAPI(t)
+	api.register(t, "owner")
+	if report, err := api.server.ScanLibrary(context.Background()); err != nil || report.AddedCount != 1 {
+		t.Fatalf("scan %+v %v", report, err)
+	}
+	if err := api.server.compressor.CompressAll(); err != nil {
+		t.Fatal(err)
+	}
+	<-api.server.compressor.Compress("library/psp/Disc (USA).iso")
+	entries, err := os.ReadDir(filepath.Join(folder, "psp"))
+	if err != nil || len(entries) != 1 || entries[0].Name() != "Disc (USA).iso" {
+		t.Fatalf("the psp folder holds %v (%v)", entries, err)
+	}
+	if got, _ := os.ReadFile(filepath.Join(folder, "psp", "Disc (USA).iso")); string(got) != disc {
+		t.Fatal("the disc changed")
+	}
+	var fileID string
+	if err := api.server.database.QueryRow(`SELECT file_id FROM roms`).Scan(&fileID); err != nil ||
+		fileID != "library/psp/Disc (USA).iso" {
+		t.Fatalf("the game's file is %q (%v)", fileID, err)
+	}
+}
+
+// A games folder that is, is in, or holds one of the app's own folders isn't scanned: the uploads there would be added
+// again as games named by their digests
+func TestLibraryScanRefusesTheAppsOwnFolders(t *testing.T) {
+	for name, layout := range map[string]func(roms string) string{
+		"the same folder": func(roms string) string { return roms },
+		"inside it":       func(roms string) string { return filepath.Join(roms, "nes") },
+		"around it":       func(roms string) string { return filepath.Dir(roms) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			roms := filepath.Join(t.TempDir(), "roms")
+			writeLibrary(t, roms, map[string]string{"nes/003b73eefb8ccc7b.nes": "NES\x1aup"})
+			t.Setenv("ROMS_DIR", roms)
+			t.Setenv("LIBRARY_DIR", layout(roms))
+			api := newAPI(t)
+			api.register(t, "owner")
+			report, err := api.server.ScanLibrary(context.Background())
+			if err == nil || !strings.Contains(report.Error, "overlaps ROMS_DIR") || report.AddedCount != 0 {
+				t.Fatalf("report %+v, %v", report, err)
+			}
+			var count int
+			api.server.database.QueryRow(`SELECT count(*) FROM roms`).Scan(&count)
+			if count != 0 {
+				t.Fatalf("%d games added", count)
+			}
+		})
+	}
+	// Holding the data folder is refused; a folder of its own inside it, beside the database, is fine
+	data := t.TempDir()
+	t.Setenv("DATA_DIR", data)
+	t.Setenv("STORAGE_DIR", filepath.Join(data, "storage"))
+	t.Setenv("ROMS_DIR", "")
+	for library, refused := range map[string]bool{filepath.Dir(data): true, filepath.Join(data, "library"): false} {
+		t.Setenv("LIBRARY_DIR", library)
+		if setting, _ := config.Load().Directories.LibraryOverlap(); (setting != "") != refused {
+			t.Fatalf("%s: overlaps %q", library, setting)
+		}
+	}
+	// Beside it is fine
+	parent := t.TempDir()
+	t.Setenv("ROMS_DIR", filepath.Join(parent, "roms"))
+	t.Setenv("LIBRARY_DIR", filepath.Join(parent, "roms-library"))
+	writeLibrary(t, filepath.Join(parent, "roms-library"), map[string]string{"NES/Quest (USA).nes": "NES\x1aquest"})
+	api := newAPI(t)
+	api.register(t, "owner")
+	if report, err := api.server.ScanLibrary(context.Background()); err != nil || report.AddedCount != 1 {
+		t.Fatalf("beside: %+v, %v", report, err)
 	}
 }
