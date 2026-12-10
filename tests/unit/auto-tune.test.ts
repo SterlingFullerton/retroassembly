@@ -8,6 +8,8 @@ import {
   judgePlay,
   nextTuning,
   type TuneStore,
+  tuneStoreVersion,
+  upgradeTuneStore,
 } from '#@/emulator/auto-tune.ts'
 import type { FrameSummary } from '#@/emulator/perf.ts'
 
@@ -132,5 +134,41 @@ await describe('auto-tuning', async () => {
     }
     assert.equal(getStartTuning(store, { core: 'mupen64plus_next', romId: 'new' }, now).level, 2)
     assert.equal(getStartTuning(store, { core: 'pcsx_rearmed', romId: 'new' }, now).level, 1)
+  })
+})
+
+await describe('levels kept before a step was removed', async () => {
+  const kept = {
+    cores: { desmume: { at: 1, level: 2 }, desmume2015: { at: 1, level: 0 }, mgba: { at: 1, level: 1 } },
+    enabled: true,
+    games: {
+      'desmume:a': { level: 1, roomy: true },
+      'desmume:b': { held: true, level: 3 },
+      'desmume:d': { level: 0 },
+      'desmume2015:c': { level: 1 },
+      'mgba:e': { level: 1 },
+    },
+  }
+
+  await it("moves both DeSmuMEs' levels down one, as their first step, the resolution, is gone", () => {
+    const upgraded = upgradeTuneStore(kept)
+    assert.deepEqual(upgraded.games, {
+      'desmume:a': { level: 0, roomy: true },
+      'desmume:b': { held: true, level: 2 },
+      'desmume:d': { level: 0 },
+      'desmume2015:c': { level: 0 },
+      'mgba:e': { level: 1 },
+    })
+    assert.deepEqual(upgraded.cores, {
+      desmume: { at: 1, level: 1 },
+      desmume2015: { at: 1, level: 0 },
+      mgba: { at: 1, level: 1 },
+    })
+    assert.equal(upgraded.version, tuneStoreVersion)
+  })
+
+  await it('moves them only once', () => {
+    const once = upgradeTuneStore(kept)
+    assert.equal(upgradeTuneStore(once), once)
   })
 })

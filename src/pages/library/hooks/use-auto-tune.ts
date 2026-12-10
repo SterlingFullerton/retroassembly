@@ -1,5 +1,13 @@
 import { useSyncExternalStore } from 'react'
-import { type GameTuning, getStartTuning, type TestResult, type TuneStore, tuneKey } from '#@/emulator/auto-tune.ts'
+import {
+  type GameTuning,
+  getStartTuning,
+  type TestResult,
+  type TuneStore,
+  tuneKey,
+  tuneStoreVersion,
+  upgradeTuneStore,
+} from '#@/emulator/auto-tune.ts'
 
 // Auto-tuning's memory, kept in this browser: whether it's on, and what each game needed on this device (see
 // emulator/auto-tune.ts). And the game playing now: the tuning it started with, and any steps taken since
@@ -9,9 +17,23 @@ const storageKey = 'retroassembly-auto-tune'
 function load(): TuneStore {
   try {
     const kept = JSON.parse(globalThis.localStorage?.getItem(storageKey) ?? 'null') as Partial<TuneStore> | null
-    return { cores: kept?.cores ?? {}, enabled: kept?.enabled ?? true, games: kept?.games ?? {} }
+    if (!kept) {
+      return { cores: {}, enabled: true, games: {}, version: tuneStoreVersion }
+    }
+    const loaded = {
+      cores: kept.cores ?? {},
+      enabled: kept.enabled ?? true,
+      games: kept.games ?? {},
+      version: kept.version,
+    }
+    const upgraded = upgradeTuneStore(loaded)
+    // Kept upgraded at once, so its levels are moved only the one time
+    if (upgraded !== loaded) {
+      globalThis.localStorage?.setItem(storageKey, JSON.stringify(upgraded))
+    }
+    return upgraded
   } catch {
-    return { enabled: true, games: {} }
+    return { enabled: true, games: {}, version: tuneStoreVersion }
   }
 }
 
