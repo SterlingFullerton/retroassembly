@@ -68,9 +68,7 @@ function onOff(value: boolean) {
 export interface PerfDetails {
   /** The app's version, when it knows it */
   appVersion?: string
-  /** What auto-tuning has done for this game on this device, or 'off' */
-  autoTune: string
-  /** The emulator's options that differ from its defaults, as `name=value`, here and by auto-tuning */
+  /** The emulator's options that differ from its defaults, as `name=value` */
   coreOptions: string[]
   browser: string
   emulator: string
@@ -172,7 +170,6 @@ export function getPerfSections(details: PerfDetails): PerfSection[] {
     ['Threads', onOff(details.threads)],
     ['Cross-origin isolation', onOff(system.isolated)],
     ['Shader', details.shader || 'off'],
-    ['Auto-tune', details.autoTune],
     ['Emulator options', details.coreOptions.length > 0 ? details.coreOptions.join(', ') : 'defaults'],
     ['Rewind', onOff(details.rewind)],
     ['Run-ahead', onOff(details.runAhead)],

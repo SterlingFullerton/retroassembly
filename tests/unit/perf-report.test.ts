@@ -39,7 +39,6 @@ function playedFrames() {
 
 const details: PerfDetails = {
   appVersion: 'a7b9da75',
-  autoTune: 'off',
   browser: 'Safari 26, iPhone',
   coreOptions: [],
   emulator: 'melonDS',
@@ -139,7 +138,6 @@ await describe('the overlay’s numbers as text', async () => {
     })
     assert.deepEqual(rowsOf(details, 'Memory'), { Emulator: '128 MB' })
     assert.deepEqual(rowsOf(details, 'Setup'), {
-      'Auto-tune': 'off',
       Console: 'nds',
       'Cross-origin isolation': 'off',
       Device: 'Safari 26, iPhone',
@@ -250,7 +248,6 @@ await describe('the report', async () => {
       'Threads: off',
       'Cross-origin isolation: off',
       'Shader: off',
-      'Auto-tune: off',
       'Emulator options: defaults',
       'Rewind: off',
       'Run-ahead: off',

@@ -94,3 +94,34 @@ test('exit game without saving', async ({ page, pages: { library, login }, roms,
 
   await expect(page.locator('#canvas')).not.toBeVisible()
 })
+
+// The settings that can help a slow game are the player's to apply, from the pause menu: kept on this device, with the
+// game restarted where it is
+test('lower a performance setting from the pause menu', async ({ page, pages: { library, login }, roms, user }) => {
+  const rom = roms.find(({ platform }) => platform === 'gba')
+  if (!rom) {
+    throw new Error('no GBA game among the test games')
+  }
+  await login.login(user)
+  await library.uploadROMs([rom])
+
+  await page.getByText(rom.title).click()
+  await library.launchGame('start')
+  // Nothing is lowered for the player as the game starts
+  expect(await page.evaluate(() => localStorage.getItem('retroassembly-device-settings'))).toBeNull()
+
+  await page.keyboard.press('Escape')
+  await page.locator('.pause-item-settings').click()
+  await page.getByRole('tab', { name: 'Performance' }).click()
+  const step = page.getByTestId('pause-performance-step')
+  await expect(step).toHaveCount(1)
+  await expect(step).toHaveAttribute('aria-pressed', 'false')
+  await step.click()
+  await expect(step).toHaveAttribute('aria-pressed', 'true')
+  await page.getByTestId('pause-restart-with-performance').click()
+
+  await expect(page.getByTestId('pause-menu')).not.toBeVisible()
+  await expect(page.locator('#canvas')).toBeVisible()
+  const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('retroassembly-device-settings') ?? '{}'))
+  expect(kept.core.mgba).toEqual({ mgba_frameskip: 'auto' })
+})

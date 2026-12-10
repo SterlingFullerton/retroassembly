@@ -121,7 +121,7 @@ export function getFrameWatch() {
   return current
 }
 
-// Each canvas's watch, shared by all who read it (the performance overlay, auto-tuning), and how many do
+// Each canvas's watch, shared by all who read it (the performance overlay, a speed test), and how many do
 const shared = new Map<HTMLCanvasElement, { users: number; watch: FrameWatch }>()
 
 /**

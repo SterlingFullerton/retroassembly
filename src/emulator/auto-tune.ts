@@ -1,12 +1,9 @@
 import type { FrameSummary } from './perf.ts'
 
-// Auto-tuning: keeping a game at full speed on the device in hand. While a game plays, its frames are watched; when it
-// can't keep up, a setting that costs little to the eye is lowered, the game restarted where it was with it, and so on
-// down its emulator's list until it keeps up. What each game needed is kept on this device, so the next time it starts
-// as it ended. A game that later runs with plenty to spare is tried one step up again, and kept there if it holds.
-//
-// A setting the player chose themselves, in Settings or the pause menu, is never changed; nor is anything on another
-// device, where the same game may run at full quality
+// Recommended settings: what can help a game keep full speed on the device in hand. Each emulator has a list of
+// settings that cost little to the eye, the least seen first. A console's speed test (see device-speed) finds how many
+// of them this device needs and marks those as recommended; the player applies them, in the console's settings or the
+// game's menu. Nothing is changed for the player
 
 /** A step down: emulator options set, or the shader turned off */
 export interface TuneStep {
@@ -74,19 +71,28 @@ const ladders: Record<string, TuneStep[]> = {
 
 export const shaderStep: TuneStep = { label: 'shader', shaderOff: true }
 
-/** Every step `core`'s emulator has, the player's own choices included, without the shader's */
+/** What tells a step from its emulator's others: the options it sets, or the shader */
+export function stepId(step: TuneStep) {
+  return step.shaderOff ? 'shader' : Object.keys(step.coreOptions ?? {}).join('+')
+}
+
+/** Every step `core`'s emulator has, without the shader's */
 export function getLadder(core: string) {
   return ladders[core] ?? []
 }
 
+/** Whether a game started with `options` already has `step`'s settings. The shader's step is never told from them */
+export function isStepTaken(step: TuneStep, options: Record<string, string> | undefined) {
+  const entries = Object.entries(step.coreOptions ?? {})
+  return entries.length > 0 && entries.every(([name, value]) => options?.[name] === value)
+}
+
 /**
- * The steps auto-tuning may take for `core`, in order: its emulator's, less any option the player set themselves (in
- * `chosen`), then the shader when `shader` is one
+ * The steps still open to `core`, in order: its emulator's, less those a game started with `options` already has,
+ * then the shader when `shader` is one
  */
-export function getTuneSteps(core: string, chosen: Record<string, string> | undefined, shader: string) {
-  const steps = (ladders[core] ?? []).filter(
-    ({ coreOptions }) => !Object.keys(coreOptions ?? {}).some((name) => chosen?.[name] !== undefined),
-  )
+export function getOpenSteps(core: string, options: Record<string, string> | undefined, shader: string) {
+  const steps = getLadder(core).filter((step) => !isStepTaken(step, options))
   return shader ? [...steps, shaderStep] : steps
 }
 
@@ -126,28 +132,7 @@ export function judgePlay(summary: FrameSummary): PlayVerdict {
   return 'fine'
 }
 
-/** What's kept for one game on this device */
-export interface GameTuning {
-  /** Until when, in milliseconds since 1970, a step up isn't tried, as one just failed */
-  ceilingUntil?: number
-  /** The player undid a step: no more are taken for this game */
-  held?: boolean
-  /** Steps taken */
-  level: number
-  /** This start is a step up being tried, one below `level`'s settings */
-  probing?: boolean
-  /** It ran with plenty to spare: the next start tries one step up */
-  roomy?: boolean
-}
-
-/** What a console's test found: the level its games start at, when, and how it ran there */
-export interface TestedCore {
-  at: number
-  level: number
-  result?: TestResult
-}
-
-/** How a console's test ran at the level it ended at: frames a second, the emulator's load, and its slowest frames */
+/** How a console's test ran with the settings it ended at: frames a second, the emulator's load, and its slowest frames */
 export interface TestResult {
   dropped: number
   fps: number
@@ -155,47 +140,15 @@ export interface TestResult {
   low1: number
 }
 
-export interface TuneStore {
-  /** What each console's test found its emulator needs on this device (see device-speed): where its games start */
-  cores?: Record<string, TestedCore>
-  enabled: boolean
-  games: Record<string, GameTuning>
-  /** Which of the changes to the steps below (see upgradeTuneStore) the levels kept already take into account */
-  version?: number
-}
-
-/**
- * Changes to the steps that move what a level kept means, each with the emulators whose levels move down by one: a
- * level counts steps, so when a step goes, the steps after it come a level sooner. 1: the DS's resolution step, which
- * changed nothing, went from both DeSmuMEs (#37)
- */
-const removedFirstSteps: Record<number, string[]> = { 1: ['desmume', 'desmume2015'] }
-
-/** The version a store kept now is at */
-export const tuneStoreVersion = 1
-
-/** `store` with its levels made to mean what they meant when they were kept, after any change to the steps since */
-export function upgradeTuneStore(store: TuneStore): TuneStore {
-  const from = store.version ?? 0
-  if (from >= tuneStoreVersion) {
-    return store
-  }
-  const cores = { ...store.cores }
-  const games = { ...store.games }
-  for (let version = from + 1; version <= tuneStoreVersion; version += 1) {
-    for (const core of removedFirstSteps[version] ?? []) {
-      const tested = cores[core]
-      if (tested && tested.level > 0) {
-        cores[core] = { ...tested, level: tested.level - 1 }
-      }
-      for (const [key, tuning] of Object.entries(games)) {
-        if (key.startsWith(`${core}:`) && tuning.level > 0) {
-          games[key] = { ...tuning, level: tuning.level - 1 }
-        }
-      }
-    }
-  }
-  return { ...store, cores, games, version: tuneStoreVersion }
+/** What a console's test found for its emulator on this device */
+export interface TestedCore {
+  at: number
+  /** The steps it took to reach full speed, by their ids (see stepId), over the settings the device had */
+  recommended: string[]
+  /** How it ran with them */
+  result?: TestResult
+  /** It stayed short of full speed with every step taken */
+  slow?: boolean
 }
 
 // When a console's test last changed what it asks of a device: a result from before says nothing of the test as it is
@@ -203,83 +156,16 @@ export function upgradeTuneStore(store: TuneStore): TuneStore {
 // struggled with games passed it easily
 const testChangedAt: Record<string, number> = { mupen64plus_next: Date.UTC(2026, 11, 7) }
 
-/** What the device test found `core` needs on this device, unless the test has changed since */
-export function getTested(store: TuneStore, core: string) {
-  const tested = store.cores?.[core]
+/** What the speed test found for `core` on this device, among `tests`, unless the test has changed since */
+export function getTested(tests: Record<string, TestedCore | undefined>, core: string) {
+  const tested = tests[core]
   return tested && tested.at >= (testChangedAt[core] ?? 0) ? tested : undefined
 }
 
-/** How long a failed step up keeps another from being tried */
-export const ceilingFor = 14 * 24 * 60 * 60 * 1000
-
-/** The key a game's tuning is kept by: its emulator and the game */
-export function tuneKey(core: string, romId: string) {
-  return `${core}:${romId}`
-}
-
 /**
- * The level a game starts at: the one it ended at, or one up from it when it last ran with plenty to spare and no step
- * up failed lately (tried, and marked as being tried). A game never tuned starts at the level the device test found
- * its emulator needs, or failing that the level most of its emulator's games on this device needed, the lower when as
- * many needed each
+ * The steps a test recommended that are still to take: those of `open` (see getOpenSteps) it took to reach full speed
  */
-export function getStartTuning(
-  store: TuneStore,
-  { core, romId }: { core: string; romId: string },
-  now: number,
-): GameTuning {
-  const own = store.games[tuneKey(core, romId)]
-  if (own) {
-    if (own.roomy && own.level > 0 && !own.held && (own.ceilingUntil ?? 0) <= now) {
-      return { ...own, level: own.level - 1, probing: true, roomy: false }
-    }
-    return { ...own, probing: false, roomy: false }
-  }
-  const tested = getTested(store, core)
-  if (tested) {
-    return { level: tested.level }
-  }
-  const counts = new Map<number, number>()
-  for (const [key, tuning] of Object.entries(store.games)) {
-    if (key.startsWith(`${core}:`)) {
-      counts.set(tuning.level, (counts.get(tuning.level) ?? 0) + 1)
-    }
-  }
-  let level = 0
-  let most = 0
-  for (const [each, count] of [...counts].toSorted(([a], [b]) => a - b)) {
-    if (count > most) {
-      level = each
-      most = count
-    }
-  }
-  return { level }
-}
-
-/**
- * The next tuning, after a stretch of play judged `verdict`, for a game with `stepCount` steps. Slow takes a step down,
- * or back down from a step up being tried, marking that step up as not to be tried for a while. Roomy notes that a
- * step up may be tried next time. Nothing changes otherwise, or when there's no step left
- */
-export function nextTuning(
-  tuning: GameTuning,
-  verdict: PlayVerdict,
-  { now, stepCount }: { now: number; stepCount: number },
-) {
-  if (verdict === 'slow') {
-    if (tuning.held || tuning.level >= stepCount) {
-      return tuning
-    }
-    return {
-      ...tuning,
-      ceilingUntil: tuning.probing ? now + ceilingFor : tuning.ceilingUntil,
-      level: tuning.level + 1,
-      probing: false,
-      roomy: false,
-    }
-  }
-  if (verdict === 'roomy' && tuning.level > 0 && !tuning.roomy) {
-    return { ...tuning, roomy: true }
-  }
-  return tuning
+export function getRecommended(tested: TestedCore | undefined, open: TuneStep[]) {
+  const ids = new Set(tested?.recommended)
+  return open.filter((step) => ids.has(stepId(step)))
 }
