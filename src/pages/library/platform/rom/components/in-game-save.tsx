@@ -46,13 +46,15 @@ function useGameSaveUpload(rom: Rom, done: () => Promise<unknown>) {
   const core = shared?.core ?? chosenCore
   const saveFileType = shared?.type ?? ownType
 
-  return useSWRMutation('game_saves/upload', async () => {
-    const picked = await fileOpen({
-      extensions: saveFolder ? folderUploadExtensions : getUploadExtensions(rom.platform),
-    })
+  const extensions = saveFolder ? folderUploadExtensions : getUploadExtensions(rom.platform)
+  // The kinds of file taken, as a player reads them: said beside the button, and when a file is turned away
+  const accepted = extensions.join(', ')
+
+  const mutation = useSWRMutation('game_saves/upload', async () => {
+    const picked = await fileOpen({ extensions })
     const file = saveFolder ? picked : await readSaveFile(picked, { core, platform: rom.platform })
     if (!file?.size) {
-      notify(t('error.saveNotRecognized'))
+      notify(t('error.saveNotRecognized', { types: accepted }))
       return
     }
     try {
@@ -63,6 +65,7 @@ function useGameSaveUpload(rom: Rom, done: () => Promise<unknown>) {
     }
     await done()
   })
+  return { ...mutation, accepted }
 }
 
 /**
@@ -75,12 +78,12 @@ export function InGameSave() {
   const [open, setOpen] = useState(false)
   const refresh = useLibraryRefresh()
   const ago = useAgo()
-  const { isMutating: isUploading, trigger: upload } = useGameSaveUpload(rom, refresh)
+  const { accepted, isMutating: isUploading, trigger: upload } = useGameSaveUpload(rom, refresh)
   const name = getRomGoodcodes(rom).rom
 
   return (
     <div
-      className='mt-4 flex items-center gap-2 border-t border-(--gray-5) pt-3'
+      className='mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-(--gray-5) pt-3'
       data-sn-section=''
       // Up from these buttons goes to the snapshot above, not past the row
       onFocusCapture={(event) => {
@@ -125,6 +128,10 @@ export function InGameSave() {
           {open ? <InGameSaveDialog rom={rom} /> : null}
         </DialogRoot>
       ) : null}
+      {/* On its own line under the row: the kinds of file the upload takes */}
+      <p className='w-full text-xs text-(--gray-10)' data-testid='save-accepts'>
+        {t('emulator.inGameSaveAccepts', { types: accepted })}
+      </p>
     </div>
   )
 }
@@ -167,7 +174,7 @@ function InGameSaveDialog({ rom }: Readonly<{ rom: Rom }>) {
     },
   )
 
-  const { isMutating: isUploading, trigger: upload } = useGameSaveUpload(rom, changed)
+  const { accepted, isMutating: isUploading, trigger: upload } = useGameSaveUpload(rom, changed)
 
   return (
     <Dialog.Content aria-describedby={undefined} maxWidth='480px'>
@@ -225,11 +232,12 @@ function InGameSaveDialog({ rom }: Readonly<{ rom: Rom }>) {
         </div>
       )}
 
-      <div className='mt-4 flex'>
+      <div className='mt-4 flex flex-wrap items-center gap-x-3 gap-y-1'>
         <Button loading={isUploading} onClick={() => upload()} variant='soft'>
           <span className='icon-[mdi--upload]' />
           {t('common.upload')}
         </Button>
+        <p className='text-xs text-(--gray-10)'>{t('emulator.inGameSaveAccepts', { types: accepted })}</p>
       </div>
 
       <DialogCloseButton />
