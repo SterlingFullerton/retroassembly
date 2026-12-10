@@ -4,7 +4,7 @@ import type { HostOptions, SharedPause } from '../play-together.ts'
 // eslint-disable-next-line import/default -- Vite's address of the built script, not the module's own export
 import consoleFrameScript from './console-frame.ts?worker&url'
 import { createLinkHub, type Deliver, hostId, type LinkHub } from './hub.ts'
-import type { LinkedKind } from './kinds.ts'
+import { getConsoleNickname, getLinkedRetroarchConfig, type LinkedKind } from './kinds.ts'
 import { type ConsoleFrameMessage, type FrameReply, getNetpacket, type LinkedModuleOptions } from './protocol.ts'
 import { pickConsole } from './seats.ts'
 
@@ -13,11 +13,6 @@ import { pickConsole } from './seats.ts'
 // console in a frame on an origin of its own (see origins.ts), out of sight. Their packets pass through a hub here (see
 // hub.ts). A console is started when a friend is invited to it and shut down when they leave, so no console runs
 // unplayed. Pausing, resuming and exiting the host's game do the same to every console
-
-/** How a console is named to the others, by its id: also what its wireless address is made from */
-export function getConsoleNickname(id: number) {
-  return `Player${id + 1}`
-}
 
 interface LinkedGame {
   bios: { content: Blob; fileName: string }[]
@@ -230,7 +225,7 @@ export function startLinkedConsoles({
         core: game.core,
         coreName: kind.core,
         id,
-        retroarchConfig: { ...retroarchConfig, netplay_nickname: getConsoleNickname(id) },
+        retroarchConfig: { ...retroarchConfig, ...getLinkedRetroarchConfig(id) },
         retroarchCoreConfig: kind.coreOptions,
         rom: game.rom,
         type: 'console-frame:start',

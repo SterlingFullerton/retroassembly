@@ -21,7 +21,8 @@ export const emulators = {
   gambatte: { displayName: 'Gambatte', source: 'retroarch' },
   // Gambatte built for this fork, for Game Boy games linked as by a link cable: both players' Game Boys run on the
   // host's computer, their cable's bytes passed through the page (see src/assets/cores/readme.md). Not offered for
-  // playing alone
+  // playing alone. Its build is slower per frame, but it isn't marked heavy: a linked game is never run ahead or rewound
+  // anyway (see getLinkedRetroarchConfig), and heavy changes nothing else for it
   gambattelink: { displayName: 'Gambatte', source: 'bundled' },
   gearboy: { displayName: 'Gearboy', source: 'retroarch' },
   gearcoleco: {
