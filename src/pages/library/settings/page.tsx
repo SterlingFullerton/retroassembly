@@ -58,7 +58,7 @@ export default function SettingsPage() {
   useEffect(() => () => setSaveFailed(false), [setSaveFailed])
 
   return (
-    <div className='mx-auto flex min-h-full w-full max-w-5xl flex-col p-4 lg:px-8 lg:pt-8'>
+    <div className='flex min-h-full w-full flex-col p-4 lg:px-8 lg:pt-8'>
       {/* A phone's first screen: the sections */}
       {current ? null : (
         <nav className='flex flex-col divide-y divide-(--gray-a4) lg:hidden' data-sn-section=''>

@@ -17,10 +17,11 @@ export function GameEntrySettings() {
         <div className='flex flex-col divide-y divide-(--gray-a4) *:py-2.5'>
           <label className='flex flex-col gap-2'>
             <SettingsTitle className='text-base font-normal'>{t('settings.gameCoverSize')}</SettingsTitle>
-            <div>
+            {/* Sized by its own width rather than the screen's: a column of two on a wide screen is as narrow as a tablet */}
+            <div className='@container'>
               <RadioCards.Root
-                // One row of five on every screen; on a phone each shows only its size letters, and the chosen one is named
-                // below
+                // One row of five everywhere; where the names don't fit, each shows only its size letters, and the chosen
+                // one is named below
                 columns={{ initial: '5', md: '6' }}
                 onValueChange={(value) => update({ ui: { libraryCoverSize: value } })}
                 size='1'
@@ -28,7 +29,7 @@ export function GameEntrySettings() {
               >
                 {['extra-small', 'small', 'medium', 'large', 'extra-large'].map((size) => (
                   <RadioCards.Item key={size} onFocus={chooseOnlyWhenPressed} value={size}>
-                    <div className='flex items-center justify-center gap-1 md:justify-start'>
+                    <div className='flex items-center justify-center gap-1 @min-[50rem]:justify-start'>
                       <span
                         className={clsx(
                           'text-2xl',
@@ -41,14 +42,14 @@ export function GameEntrySettings() {
                           }[size],
                         )}
                       />
-                      <span className='capitalize max-md:hidden'>
+                      <span className='capitalize @max-[50rem]:hidden'>
                         {t(['common', camelCase(['size', size].join('-'))].join('.'))}
                       </span>
                     </div>
                   </RadioCards.Item>
                 ))}
               </RadioCards.Root>
-              <div className='mt-1 text-center text-xs text-(--gray-11) capitalize md:hidden'>
+              <div className='mt-1 text-center text-xs text-(--gray-11) capitalize @min-[50rem]:hidden'>
                 {t(['common', camelCase(['size', preference.ui.libraryCoverSize].join('-'))].join('.'))}
               </div>
             </div>

@@ -334,6 +334,14 @@ export function move(direction?: Direction) {
     return
   }
   const vertical = direction === 'up' || direction === 'down'
+  const inColumns = moveInColumns(currentActiveElement, direction)
+  if (inColumns !== undefined) {
+    if (inColumns) {
+      focus(inColumns)
+      bringIntoView(inColumns)
+    }
+    return
+  }
   return new Promise<void>((resolve) => {
     const abortController = new AbortController()
     let found = false
@@ -552,6 +560,105 @@ function controlsIn(root: HTMLElement) {
   return [...root.querySelectorAll<HTMLElement>(navigableSelector)].filter(
     (element) => isNavigable(element) && shown(element),
   )
+}
+
+function middle(rect: DOMRect) {
+  return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+}
+
+/**
+ * Where the arrows go in parts laid out in columns, such as Settings on a wide screen, or undefined where the usual way
+ * holds; null stays put. Up and down keep to a column, going on to the top of the next one past its last control and to
+ * the bottom of the one before past its first, in the order they're read. Left and right cross to the column beside where
+ * nothing is beside you in the same row. Otherwise the nearest control by the screen can be in the other column, halfway
+ * down it or back up, and the walk skips some settings and goes round others
+ */
+function moveInColumns(from: Element, direction: Direction) {
+  const columns = from instanceof HTMLElement ? from.closest<HTMLElement>('[data-sn-columns]') : null
+  if (!columns || getComputedStyle(columns).columnCount === 'auto') {
+    return
+  }
+  const parts = [...columns.children]
+  // A column is the parts that start at the same left edge
+  function leftOf(element: HTMLElement) {
+    const part = parts.find((child) => child.contains(element))
+    return Math.round(part?.getBoundingClientRect().left ?? 0)
+  }
+  // How far up or down from here, and how far across
+  function away(rect: DOMRect) {
+    return Math.abs(middle(rect).y - centre.y)
+  }
+  function across(rect: DOMRect) {
+    return Math.abs(middle(rect).x - centre.x)
+  }
+  // The control in the row nearest up or down, and in it the one nearest across
+  function nearest(candidates: HTMLElement[]) {
+    const placed = candidates.map((control) => ({ control, rect: control.getBoundingClientRect() }))
+    placed.sort((a, b) => away(a.rect) - away(b.rect) || across(a.rect) - across(b.rect))
+    const [first] = placed
+    if (!first) {
+      return null
+    }
+    const row = placed.filter(({ rect }) => rect.bottom > first.rect.top + 1 && rect.top < first.rect.bottom - 1)
+    row.sort((a, b) => across(a.rect) - across(b.rect))
+    return row[0]?.control ?? first.control
+  }
+  const here = from.getBoundingClientRect()
+  const centre = middle(here)
+  const controls = controlsIn(columns).filter(
+    (control) => control !== from && inTopLayer(control) && !control.closest('[inert]'),
+  )
+  const column = leftOf(from as HTMLElement)
+  const lefts = [...new Set([column, ...controls.map((control) => leftOf(control))])].toSorted((a, b) => a - b)
+  const ahead = direction === 'down' || direction === 'right'
+  const beside = lefts[lefts.indexOf(column) + (ahead ? 1 : -1)]
+  function inColumn(left: number) {
+    return controls.filter((control) => leftOf(control) === left)
+  }
+
+  if (direction === 'left' || direction === 'right') {
+    const sameRow = inColumn(column).some((control) => {
+      const rect = control.getBoundingClientRect()
+      const past = ahead ? middle(rect).x > here.right : middle(rect).x < here.left
+      return past && rect.bottom > here.top + 1 && rect.top < here.bottom - 1
+    })
+    if (sameRow || beside === undefined) {
+      return
+    }
+    // In the column beside, the control nearest in height, then nearest across
+    const placed = inColumn(beside).map((control) => ({ control, rect: control.getBoundingClientRect() }))
+    placed.sort((a, b) => away(a.rect) - away(b.rect) || across(a.rect) - across(b.rect))
+    return placed[0]?.control ?? null
+  }
+
+  const further = inColumn(column).filter((control) => {
+    const { y } = middle(control.getBoundingClientRect())
+    return ahead ? y > here.bottom : y < here.top
+  })
+  if (further.length > 0) {
+    return nearest(further)
+  }
+  if (beside !== undefined) {
+    // The next column's first control, at its top and on the left, or the one before's last
+    const ends = inColumn(beside).map((control) => ({ control, rect: control.getBoundingClientRect() }))
+    ends.sort((a, b) => (ahead ? a.rect.top - b.rect.top : b.rect.bottom - a.rect.bottom) || a.rect.left - b.rect.left)
+    return ends[0]?.control ?? null
+  }
+  // Past the end of the columns, what's beyond them, such as the page's heading above, or nothing
+  const area = areaOf(columns)
+  const box = columns.getBoundingClientRect()
+  const outside = area
+    ? controlsIn(area).filter((control) => {
+        const rect = control.getBoundingClientRect()
+        return (
+          !columns.contains(control) &&
+          !inSidebar(control) &&
+          inTopLayer(control) &&
+          (ahead ? rect.top >= box.bottom : rect.bottom <= box.top)
+        )
+      })
+    : []
+  return nearest(outside)
 }
 
 /** The part of the page the element is in, or the whole area where it isn't in one */
