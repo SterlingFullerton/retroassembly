@@ -4,9 +4,19 @@ The repo works on Windows as it does on macOS and Linux. Only the server binary'
 
 ## What you need
 
-- Node 26.5 or later (`engines`), with pnpm through corepack
-- Go, at the version in `server/go.mod`
-- Chrome, for the end-to-end tests
+- Node 26.5 or later (`engines`). pnpm comes through corepack, which ships with Node and reads the version pinned in
+  `package.json`; there is nothing separate to install
+- Go, at the version in `server/go.mod` (1.27.4 now)
+- Google Chrome, for the end-to-end tests: Playwright drives your installed Chrome (`channel: 'chrome'` in
+  `tests/e2e/playwright.config.ts`), so no `playwright install` download is needed
+
+Install all three with winget; none of them need elevation:
+
+```powershell
+winget install OpenJS.NodeJS     # Node 26.x
+winget install GoToolchain.Go    # or extract the [zip](https://go.dev/dl/) into C:\Go and add C:\Go\bin to PATH
+winget install Google.Chrome
+```
 
 Commands below are for PowerShell. If Go or corepack's cache live somewhere other than their defaults, set `GOPATH`,
 `GOCACHE`, `GOMODCACHE` and `COREPACK_HOME` for the session, and put Go's `bin` folder on `PATH`.
