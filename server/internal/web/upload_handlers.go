@@ -586,6 +586,17 @@ func (s *Server) StartBackgroundJobs() {
 		inBackground("Converting cached images", s.cdn.DropOriginals)
 	}
 	s.StartPrefetch()
+	// Save states' pictures kept as PNG, from before they were kept as WebP, are converted once
+	inBackground("Converting save pictures", func() {
+		converted, saved, err := library.ConvertStateThumbnails(context.Background(), s.database,
+			files.Storage{Path: s.config.FilePath})
+		if err != nil {
+			log.Println("Converting save pictures failed", err)
+		}
+		if converted > 0 {
+			log.Printf("Converted %d save pictures to WebP, saving %.1f MB", converted, float64(saved)/(1<<20))
+		}
+	})
 	inBackground("Compressing PSP games", func() {
 		if err := s.compressor.CompressAll(); err != nil {
 			log.Println("Compressing PSP games failed", err)
