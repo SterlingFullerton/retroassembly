@@ -45,6 +45,48 @@ by anyone else, such as a game collection mounted from the host, are left alone,
 PlayStation Portable games need the page to be served over HTTPS (or `localhost`), as the emulator runs on several
 threads.
 
+### Games already on the server
+
+If your games are already in a folder on the server, the app can add them where they are instead of having them uploaded. Mount the folder, read-only, and point `LIBRARY_DIR` at it:
+
+```yaml
+services:
+  retroassembly:
+    build: https://github.com/SterlingFullerton/retroassembly.git
+    ports:
+      - '8000:8000'
+    environment:
+      LIBRARY_DIR: /app/library
+    volumes:
+      - ./data:/app/data
+      - /path/to/your/games:/app/library:ro
+    restart: unless-stopped
+```
+
+Put each console's games in a folder named for it. Common names all work, in any case and with or without the maker (`snes`, `SNES`, `Super Nintendo`, `Nintendo - Super Nintendo Entertainment System`), and a folder may sit inside others. BIOS files go in a `bios` folder with the console's:
+
+```
+games/
+  NES/
+    Super Mario Bros. (World).nes
+  Nintendo - Game Boy/
+    Tetris (World).gb
+  PlayStation/
+    Final Fantasy VII (USA) (Disc 1).chd
+    Final Fantasy VII (USA) (Disc 2).chd
+  bios/
+    psx/
+      scph5501.bin
+```
+
+- The folder is scanned when the server starts, and when an admin selects **Scan folder** in Settings, Consoles. Games added to it while the server runs appear at the next scan.
+- Games are added for everyone, matched in the game info database as uploads are. Discs of one game are grouped. A file with no console folder is added only when its extension belongs to one console.
+- The app never writes to the folder. Deleting a game takes it out of the library and out of later scans; its file stays.
+- A game whose file is moved or removed stays in the library. The scan report lists it, and starting it says the file isn't on the server.
+- A file named like a game already in the library, such as an upload, is skipped.
+- Uploads still work, and are kept in `ROMS_DIR` as before. The games folder must be a folder of its own: one that is, is in, or holds `ROMS_DIR`, `STORAGE_DIR` or another of the app's storage folders, or that holds the data folder, is refused.
+- The server runs as user 1000 (or `PUID`), which needs to be able to read the folder.
+
 ### Running without internet access
 
 Emulators are part of the app and served by it. By default, the browser loads shaders, fonts, and artwork from public CDNs. To serve them from your own server instead, set:
@@ -67,7 +109,7 @@ Unless `thumbnails` is prefetched, box art and screenshots are cached once someo
 | `DATA_DIR`                                            | `data`                       | The database, the cache, and the storage folder unless `STORAGE_DIR` is set                                                                                                                                                                                           |
 | `STORAGE_DIR`                                         | `data/storage`               | Stored files: the folders below that aren't set                                                                                                                                                                                                                       |
 | `ROMS_DIR`, `SAVES_DIR`, `STATES_DIR`, `BIOSES_DIR`   | In `STORAGE_DIR`             | Games, in-game saves, save states and BIOS files, each in a folder of its own, such as the games on a large disk                                                                                                                                                      |
-| `LIBRARY_DIR`                                         | Unset                        | A folder of games already on the server, added where they are and never changed: one folder per console (`nes`, `SNES`, `Nintendo - Game Boy`…), BIOS files in `bios/<console>`. Scanned at start and from Settings, Consoles                                         |
+| `LIBRARY_DIR`                                         | Unset                        | A folder of games already on the server, added where they are and never changed. See [Games already on the server](#games-already-on-the-server)                                                                                                                      |
 | `ARTWORK_DIR`                                         | Unset                        | Uploaded box art, and libretro's art when `CDN_CACHE` is `true`, under readable names; art put there by hand is used first                                                                                                                                            |
 | `CACHE_DIR`                                           | `data/cache`                 | The CDN cache                                                                                                                                                                                                                                                         |
 | `GAME_INFO_DB`                                        | `game-info/game-info.sqlite` | The game information database built with the app                                                                                                                                                                                                                      |
