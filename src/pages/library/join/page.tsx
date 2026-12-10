@@ -52,7 +52,7 @@ import { getKeyNameFromCode } from '#@/pages/library/utils/keyboard.ts'
 import { cancel, holdLayer } from '#@/pages/library/utils/spatial-navigation.ts'
 import { routes } from '#@/pages/routes.ts'
 import { dropFullscreen, enterGameFullscreen } from '#@/utils/client/fullscreen.ts'
-import { Gamepad } from '#@/utils/client/gamepad.ts'
+import { Gamepad, getActiveGamepad } from '#@/utils/client/gamepad.ts'
 import { holdsShortcut, remapController, serverGameTitle } from './controller.ts'
 import { GuestPauseMenu, ServerPauseMenu } from './server-pause-menu.tsx'
 import { getServerShader, ServerShaderLayer } from './server-shader.tsx'
@@ -89,9 +89,9 @@ const focusStyle = JSON.stringify({ backgroundColor: 'rgba(255, 255, 255, 0.2)',
 // The top bar's buttons, as a game on this device has them: squares a finger can hit
 const barIcon = 'absolute top-safe flex size-11 items-center justify-center rounded hover:bg-white/15'
 
-/** The first real controller connected to this device */
+/** The real controller player 1 plays with on this device (see getActiveGamepad) */
 function getController() {
-  return [...(navigator.getGamepads?.() ?? [])].find((gamepad) => gamepad?.connected)
+  return getActiveGamepad()
 }
 
 /** A console by name, with its emulator; nothing for one this app doesn't know */

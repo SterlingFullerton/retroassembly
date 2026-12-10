@@ -11,9 +11,80 @@ interface GamepadButtonEvent {
 
 type Timer = ReturnType<typeof setTimeout>
 
+/** The controller chosen as player 1 on this device: known by its name and mapping, as the browser's number for it changes */
+export interface ChosenController {
+  id: string
+  /** Its number when it was chosen: which of two of the same kind, while that still holds */
+  index: number
+  mapping: string
+}
+
+const chosenKey = 'retroassembly-player-one-controller'
+const chosenListeners = new Set<() => void>()
+
+function loadChosen(): ChosenController | undefined {
+  try {
+    const kept = JSON.parse(globalThis.localStorage?.getItem(chosenKey) ?? 'null') as ChosenController | null
+    return kept?.id ? kept : undefined
+  } catch {
+    return undefined
+  }
+}
+
+let chosen = loadChosen()
+
+/** The controller chosen as player 1 on this device, if one was */
+export function getChosenController() {
+  return chosen
+}
+
+/** Chooses `gamepad` as player 1 on this device, or the first connected again with none */
+export function chooseController(gamepad: Pick<Gamepad, 'id' | 'index' | 'mapping'> | undefined) {
+  chosen = gamepad ? { id: gamepad.id, index: gamepad.index, mapping: gamepad.mapping } : undefined
+  try {
+    if (chosen) {
+      globalThis.localStorage?.setItem(chosenKey, JSON.stringify(chosen))
+    } else {
+      globalThis.localStorage?.removeItem(chosenKey)
+    }
+  } catch {}
+  for (const listener of chosenListeners) {
+    listener()
+  }
+}
+
+/** Hears the choice of player 1's controller change */
+export function onChosenController(listener: () => void) {
+  chosenListeners.add(listener)
+  return () => {
+    chosenListeners.delete(listener)
+  }
+}
+
+/** Whether `gamepad` is the one chosen as player 1 */
+function isChosen(gamepad: Gamepad | null | undefined, choice: ChosenController) {
+  return Boolean(gamepad?.connected) && gamepad?.id === choice.id && gamepad.mapping === choice.mapping
+}
+
 /**
- * The controller that drives menus and settings: the first one connected, wherever the browser lists it. With the first
- * one turned off, or a device that isn't one listed first, the next one still works
+ * The controller player 1 plays with, of `gamepads` (the browser's list): the one chosen on this device while it's
+ * connected (of two alike, the one with its number), or else the first one connected, wherever the browser lists it
+ */
+export function pickPlayerOne(gamepads: readonly (Gamepad | null)[]) {
+  const choice = chosen
+  if (choice) {
+    const alike = gamepads.filter((gamepad) => isChosen(gamepad, choice))
+    const found = alike.find((gamepad) => gamepad?.index === choice.index) ?? alike[0]
+    if (found) {
+      return found
+    }
+  }
+  return gamepads.find((gamepad) => gamepad?.connected) ?? undefined
+}
+
+/**
+ * The controller that drives menus and settings, and plays as player 1: the one chosen on this device (see Settings ›
+ * Controls), or with none chosen or connected, the first one connected
  */
 export function getActiveGamepad() {
   let gamepads: (Gamepad | null)[] = []
@@ -21,7 +92,7 @@ export function getActiveGamepad() {
   try {
     gamepads = navigator.getGamepads?.() ?? []
   } catch {}
-  return gamepads.find((gamepad) => gamepad?.connected) ?? undefined
+  return pickPlayerOne(gamepads)
 }
 
 export const Gamepad = {

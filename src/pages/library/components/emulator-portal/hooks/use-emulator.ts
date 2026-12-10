@@ -19,6 +19,7 @@ import {
   pauseOutright,
   readGameSave,
   readGameSaveFolder,
+  readGamepadsByPlayer,
   readLinkedGameSave,
   readShaderCache,
   replaceAutoState,
@@ -1165,6 +1166,8 @@ export function useEmulatorSessionController({
     if (launchProfile.attachVirtualGamepad) {
       gamepad.current = connectOnScreenGamepad(emulator)
     }
+    // The controller chosen as player 1 (Settings › Controls) plays as player 1, wherever the browser lists it
+    readGamepadsByPlayer(emulator)
     const canvas = emulator.getCanvas()
     if (canvas) {
       canvas.style.opacity = '1'

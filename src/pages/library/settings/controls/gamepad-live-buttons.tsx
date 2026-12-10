@@ -10,7 +10,16 @@ const names = ['A', 'B', 'X', 'Y', 'L1', 'R1', 'L2', 'R2', 'Select', 'Start', 'L
  * Each of the controller's buttons, lit while it's held: a quick check that every button reaches the app, such as on a
  * Steam Deck, where Steam can keep some to itself
  */
-export function GamepadLiveButtons({ index, id }: Readonly<{ id: string; index: number }>) {
+export function GamepadLiveButtons({
+  caption = true,
+  index,
+  id,
+}: Readonly<{
+  /** Whether to say what the buttons are for above them */
+  caption?: boolean
+  id: string
+  index: number
+}>) {
   const { t } = useTranslation()
   const [pressed, setPressed] = useState<boolean[]>([])
 
@@ -28,9 +37,11 @@ export function GamepadLiveButtons({ index, id }: Readonly<{ id: string; index: 
 
   return (
     <div className='px-4 pt-3'>
-      <div className='mb-2 text-sm opacity-80'>
-        {isValveController({ id }) ? t('gamepad.valveDetected') : null} {t('gamepad.liveCheck')}
-      </div>
+      {caption ? (
+        <div className='mb-2 text-sm opacity-80'>
+          {isValveController({ id }) ? t('gamepad.valveDetected') : null} {t('gamepad.liveCheck')}
+        </div>
+      ) : null}
       <div className='flex flex-wrap gap-1.5'>
         {names.map((name, button) => (
           <span

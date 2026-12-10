@@ -1,6 +1,7 @@
 import { delay } from 'es-toolkit'
 import type { Nostalgist } from 'nostalgist'
 import type { ShaderCacheSetup } from '#@/consoles/types.ts'
+import { pickPlayerOne } from '#@/utils/client/gamepad.ts'
 import { type SaveFiles, zipSaveFiles } from './save-folder.ts'
 import type { ShaderCacheFile } from './shader-cache.ts'
 import { isWholePicture, isWholeState } from './state-file.ts'
@@ -547,6 +548,31 @@ function hostPadFrom(pad: EmulatorGamepad, sources: unknown[]) {
   pad.timestamp = performance.now()
 }
 
+/**
+ * The real controllers as the emulator takes them, by player: the browser's list, with the one player 1 plays with (see
+ * getActiveGamepad) swapped with the one in the first place when the browser lists it elsewhere. Only with one: the
+ * emulator reads a place once it's told a controller connected there, and it was told of each where the browser put it
+ */
+export function byPlayer(gamepads: readonly (Gamepad | null)[] | null | undefined) {
+  const list: (Gamepad | null)[] = gamepads ? [...gamepads] : []
+  const first = pickPlayerOne(list)
+  const at = first ? list.indexOf(first) : -1
+  if (at > 0 && list[0]?.connected) {
+    list[at] = list[0] ?? null
+    list[0] = first ?? null
+  }
+  return list
+}
+
+/** The real controllers by player, as the emulator takes them (see byPlayer) */
+function realByPlayer() {
+  try {
+    return byPlayer(globalThis.navigator?.getGamepads?.())
+  } catch {
+    return []
+  }
+}
+
 /** The gamepads attached to `emulator`, which from the first one on are added to the ones it reads each frame */
 function getAttachedGamepads(emulator: Nostalgist) {
   const { JSEvents } = emulator.getEmscripten() as { JSEvents?: Record<string, unknown> }
@@ -560,7 +586,7 @@ function getAttachedGamepads(emulator: Nostalgist) {
   const attached = new Map<number, AttachedGamepad>()
   attachedGamepads.set(JSEvents, attached)
   function withAttached(gamepads: (Gamepad | null)[] | null | undefined) {
-    const list: unknown[] = gamepads ? [...gamepads] : []
+    const list: unknown[] = byPlayer(gamepads)
     const seat = hostSeats.get(JSEvents as object)
     // The host's own controller and on-screen controls, which play from their seat when it isn't the first
     const hostSources = seat ? [list[0], onScreenGamepads.get(JSEvents as object)] : []
@@ -593,6 +619,14 @@ function getAttachedGamepads(emulator: Nostalgist) {
     },
   })
   return attached
+}
+
+/**
+ * Has `emulator` read the real controllers by player (see byPlayer), so the one chosen as player 1 plays as player 1
+ * on any console, not only those given on-screen controls or played together, which read through here already
+ */
+export function readGamepadsByPlayer(emulator: Nostalgist) {
+  getAttachedGamepads(emulator)
 }
 
 // The emulator only starts reading a gamepad once it's told one is connected, and stops when told it's gone. A real
@@ -638,7 +672,7 @@ export function attachPlayerGamepad(
   if (!attached) {
     return
   }
-  const real = globalThis.navigator?.getGamepads?.() ?? []
+  const real = realByPlayer()
   const final = Math.min(last, lastPlace)
   const taken = attached
   const seat = hostSeats.get(emulator.getEmscripten().JSEvents as object)
@@ -701,7 +735,7 @@ export function setHostSeat(emulator: Nostalgist, place: number) {
     }
     return true
   }
-  const real = globalThis.navigator?.getGamepads?.() ?? []
+  const real = realByPlayer()
   if (place > lastPlace || attached.has(place) || real[place]) {
     return false
   }

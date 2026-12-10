@@ -9,6 +9,7 @@ import { UpdateButton } from '../update-button.tsx'
 import { GamepadInput } from './gamepad-input.tsx'
 import { GamepadLiveButtons } from './gamepad-live-buttons.tsx'
 import { GamepadTitle } from './gamepad-title.tsx'
+import { PlayerOneController } from './player-one-controller.tsx'
 
 interface ButtonGroup {
   buttons: {
@@ -26,7 +27,11 @@ interface ButtonGroup {
 
 export function GamepadInputs() {
   const { t } = useTranslation()
-  const { connected, gamepad } = useGamepads()
+  const { chosen, connected, gamepad, gamepads } = useGamepads()
+  const connectedCount = (gamepads ?? []).filter((pad) => pad?.connected).length
+  // The controller chosen as player 1 isn't here, so the first connected one stands in
+  const chosenMissing =
+    Boolean(chosen) && connected && !(gamepad?.id === chosen?.id && gamepad?.mapping === chosen?.mapping)
 
   const buttonGroups: ButtonGroup[] = [
     {
@@ -163,14 +168,22 @@ export function GamepadInputs() {
       </Callout.Root>
 
       <div className='mt-2'>
-        {gamepad?.id ? (
+        {chosenMissing ? (
+          <p className='flex items-center gap-2 px-4 pb-2 text-sm text-(--amber-11)'>
+            <span className='icon-[mdi--gamepad-variant-outline] shrink-0' />
+            {t('gamepad.chosenMissing')}
+          </p>
+        ) : null}
+        {/* With more than one controller, which one is player 1; with one, that one and its buttons */}
+        {connectedCount > 1 ? <PlayerOneController /> : null}
+        {connectedCount === 1 && gamepad?.id ? (
           <SettingsTitle>
             <div className='flex items-baseline gap-2'>
               <GamepadTitle id={gamepad.id} />
             </div>
           </SettingsTitle>
         ) : null}
-        {gamepad?.id ? <GamepadLiveButtons id={gamepad.id} index={gamepad.index} /> : null}
+        {connectedCount === 1 && gamepad?.id ? <GamepadLiveButtons id={gamepad.id} index={gamepad.index} /> : null}
 
         {connected ? (
           <div className='flex flex-col gap-4 py-2'>
