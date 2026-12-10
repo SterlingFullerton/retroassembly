@@ -1,6 +1,7 @@
 package library
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -158,11 +159,16 @@ func CreateState(ctx context.Context, scope Scope, input NewState) (*State, erro
 
 	id := ids.New()
 	folder := path.Join("states", scope.User.ID, rom.Platform, input.Rom)
-	stateFileID, thumbnailFileID := path.Join(folder, id+".state"), path.Join(folder, id+".png")
+	thumbnail, err := io.ReadAll(input.Thumbnail)
+	if err != nil {
+		return nil, err
+	}
+	thumbnail, extension := smallerThumbnail(thumbnail)
+	stateFileID, thumbnailFileID := path.Join(folder, id+".state"), path.Join(folder, id+extension)
 	if err := scope.Storage.Put(stateFileID, input.State); err != nil {
 		return nil, err
 	}
-	if err := scope.Storage.Put(thumbnailFileID, input.Thumbnail); err != nil {
+	if err := scope.Storage.Put(thumbnailFileID, bytes.NewReader(thumbnail)); err != nil {
 		scope.Storage.Delete(stateFileID)
 		return nil, err
 	}
