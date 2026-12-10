@@ -4,8 +4,12 @@ import {
   decodePadState,
   decodeStylus,
   encodePadState,
+  isLaterPadState,
   padButtonCount,
+  padExpiresAfter,
   padStateSize,
+  receivePadStates,
+  type Stylus,
   withReachableAddress,
 } from '#@/emulator/play-together.ts'
 
@@ -146,5 +150,82 @@ await describe('a browser’s description, with the address the server sees it a
       added.map((line) => line.split(' ')[5]),
       ['54321', '60000'],
     )
+  })
+})
+
+function held(from: ReturnType<typeof pad>) {
+  return from.buttons.flatMap((button, index) => (button.pressed ? [index] : []))
+}
+
+await describe('a guest’s controller as the host takes it', async () => {
+  await it('is numbered after the controller, which reads the same', () => {
+    const plain = encodePadState(pad([1]), { down: true, x: 0.25, y: 0.75 })
+    const numbered = encodePadState(pad([1]), { down: true, x: 0.25, y: 0.75 }, 300)
+    assert.equal(numbered.length, plain.length + 1)
+    assert.deepEqual([...numbered.subarray(0, -1)], [...plain])
+    assert.equal(numbered.at(-1), 300 % 256)
+    assert.equal(encodePadState(pad(), undefined, 5).length, padStateSize + 1)
+  })
+
+  await it('tells a later message from an earlier one, round the end of the byte too', () => {
+    assert.ok(isLaterPadState(6, 5))
+    assert.ok(!isLaterPadState(5, 5))
+    assert.ok(!isLaterPadState(4, 5))
+    assert.ok(isLaterPadState(2, 250))
+    assert.ok(!isLaterPadState(250, 2))
+  })
+
+  await it('passes over a press that arrives after its release', () => {
+    const to = pad()
+    const states = receivePadStates(to)
+    assert.ok(states.take(encodePadState(pad(), undefined, 1), 0))
+    // Sent second, arrives first
+    assert.ok(states.take(encodePadState(pad(), undefined, 3), 20))
+    assert.ok(!states.take(encodePadState(pad([1]), undefined, 2), 25))
+    assert.deepEqual(held(to), [])
+    assert.ok(states.take(encodePadState(pad([2]), undefined, 4), 40))
+    assert.deepEqual(held(to), [2])
+  })
+
+  await it('takes messages with no number as they come, as a game on the server does', () => {
+    const to = pad()
+    const states = receivePadStates(to)
+    assert.ok(states.take(encodePadState(pad([1])), 0))
+    assert.ok(states.take(encodePadState(pad([3])), 10))
+    assert.deepEqual(held(to), [3])
+    assert.ok(!states.take(new Uint8Array(3), 20))
+    assert.ok(!states.take(new Uint8Array(20), 20))
+    assert.deepEqual(held(to), [3])
+  })
+
+  await it('lets go of everything once the guest has said nothing for a while', () => {
+    const to = pad()
+    const styluses: Stylus[] = []
+    const states = receivePadStates(to, (stylus) => styluses.push(stylus))
+    states.take(encodePadState(pad([1], [1, 0, 0, 0]), { down: true, x: 0.5, y: 0.75 }, 1), 1000)
+    states.expire(1000 + padExpiresAfter)
+    assert.deepEqual(held(to), [1])
+    // Said again in time, it stands
+    states.take(encodePadState(pad([1], [1, 0, 0, 0]), { down: true, x: 0.5, y: 0.75 }, 2), 1100)
+    states.expire(1100 + padExpiresAfter)
+    assert.deepEqual(held(to), [1])
+    states.expire(1101 + padExpiresAfter)
+    assert.deepEqual(held(to), [])
+    assert.deepEqual(to.axes, [0, 0, 0, 0])
+    assert.deepEqual(styluses.at(-1), { down: false, x: styluses[0].x, y: styluses[0].y })
+    // Once, not each time it's looked at
+    const told = styluses.length
+    states.expire(5000)
+    assert.equal(styluses.length, told)
+  })
+
+  await it('takes whatever comes after letting go, whatever its number', () => {
+    const to = pad()
+    const states = receivePadStates(to)
+    states.take(encodePadState(pad([1]), undefined, 200), 0)
+    states.letGo()
+    assert.deepEqual(held(to), [])
+    assert.ok(states.take(encodePadState(pad([4]), undefined, 150), 10))
+    assert.deepEqual(held(to), [4])
   })
 })
