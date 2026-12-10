@@ -53,6 +53,15 @@ func (d *Database) Available() bool {
 	return d.open() != nil
 }
 
+// Close closes the database if it was opened: the server keeps it for its lifetime, but a test's temporary folder
+// can't be removed on Windows while the database file is open
+func (d *Database) Close() error {
+	if d.database == nil {
+		return nil
+	}
+	return d.database.Close()
+}
+
 // File is a file to look up: its name, and its MD5 when known
 type File struct {
 	MD5  *string

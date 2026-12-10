@@ -15,8 +15,6 @@ import (
 	"syscall"
 	"time"
 
-	"golang.org/x/sys/unix"
-
 	"retroassembly/server/internal/auth"
 	"retroassembly/server/internal/config"
 	"retroassembly/server/internal/db"
@@ -52,7 +50,7 @@ func checkDirectories(c config.Config) error {
 			messages = append(messages, fmt.Sprintf("%s is set to %s, which does not exist.", setting, directory))
 			continue
 		}
-		if unix.Access(directory, unix.W_OK) != nil {
+		if !directoryWritable(directory) {
 			messages = append(messages, fmt.Sprintf("%s is set to %s, which can't be written to.", setting, directory))
 		}
 	}
@@ -63,6 +61,20 @@ func checkDirectories(c config.Config) error {
 		return errors.New(strings.Join(messages, "\n"))
 	}
 	return nil
+}
+
+// directoryWritable reports whether a file can be made in directory, as the server writes there: a file of its own is
+// made and removed, as access(2), which unix.Access wraps, has no Windows counterpart, and its idea of writable isn't
+// the server's own either
+func directoryWritable(directory string) bool {
+	probe, err := os.CreateTemp(directory, ".retroassembly-writable")
+	if err != nil {
+		return false
+	}
+	name := probe.Name()
+	probe.Close()
+	os.Remove(name)
+	return true
 }
 
 // moveUploadedArtwork moves box art uploaded before an artwork folder was set into it, once: the first time the server
