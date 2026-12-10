@@ -127,7 +127,7 @@ export function showClearPicture(emulator: Pick<Nostalgist, 'getEmscriptenFS' | 
   emulator.sendCommand('SHADER_NEXT')
 }
 
-// The shader each emulator was started with, which auto-tuning may have turned off (see auto-tune.ts)
+// The shader each emulator was started with
 const launchedShaders = new WeakMap<object, string>()
 
 /** Notes the shader `emulator` was started with: its id, or '' for none */

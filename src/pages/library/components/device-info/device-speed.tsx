@@ -4,16 +4,18 @@ import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { consoles } from '#@/consoles/registry.ts'
 import type { ConsoleDefinition } from '#@/consoles/types.ts'
-import { type CoreName, coreOptionsMap } from '#@/constants/core.ts'
+import type { CoreName } from '#@/constants/core.ts'
 import { platformMap, type PlatformName } from '#@/constants/platform.ts'
-import { defaultPreference } from '#@/constants/preference.ts'
 import {
   getLadder,
+  getOpenSteps,
+  getRecommended,
   getTested,
   getTunedSettings,
-  getTuneSteps,
+  isStepTaken,
   judgePlay,
   shaderStep,
+  stepId,
   type TestResult,
   type TuneStep,
 } from '#@/emulator/auto-tune.ts'
@@ -25,16 +27,17 @@ import {
   setDevicePlatformShader,
   useDeviceSettings,
 } from '#@/pages/library/hooks/device-settings.ts'
-import { forgetCore, setTestedLevel, useTuneStore } from '#@/pages/library/hooks/use-auto-tune.ts'
 import { useDate } from '#@/pages/library/hooks/use-date.ts'
 import { usePreference } from '#@/pages/library/hooks/use-preference.ts'
+import { setTested, useSpeedTests } from '#@/pages/library/hooks/use-speed-tests.ts'
 import { getFileUrl } from '#@/pages/library/utils/file.ts'
 import { runStressTest } from './run-stress-test.ts'
 
 // How a console runs on this device: a short test of its emulator, run as its games are, and run again a step lower
-// each time it can't keep full speed. Where it ends is where the console's games start here. Its window, with a graph
-// of its frames under it, and its figures keep their place whether a test runs or not, so nothing moves as one starts
-// or ends. With them, each setting the test may lower, with a switch to set it here by hand
+// each time it can't keep full speed. The steps it took to get there are the settings it recommends: marked, and the
+// player's to apply. Its window, with a graph of its frames under it, and its figures keep their place whether a test
+// runs or not, so nothing moves as one starts or ends. With them, each setting the test may lower, with a switch to
+// set it here
 
 /** The console's settings' Performance section, by the name a link to it ends with */
 export const performanceSection = 'performance'
@@ -85,14 +88,15 @@ function countText(value?: number) {
 }
 
 /**
- * A setting the test may lower, by its name, with a switch to set it here. Under it, while lowered, what that costs;
- * marked while the test tries it
+ * A setting the test may lower, by its name, with a switch to set it here. Under it, while lowered or recommended, what
+ * lowering it costs; marked while the test tries it, and when the test recommends it
  */
 function SettingRow({
   checked,
   disabled,
   lowered,
   onChange,
+  recommended,
   step,
   trying,
 }: Readonly<{
@@ -100,6 +104,7 @@ function SettingRow({
   disabled: boolean
   lowered: boolean
   onChange: (checked: boolean) => void
+  recommended: boolean
   step: TuneStep
   trying: boolean
 }>) {
@@ -110,8 +115,10 @@ function SettingRow({
         <span className='flex items-center gap-2'>
           {t(`deviceSpeed.setting.${step.label}`)}
           {trying ? <Badge color='gray'>{t('deviceSpeed.stepTrying')}</Badge> : null}
+          {recommended ? <Badge color='amber'>{t('deviceSpeed.recommended')}</Badge> : null}
         </span>
         {lowered ? <span className='text-xs text-(--amber-11)'>{t(`deviceSpeed.effect.${step.label}`)}</span> : null}
+        {recommended ? <span className='text-xs text-(--gray-11)'>{t(`deviceSpeed.effect.${step.label}`)}</span> : null}
       </span>
       <Switch checked={checked} disabled={disabled} onCheckedChange={onChange} size='1' />
     </li>
@@ -175,7 +182,7 @@ export function DeviceSpeed({ platform }: Readonly<{ platform: string }>) {
   const { formatDate } = useDate()
   const { preference } = usePreference()
   const device = useDeviceSettings()
-  const store = useTuneStore()
+  const tests = useSpeedTests()
   const [testing, setTesting] = useState<TuneStep | 'full'>()
   const [failed, setFailed] = useState(false)
   const [live, setLive] = useState<TestResult>()
@@ -188,13 +195,14 @@ export function DeviceSpeed({ platform }: Readonly<{ platform: string }>) {
   const core = settings.core as CoreName
   const own = settings.shader
   const shader = (own === 'inherit' || own === undefined ? preference.emulator.shader : own) || ''
-  const chosen = device.core[core] ?? {}
-  // The steps the test and auto-tuning may take, the player's own choices left out; and those the test took
-  const steps = getTuneSteps(core, chosen, shader)
-  const tested = getTested(store, core)
-  const learned = steps.slice(0, tested?.level ?? 0)
-  // Every setting the console's emulator may lower, the shader's too while there's one or it's off here
+  const options = getDeviceCoreOptions(core, device)
   const shaderOffHere = device.platformShaders[platform as PlatformName] === ''
+  // The steps the test may take: those the console's games don't start with here already
+  const steps = getOpenSteps(core, options, shader)
+  const tested = getTested(tests, core)
+  // Those of them the last test took to reach full speed
+  const recommended = getRecommended(tested, steps)
+  // Every setting the console's emulator may lower, the shader's too while there's one or it's off here
   const rows = [...getLadder(core), ...(shader || shaderOffHere ? [shaderStep] : [])]
   const added = new Set(settings.bioses.map(({ fileName }) => fileName))
   const lacksBios = ((consoles[platform as keyof typeof consoles] as ConsoleDefinition).bioses ?? []).some(
@@ -202,59 +210,41 @@ export function DeviceSpeed({ platform }: Readonly<{ platform: string }>) {
   )
   const name = t(platformMap[platform]?.displayNameI18nKey ?? '')
 
-  /** Whether `step`'s setting is lowered here: set so by hand, or by the test */
+  /** Whether `step`'s setting is lowered here */
   function isLowered(step: TuneStep) {
-    if (learned.some(({ label }) => label === step.label)) {
-      return true
-    }
-    if (step.shaderOff) {
-      return shaderOffHere
-    }
-    return Object.entries(step.coreOptions ?? {}).every(([option, value]) => chosen[option] === value)
+    return step.shaderOff ? shaderOffHere : isStepTaken(step, options)
   }
 
-  /**
-   * Sets `step`'s setting by hand, `lowered` or not. What the test lowered becomes the same settings by hand first, so
-   * every setting then says itself what the console's games start with
-   */
+  /** Sets `step`'s setting here, `lowered` or back as the app has it */
   function setLowered(step: TuneStep, lowered: boolean) {
-    for (const each of learned) {
-      if (each.shaderOff) {
-        setDevicePlatformShader(platform as PlatformName, '')
-      } else if (each.coreOptions) {
-        setDeviceCoreOptions(core, each.coreOptions)
-      }
-    }
-    if (tested && learned.length > 0) {
-      setTestedLevel(core, 0, tested.result)
-    }
     if (step.shaderOff) {
       setDevicePlatformShader(platform as PlatformName, lowered ? '' : undefined)
       return
     }
-    // Back up is the app's default for the option, or the emulator's own: set by hand, so auto-tuning leaves it be
-    const appDefaults: Record<string, string | undefined> = defaultPreference.emulator.core[core] ?? {}
-    function defaultOf(option: string) {
-      return appDefaults[option] ?? coreOptionsMap[core]?.find(({ name: each }) => each === option)?.defaultOption
-    }
     setDeviceCoreOptions(
       core,
       Object.fromEntries(
-        Object.entries(step.coreOptions ?? {}).map(([option, value]) => [option, lowered ? value : defaultOf(option)]),
+        Object.entries(step.coreOptions ?? {}).map(([option, value]) => [option, lowered ? value : undefined]),
       ),
     )
   }
 
-  /** Back to the app's defaults: the test's result forgotten, and every setting it may lower as the app has it */
+  /** Lowers every setting the last test recommended */
+  function applyRecommended() {
+    for (const step of recommended) {
+      setLowered(step, true)
+    }
+  }
+
+  /** Back to the app's defaults: every setting the test may lower as the app has it */
   function useDefaults() {
-    forgetCore(core)
-    const options: Record<string, undefined> = {}
+    const defaults: Record<string, undefined> = {}
     for (const step of getLadder(core)) {
       for (const option of Object.keys(step.coreOptions ?? {})) {
-        options[option] = undefined
+        defaults[option] = undefined
       }
     }
-    setDeviceCoreOptions(core, options)
+    setDeviceCoreOptions(core, defaults)
     if (shaderOffHere) {
       setDevicePlatformShader(platform as PlatformName, undefined)
     }
@@ -277,7 +267,7 @@ export function DeviceSpeed({ platform }: Readonly<{ platform: string }>) {
         const summary = await runStressTest({
           bios,
           core,
-          coreOptions: { ...getDeviceCoreOptions(core, device), ...tuned.coreOptions },
+          coreOptions: { ...options, ...tuned.coreOptions },
           edges: loadEdges()[platform],
           onEdges: (edges) => keepEdges(platform, edges),
           onSample: (sample, recent) => {
@@ -293,8 +283,13 @@ export function DeviceSpeed({ platform }: Readonly<{ platform: string }>) {
           signal: controller.signal,
           stage: stage.current,
         })
-        if (judgePlay(summary) !== 'slow' || level >= steps.length) {
-          setTestedLevel(core, level, toResult(summary))
+        const slow = judgePlay(summary) === 'slow'
+        if (!slow || level >= steps.length) {
+          setTested(core, {
+            recommended: steps.slice(0, level).map((step) => stepId(step)),
+            result: toResult(summary),
+            slow,
+          })
           return
         }
       }
@@ -325,11 +320,30 @@ export function DeviceSpeed({ platform }: Readonly<{ platform: string }>) {
     if (!tested) {
       return <Badge color='gray'>{t('deviceSpeed.badge.untested')}</Badge>
     }
+    if (recommended.length > 0) {
+      return <Badge color='amber'>{t('deviceSpeed.badge.recommended', { count: recommended.length })}</Badge>
+    }
+    if (tested.slow) {
+      return <Badge color='red'>{t('deviceSpeed.badge.slow')}</Badge>
+    }
     return loweredCount > 0 ? (
       <Badge color='amber'>{t('deviceSpeed.badge.lowered', { count: loweredCount })}</Badge>
     ) : (
       <Badge color='green'>{t('deviceSpeed.badge.full')}</Badge>
     )
+  }
+
+  // What the last test found that the badge and the rows don't say
+  function finding() {
+    if (testing || !tested) {
+      return
+    }
+    if (tested.slow) {
+      return t('deviceSpeed.slowHint')
+    }
+    if (recommended.length > 0) {
+      return t('deviceSpeed.recommendedHint')
+    }
   }
 
   // A line beside the badge, where there's more to say than it does
@@ -353,14 +367,15 @@ export function DeviceSpeed({ platform }: Readonly<{ platform: string }>) {
   // While a test runs, the step it's trying and those before it are lowered for the try
   const tryingIndex = testing && testing !== 'full' ? steps.indexOf(testing) : -1
   function rowState(step: TuneStep) {
-    if (!testing) {
-      return { lowered: isLowered(step), trying: false }
-    }
-    const index = steps.findIndex(({ label }) => label === step.label)
+    const index = testing ? steps.findIndex((each) => stepId(each) === stepId(step)) : -1
     if (index === -1) {
-      return { lowered: isLowered(step), trying: false }
+      return {
+        lowered: isLowered(step),
+        recommended: !testing && recommended.some((each) => stepId(each) === stepId(step)),
+        trying: false,
+      }
     }
-    return { lowered: index <= tryingIndex, trying: index === tryingIndex }
+    return { lowered: index <= tryingIndex, recommended: false, trying: index === tryingIndex }
   }
 
   // While testing, the last second's figures; otherwise the last test's
@@ -419,20 +434,23 @@ export function DeviceSpeed({ platform }: Readonly<{ platform: string }>) {
           <Figure label={t('deviceSpeed.metric.dropped')} value={countText(shown?.dropped)} />
         </div>
 
-        {/* The settings the test may lower, each with a switch to set it by hand */}
+        {finding() ? <p className='text-xs text-(--gray-11)'>{finding()}</p> : null}
+
+        {/* The settings the test may lower, each with a switch to set it here */}
         {rows.length > 0 ? (
           <ul className='flex flex-col divide-y divide-(--gray-a4)'>
             {rows.map((step) => {
-              const { lowered, trying } = rowState(step)
+              const { lowered, recommended: marked, trying } = rowState(step)
               // On is the setting's usual way; frame skipping, which a lower setting turns on, the other way round
               const checked = step.label === 'frameskip' ? lowered : !lowered
               return (
                 <SettingRow
                   checked={checked}
                   disabled={Boolean(testing)}
-                  key={step.label}
+                  key={stepId(step)}
                   lowered={lowered}
                   onChange={(on) => setLowered(step, step.label === 'frameskip' ? on : !on)}
+                  recommended={marked}
                   step={step}
                   trying={trying}
                 />
@@ -453,7 +471,12 @@ export function DeviceSpeed({ platform }: Readonly<{ platform: string }>) {
               <Button disabled={lacksBios} onClick={test} size='1'>
                 {tested ? t('deviceSpeed.testAgain') : t('deviceSpeed.test')}
               </Button>
-              {tested || loweredCount > 0 ? (
+              {recommended.length > 0 ? (
+                <Button data-testid='apply-recommended' onClick={applyRecommended} size='1' variant='soft'>
+                  {t('deviceSpeed.applyRecommended')}
+                </Button>
+              ) : null}
+              {loweredCount > 0 ? (
                 <Button color='gray' onClick={useDefaults} size='1' variant='soft'>
                   {t('deviceSpeed.reset')}
                 </Button>

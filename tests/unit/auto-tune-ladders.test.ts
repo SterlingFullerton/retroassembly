@@ -6,8 +6,8 @@ import { coreOptionsMap } from '#@/constants/core.ts'
 import { defaultPreference } from '#@/constants/preference.ts'
 import { getLadder, shaderStep, type TuneStep } from '#@/emulator/auto-tune.ts'
 
-// Every emulator's auto-tune steps checked against its list of options: a step must name an option the emulator has,
-// with a value it offers, and change it from what a game starts with. A step that changes nothing restarts the game
+// Every emulator's recommended steps checked against its list of options: a step must name an option the emulator has,
+// with a value it offers, and change it from what a game starts with. A step that changes nothing is recommended
 // for no gain (as the DS's resolution step did, #37)
 
 type Catalog = Record<string, { defaultOption?: string; name: string; options: string[] }[]>
@@ -24,7 +24,7 @@ function startingValue(core: string, name: string) {
   return appDefaults[core]?.[name] ?? option?.defaultOption ?? option?.options[0]
 }
 
-await describe('auto-tune steps', async () => {
+await describe('recommended steps', async () => {
   await it('has steps for some emulators', () => {
     assert.ok(ladders.length > 5)
   })
@@ -52,7 +52,7 @@ await describe('auto-tune steps', async () => {
     }
   })
 
-  await it('says what every step did, in every language', async () => {
+  await it('names every step, and what it costs, in every language', async () => {
     const labels = new Set<TuneStep['label']>([shaderStep.label])
     for (const { steps } of ladders) {
       for (const { label } of steps) {
@@ -63,7 +63,6 @@ await describe('auto-tune steps', async () => {
       const strings = JSON.parse(await readFile(`src/locales/${language}.json`, 'utf8')) as Record<string, string>
       for (const label of labels) {
         for (const key of [
-          `autoTune.steps.${label}`,
           `deviceSpeed.setting.${label}`,
           `deviceSpeed.change.${label}`,
           `deviceSpeed.effect.${label}`,

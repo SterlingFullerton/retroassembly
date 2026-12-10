@@ -34,7 +34,6 @@ import {
   watchContentLoad,
   isStarted,
 } from '#@/emulator/adapter.ts'
-import { getTunedSettings, getTuneSteps } from '#@/emulator/auto-tune.ts'
 import {
   canKeepGames,
   canStoreGames,
@@ -77,7 +76,6 @@ import {
 } from '#@/pages/library/atoms.ts'
 import { setLaunchedShader } from '#@/pages/library/components/emulator-portal/live-shader.ts'
 import { announceDeviceSettings } from '#@/pages/library/hooks/device-settings.ts'
-import { endTuning, startTuning, usePlayingTuning, useTuneStore } from '#@/pages/library/hooks/use-auto-tune.ts'
 import { useGamepads } from '#@/pages/library/hooks/use-gamepads.ts'
 import { useLibraryRefresh } from '#@/pages/library/hooks/use-library-refresh.ts'
 import { useNotice } from '#@/pages/library/hooks/use-notice.ts'
@@ -348,27 +346,8 @@ export function useEmulatorSessionController({
   } = useMemo(() => resolveConsole(rom.platform, core), [rom.platform, core])
 
   const platformShader = preference.emulator.platform[rom.platform].shader
-  const chosenShader =
+  const shader =
     platformShader === 'inherit' ? preference.emulator.shader : (platformShader ?? preference.emulator.shader)
-
-  // Auto-tuning: the settings this game needed on this device to keep full speed, over the player's (see auto-tune.ts).
-  // Worked out as the game's page opens, and changed as steps are taken while it plays
-  useEffect(() => {
-    startTuning(core, rom.id)
-    return endTuning
-  }, [core, rom.id])
-  const tuneStore = useTuneStore()
-  const tuning = usePlayingTuning(core, rom.id)
-  const chosenCoreOptions = preference.emulator.core[core]
-  const tuned = useMemo(
-    () =>
-      getTunedSettings(
-        getTuneSteps(core, chosenCoreOptions, chosenShader || ''),
-        tuneStore.enabled ? (tuning?.level ?? 0) : 0,
-      ),
-    [core, chosenCoreOptions, chosenShader, tuneStore.enabled, tuning?.level],
-  )
-  const shader = tuned.shaderOff ? '' : chosenShader
 
   // What the emulator is given depends on the game's files, by name and id, not on the objects the page's data holds
   // them in: the page's data is fetched afresh while a game runs (when an upload ends, say), and a game made anew
@@ -457,10 +436,9 @@ export function useEmulatorSessionController({
       },
       retroarchCoreConfig: {
         ...preference.emulator.core[core],
-        ...tuned.coreOptions,
         // Each option that decides the machine is given outright, its default included: one left out keeps the value
         // the last game on this page was given, so a game started after one on another machine would run on that one
-        ...getMachineOptions(core, { ...preference.emulator.core[core], ...tuned.coreOptions }),
+        ...getMachineOptions(core, preference.emulator.core[core]),
         ...forcedMachine,
         ...linkedPlan?.kind.coreOptions,
       },
@@ -490,7 +468,6 @@ export function useEmulatorSessionController({
       multiDisc,
       saveFileType,
       download,
-      tuned,
       linkedPlan,
       forcedMachine,
     ],
@@ -792,7 +769,7 @@ export function useEmulatorSessionController({
     }
     const snapshot = from ?? (withState ? state : undefined)
     const wanted = getSnapshotMachine(core, snapshot?.coreOptions)
-    const own = getMachineOptions(core, { ...preference.emulator.core[core], ...tuned.coreOptions })
+    const own = getMachineOptions(core, preference.emulator.core[core])
     const forced = wanted && !isSameMachine(wanted, own) ? wanted : undefined
     return { changed: !isSameMachine(forced, forcedMachineRef.current), forced }
   }

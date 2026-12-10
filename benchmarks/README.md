@@ -1,9 +1,9 @@
 # Stress tests
 
 A small program for each console that loads its emulator as heavily as a demanding game, steadily and forever, with
-nothing to press. Settings, Test this device runs each for a few seconds and starts auto-tuning from what it finds
-(see `src/emulator/auto-tune.ts`). They're our own code, built with open-source homebrew toolchains: no BIOS, no
-microcode, no art or sound from any game.
+nothing to press. A console's settings run its test for a few seconds under Performance, and recommend settings from
+what it finds (see `src/emulator/auto-tune.ts`). They're our own code, built with open-source homebrew toolchains: no
+BIOS, no microcode, no art or sound from any game.
 
 Each console's folder builds its test with `./build.sh`, in Docker where the toolchain needs it, into
 `out/<console>.<extension>`. The app serves the built tests from `public/stress-tests/`, which `copy.sh` fills.

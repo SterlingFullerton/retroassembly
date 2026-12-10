@@ -1,15 +1,14 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
-  ceilingFor,
-  getStartTuning,
+  getLadder,
+  getOpenSteps,
+  getRecommended,
+  getTested,
   getTunedSettings,
-  getTuneSteps,
+  isStepTaken,
   judgePlay,
-  nextTuning,
-  type TuneStore,
-  tuneStoreVersion,
-  upgradeTuneStore,
+  stepId,
 } from '#@/emulator/auto-tune.ts'
 import type { FrameSummary } from '#@/emulator/perf.ts'
 
@@ -33,31 +32,72 @@ function summary(values: Partial<FrameSummary>): FrameSummary {
   }
 }
 
-const now = 1_000_000
-
-await describe('auto-tuning', async () => {
-  await it('takes the N64 steps in order, then the shader, leaving out what the player set', () => {
+await describe('recommended settings', async () => {
+  await it('offers the N64 steps in order, then the shader, leaving out those a game already starts with', () => {
     assert.deepEqual(
-      getTuneSteps('mupen64plus_next', undefined, 'crt/crt-geom').map(({ label }) => label),
+      getOpenSteps('mupen64plus_next', undefined, 'crt/crt-geom').map(({ label }) => label),
       ['depthCopy', 'colorCopy', 'resolution', 'frameskip', 'cycles', 'shader'],
     )
     assert.deepEqual(
-      getTuneSteps('mupen64plus_next', { 'mupen64plus-43screensize': '640x480' }, '').map(({ label }) => label),
+      getOpenSteps(
+        'mupen64plus_next',
+        { 'mupen64plus-43screensize': '320x240', 'mupen64plus-169screensize': '640x360' },
+        '',
+      ).map(({ label }) => label),
       ['depthCopy', 'colorCopy', 'frameskip', 'cycles'],
     )
+    // A setting chosen, but not the step's: the step is still open
     assert.deepEqual(
-      getTuneSteps('mupen64plus_next', { 'mupen64plus-169screensize': '1280x720' }, '').map(({ label }) => label),
-      ['depthCopy', 'colorCopy', 'frameskip', 'cycles'],
+      getOpenSteps('mupen64plus_next', { 'mupen64plus-43screensize': '640x480' }, '').map(({ label }) => label),
+      ['depthCopy', 'colorCopy', 'resolution', 'frameskip', 'cycles'],
     )
     assert.deepEqual(
-      getTuneSteps('ppsspp', undefined, '').map(({ label }) => label),
+      getOpenSteps('ppsspp', undefined, '').map(({ label }) => label),
       ['readbacks', 'splines', 'effectsResolution'],
     )
-    assert.deepEqual(getTuneSteps('snes9x', undefined, '').length, 0)
+    assert.deepEqual(getOpenSteps('snes9x', undefined, '').length, 0)
+  })
+
+  await it('tells every step of an emulator from its others', () => {
+    for (const core of ['desmume', 'mupen64plus_next', 'pcsx_rearmed', 'ppsspp']) {
+      const ids = [...getLadder(core), ...getOpenSteps(core, undefined, 'crt/crt-geom').slice(-1)].map((step) =>
+        stepId(step),
+      )
+      assert.equal(new Set(ids).size, ids.length, core)
+    }
+  })
+
+  await it('takes a step as taken only when all its options are set as it sets them', () => {
+    const [reverb] = getLadder('pcsx_rearmed')
+    assert.equal(isStepTaken(reverb, { pcsx_rearmed_spu_reverb: 'disabled' }), true)
+    assert.equal(isStepTaken(reverb, { pcsx_rearmed_spu_reverb: 'enabled' }), false)
+    assert.equal(isStepTaken(reverb, undefined), false)
+  })
+
+  await it('recommends the steps a test took, until they are applied', () => {
+    const open = getOpenSteps('mupen64plus_next', undefined, 'crt/crt-geom')
+    const tested = { at: Date.UTC(2027, 0, 1), recommended: open.slice(0, 2).map((step) => stepId(step)) }
+    assert.deepEqual(
+      getRecommended(tested, open).map(({ label }) => label),
+      ['depthCopy', 'colorCopy'],
+    )
+    const afterOne = getOpenSteps('mupen64plus_next', { 'mupen64plus-EnableCopyDepthToRDRAM': 'Off' }, 'crt/crt-geom')
+    assert.deepEqual(
+      getRecommended(tested, afterOne).map(({ label }) => label),
+      ['colorCopy'],
+    )
+    assert.deepEqual(getRecommended(undefined, open), [])
+    // The shader's step, recommended, stays so only while a shader is on
+    const all = { at: tested.at, recommended: open.map((step) => stepId(step)) }
+    assert.equal(getRecommended(all, open).at(-1)?.label, 'shader')
+    assert.equal(
+      getRecommended(all, getOpenSteps('mupen64plus_next', undefined, '')).some(({ label }) => label === 'shader'),
+      false,
+    )
   })
 
   await it('adds up the settings of the steps taken', () => {
-    const steps = getTuneSteps('mupen64plus_next', undefined, 'crt/crt-geom')
+    const steps = getOpenSteps('mupen64plus_next', undefined, 'crt/crt-geom')
     assert.deepEqual(getTunedSettings(steps, 0), { coreOptions: {}, shaderOff: false })
     assert.deepEqual(getTunedSettings(steps, 2), {
       coreOptions: { 'mupen64plus-EnableCopyColorToRDRAM': 'Off', 'mupen64plus-EnableCopyDepthToRDRAM': 'Off' },
@@ -90,96 +130,18 @@ await describe('auto-tuning', async () => {
     assert.equal(judgePlay(summary({ fps: 60, loadAverage: 0.3 })), 'roomy')
   })
 
-  await it('steps down when slow, until there are no steps left or the player undid one', () => {
-    assert.equal(nextTuning({ level: 0 }, 'slow', { now, stepCount: 3 }).level, 1)
-    assert.equal(nextTuning({ level: 3 }, 'slow', { now, stepCount: 3 }).level, 3)
-    assert.equal(nextTuning({ held: true, level: 1 }, 'slow', { now, stepCount: 3 }).level, 1)
-    assert.equal(nextTuning({ level: 1 }, 'fine', { now, stepCount: 3 }).level, 1)
-  })
-
-  await it('tries a step up after a roomy run, and holds off a while when it fails', () => {
-    const roomy = nextTuning({ level: 2 }, 'roomy', { now, stepCount: 3 })
-    assert.equal(roomy.roomy, true)
-    const store: TuneStore = { enabled: true, games: { 'mupen64plus_next:a': roomy } }
-    const trying = getStartTuning(store, { core: 'mupen64plus_next', romId: 'a' }, now)
-    assert.deepEqual([trying.level, trying.probing], [1, true])
-    const failed = nextTuning(trying, 'slow', { now, stepCount: 3 })
-    assert.equal(failed.level, 2)
-    assert.equal(failed.ceilingUntil, now + ceilingFor)
-    const again = getStartTuning(
-      { enabled: true, games: { 'mupen64plus_next:a': { ...failed, roomy: true } } },
-      { core: 'mupen64plus_next', romId: 'a' },
-      now,
-    )
-    assert.equal(again.level, 2)
-  })
-
-  await it('starts a new game where most of its emulator’s games ended', () => {
-    const store: TuneStore = {
-      enabled: true,
-      games: { 'mupen64plus_next:a': { level: 3 }, 'mupen64plus_next:b': { level: 3 }, 'snes9x:c': { level: 0 } },
-    }
-    assert.equal(getStartTuning(store, { core: 'mupen64plus_next', romId: 'new' }, now).level, 3)
-    assert.equal(getStartTuning(store, { core: 'pcsx_rearmed', romId: 'new' }, now).level, 0)
-  })
-
-  await it('starts a new game where the device test found its emulator needs to be', () => {
-    const store: TuneStore = {
-      cores: { mupen64plus_next: { at: Date.UTC(2027, 0, 1), level: 1 } },
-      enabled: true,
-      games: { 'mupen64plus_next:a': { level: 3 } },
-    }
-    assert.equal(getStartTuning(store, { core: 'mupen64plus_next', romId: 'new' }, now).level, 1)
-    assert.equal(getStartTuning(store, { core: 'mupen64plus_next', romId: 'a' }, now).level, 3)
-  })
-
   await it("doesn't go by a result from before a console's test was changed", () => {
-    const store: TuneStore = {
-      cores: {
-        // The N64's test was made heavier on 2026-12-06: a result from before it says nothing of the test now
-        mupen64plus_next: { at: Date.UTC(2026, 11, 1), level: 0 },
-        pcsx_rearmed: { at: Date.UTC(2026, 11, 1), level: 1 },
-      },
-      enabled: true,
-      games: { 'mupen64plus_next:a': { level: 2 } },
+    const tests = {
+      // The N64's test was made heavier on 2026-12-06: a result from before it says nothing of the test now
+      mupen64plus_next: { at: Date.UTC(2026, 11, 1), recommended: [] },
+      pcsx_rearmed: { at: Date.UTC(2026, 11, 1), recommended: ['pcsx_rearmed_spu_reverb'] },
     }
-    assert.equal(getStartTuning(store, { core: 'mupen64plus_next', romId: 'new' }, now).level, 2)
-    assert.equal(getStartTuning(store, { core: 'pcsx_rearmed', romId: 'new' }, now).level, 1)
-  })
-})
-
-await describe('levels kept before a step was removed', async () => {
-  const kept = {
-    cores: { desmume: { at: 1, level: 2 }, desmume2015: { at: 1, level: 0 }, mgba: { at: 1, level: 1 } },
-    enabled: true,
-    games: {
-      'desmume:a': { level: 1, roomy: true },
-      'desmume:b': { held: true, level: 3 },
-      'desmume:d': { level: 0 },
-      'desmume2015:c': { level: 1 },
-      'mgba:e': { level: 1 },
-    },
-  }
-
-  await it("moves both DeSmuMEs' levels down one, as their first step, the resolution, is gone", () => {
-    const upgraded = upgradeTuneStore(kept)
-    assert.deepEqual(upgraded.games, {
-      'desmume:a': { level: 0, roomy: true },
-      'desmume:b': { held: true, level: 2 },
-      'desmume:d': { level: 0 },
-      'desmume2015:c': { level: 0 },
-      'mgba:e': { level: 1 },
-    })
-    assert.deepEqual(upgraded.cores, {
-      desmume: { at: 1, level: 1 },
-      desmume2015: { at: 1, level: 0 },
-      mgba: { at: 1, level: 1 },
-    })
-    assert.equal(upgraded.version, tuneStoreVersion)
-  })
-
-  await it('moves them only once', () => {
-    const once = upgradeTuneStore(kept)
-    assert.equal(upgradeTuneStore(once), once)
+    assert.equal(getTested(tests, 'mupen64plus_next'), undefined)
+    assert.deepEqual(getTested(tests, 'pcsx_rearmed')?.recommended, ['pcsx_rearmed_spu_reverb'])
+    assert.equal(getTested(tests, 'ppsspp'), undefined)
+    assert.equal(
+      getTested({ mupen64plus_next: { at: Date.UTC(2026, 11, 8), recommended: [] } }, 'mupen64plus_next')?.at,
+      Date.UTC(2026, 11, 8),
+    )
   })
 })

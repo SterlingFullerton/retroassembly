@@ -5,7 +5,6 @@ import { useFollowTouchControls } from '#@/pages/library/hooks/use-touch-control
 import { getKeyNameFromCode } from '#@/pages/library/utils/keyboard.ts'
 import { Gamepad } from '#@/utils/client/gamepad.ts'
 import { useGameOverlay } from '../hooks/use-game-overlay.ts'
-import { AutoTuneWatch } from './auto-tune-watch.ts'
 import { GameOverlayContent } from './game-overlay-content.tsx'
 import { GameOverlayController } from './game-overlay-controller.tsx'
 import { ClearPictureForGuests, PlayTogetherLifetime } from './game-overlay-play-together.tsx'
@@ -60,7 +59,6 @@ export function GameOverlay() {
     <>
       <PlayTogetherLifetime />
       <ClearPictureForGuests />
-      <AutoTuneWatch />
       <GameRotation />
       <HostSeatKeys />
       <SharedPauseHost />

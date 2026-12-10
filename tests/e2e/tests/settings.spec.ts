@@ -22,3 +22,35 @@ test('choose a theme and keep it across a reload', async ({ page, pages: { login
   await page.reload({ waitUntil: 'load' })
   await expect(page.locator('html')).toHaveClass(/\bdark\b/u)
 })
+
+// What a console's speed test found is kept in this browser, and so are the settings it recommends once applied
+test('apply the settings a speed test recommended', async ({ page, pages: { login }, user }) => {
+  await login.login(user)
+  await page.evaluate(() => {
+    localStorage.setItem(
+      'retroassembly-auto-tune',
+      JSON.stringify({ enabled: true, games: { 'genesis_plus_gx:a': { level: 2 } } }),
+    )
+    localStorage.setItem(
+      'retroassembly-speed-tests',
+      JSON.stringify({ genesis_plus_gx: { at: Date.now(), recommended: ['genesis_plus_gx_frameskip'] } }),
+    )
+  })
+  await page.goto('library/settings/consoles/genesis#performance', { waitUntil: 'load' })
+
+  const performance = page.locator('#performance')
+  await expect(performance.getByText('1 recommended')).toBeVisible()
+  await expect(performance.getByRole('listitem').filter({ hasText: 'Frame skipping' })).toContainText('Recommended')
+  // Nothing is lowered until the player applies it, and what auto-tuning kept is gone
+  expect(await page.evaluate(() => localStorage.getItem('retroassembly-device-settings'))).toBeNull()
+  expect(await page.evaluate(() => localStorage.getItem('retroassembly-auto-tune'))).toBeNull()
+
+  await performance.getByTestId('apply-recommended').click()
+  await expect(performance.getByText('1 step lower')).toBeVisible()
+  await expect(performance.getByText('Recommended', { exact: true })).toHaveCount(0)
+  const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('retroassembly-device-settings') ?? '{}'))
+  expect(kept.core.genesis_plus_gx).toEqual({ genesis_plus_gx_frameskip: 'auto' })
+
+  await performance.getByRole('button', { name: 'Use defaults' }).click()
+  await expect(performance.getByText('1 recommended')).toBeVisible()
+})

@@ -1,6 +1,6 @@
 import { SettingsSections } from '../settings-sections.tsx'
-import { AutoTuneSettings } from './auto-tune-settings.tsx'
 import { AutosaveSettings } from './autosave-settings.tsx'
+import { DeviceResetSettings } from './device-reset-settings.tsx'
 import { DeviceStorageSettings } from './device-storage-settings.tsx'
 import { PauseOnLeaveSettings } from './pause-on-leave-settings.tsx'
 import { PerfOverlaySettings } from './perf-overlay-settings.tsx'
@@ -14,8 +14,8 @@ export function PlayingSettings() {
       <AutosaveSettings />
       <PauseOnLeaveSettings />
       <ShaderSettings />
-      <AutoTuneSettings />
       <PerfOverlaySettings />
+      <DeviceResetSettings />
       <PlayTogetherSettings />
       <DeviceStorageSettings />
     </SettingsSections>
