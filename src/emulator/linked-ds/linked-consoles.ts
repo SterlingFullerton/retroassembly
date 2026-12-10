@@ -110,14 +110,14 @@ export function getHostModuleOptions(kind: LinkedKind) {
 // How long a friend being let go has for their console's last save to reach them
 const letGoWithin = 3000
 
-// The other consoles are on the page, in view, so the browser keeps them running at full speed, but aren't seen: each is
-// its friend's screen, and shown they'd cover the host's own
+// The other consoles are on the page, in view, so the browser keeps them running at full speed. Each is its friend's
+// screen: shown at native size, for watching what one is doing, but never given the pointer or the keyboard, as the
+// host's game is what's played here
 function makePreviews() {
   const container = document.createElement('div')
   container.dataset.linkedConsoles = ''
   container.setAttribute('aria-hidden', 'true')
-  container.style.cssText =
-    'position:fixed;right:12px;bottom:12px;z-index:5;display:flex;gap:8px;pointer-events:none;opacity:0'
+  container.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:5;display:flex;gap:8px;pointer-events:none'
   document.body.append(container)
   return container
 }
@@ -269,11 +269,11 @@ export function startLinkedConsoles({
     element.tabIndex = -1
     const { height, width } = kind.screen
     // The frame is the console's own size in device pixels, as the emulator draws as many pixels as its canvas covers and the
-    // friend is sent what it draws; it's shown at half the console's size
+    // friend is sent what it draws; it's shown at the console's own size, for watching it
     const pixelRatio = globalThis.devicePixelRatio || 1
-    element.style.cssText = `position:absolute;left:0;top:0;width:${width / pixelRatio}px;height:${height / pixelRatio}px;border:0;transform-origin:0 0;transform:scale(${pixelRatio / 2})`
+    element.style.cssText = `position:absolute;left:0;top:0;width:${width / pixelRatio}px;height:${height / pixelRatio}px;border:0;transform-origin:0 0;transform:scale(${pixelRatio})`
     const preview = document.createElement('div')
-    preview.style.cssText = `position:relative;overflow:hidden;width:${width / 2}px;height:${height / 2}px;border:1px solid #fff4;border-radius:6px;background:#000;box-sizing:content-box`
+    preview.style.cssText = `position:relative;overflow:hidden;width:${width}px;height:${height}px;border:1px solid #fff4;border-radius:6px;background:#000;box-sizing:content-box`
     preview.append(element)
     const started = new Promise<void>((resolve, reject) => {
       starting.set(id, { reject, resolve })
