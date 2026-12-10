@@ -6,12 +6,15 @@ function handleClickLogout() {
   location.assign('/logout')
 }
 
-export function LogoutDialog(props: Readonly<AlertDialog.RootProps>) {
+export function LogoutDialog({
+  onCloseAutoFocus,
+  ...props
+}: Readonly<AlertDialog.RootProps & Pick<AlertDialog.ContentProps, 'onCloseAutoFocus'>>) {
   const { t } = useTranslation()
 
   return (
     <AlertDialog.Root {...props}>
-      <AlertDialog.Content>
+      <AlertDialog.Content onCloseAutoFocus={onCloseAutoFocus}>
         <AlertDialog.Title className='flex items-center gap-2'>
           <span className='icon-[mdi--hand-wave]' />
           {t('dialog.logoutConfirmTitle', { title: metadata.title })}

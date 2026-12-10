@@ -58,7 +58,11 @@ function daysAgo(time: number) {
 }
 
 /** The games kept in this browser's storage, how much room they take, and a way to remove them */
-export function DeviceStorageDialog({ onOpenChange, ...props }: Readonly<Dialog.RootProps>) {
+export function DeviceStorageDialog({
+  onCloseAutoFocus,
+  onOpenChange,
+  ...props
+}: Readonly<Dialog.RootProps & Pick<Dialog.ContentProps, 'onCloseAutoFocus'>>) {
   const { i18n, t } = useTranslation()
   // Read each time it opens
   const { data, mutate } = useSWR(props.open ? 'device-storage' : null, loadStorage, { revalidateOnFocus: false })
@@ -98,7 +102,12 @@ export function DeviceStorageDialog({ onOpenChange, ...props }: Readonly<Dialog.
 
   return (
     <DialogRoot {...props} onOpenChange={onOpenChange}>
-      <Dialog.Content aria-describedby={undefined} className='device-storage-dialog' maxWidth='560px'>
+      <Dialog.Content
+        aria-describedby={undefined}
+        className='device-storage-dialog'
+        maxWidth='560px'
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         <Dialog.Title className='flex items-center gap-2'>
           <span className='icon-[mdi--harddisk]' />
           {t('storage.title')}

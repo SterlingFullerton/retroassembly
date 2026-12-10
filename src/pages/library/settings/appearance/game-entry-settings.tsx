@@ -3,6 +3,7 @@ import { clsx } from 'clsx'
 import { camelCase } from 'es-toolkit'
 import { useTranslation } from 'react-i18next'
 import { usePreference } from '#@/pages/library/hooks/use-preference.ts'
+import { chooseOnlyWhenPressed } from '#@/pages/library/utils/spatial-navigation.ts'
 import { SettingsTitle } from '../settings-title.tsx'
 
 export function GameEntrySettings() {
@@ -26,7 +27,7 @@ export function GameEntrySettings() {
                 value={preference.ui.libraryCoverSize}
               >
                 {['extra-small', 'small', 'medium', 'large', 'extra-large'].map((size) => (
-                  <RadioCards.Item key={size} value={size}>
+                  <RadioCards.Item key={size} onFocus={chooseOnlyWhenPressed} value={size}>
                     <div className='flex items-center justify-center gap-1 md:justify-start'>
                       <span
                         className={clsx(
