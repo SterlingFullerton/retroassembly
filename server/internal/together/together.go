@@ -24,6 +24,11 @@ const (
 	// How long the guest who found an invitation has it to themselves, to answer it: their browser answers within
 	// seconds. Only they are given the host's offer, which says where the host's device can be reached
 	reservation = time.Minute
+	// How long a game stays listed after its host last asked for the answer, with no request of theirs waiting. A host's
+	// browser asks again at once, or within seconds when asking failed; one that hasn't for longer has most likely gone,
+	// its page closed, and a guest who joined would never be answered. Its invitation still lasts, for a host who comes
+	// back (a phone that had the page in the background, say), but it isn't offered to anyone meanwhile
+	away = 10 * time.Second
 	// Far more than a household plays at once: a limit on what a signed-in user can make the server remember
 	maxInvitations = 100
 	// A browser's offer or answer is a few thousand characters
@@ -97,6 +102,9 @@ type waiting struct {
 	// Closed when the answer arrives
 	answered chan struct{}
 	expires  time.Time
+	// The host's requests for the answer now waiting, and when they last had one: what tells a host still there
+	asking    int
+	lastAsked time.Time
 }
 
 // Invitations is the invitations waiting for a guest, by code
@@ -162,11 +170,12 @@ func (i *Invitations) Open(hostID string, invitation Invitation) (string, error)
 	}
 	i.waiting[code] = &waiting{
 		Invitation: invitation, hostID: hostID, answered: make(chan struct{}), expires: i.now().Add(lifetime),
+		lastAsked: i.now(),
 	}
 	return code, nil
 }
 
-// List is the games anyone signed in may join, oldest first: those no guest has joined yet
+// List is the games anyone signed in may join, oldest first: those no guest has joined yet, whose host is still there
 func (i *Invitations) List() []Listing {
 	i.mu.Lock()
 	defer i.mu.Unlock()
@@ -177,7 +186,7 @@ func (i *Invitations) List() []Listing {
 	}
 	found := []dated{}
 	for code, each := range i.waiting {
-		if each.answer == "" {
+		if each.answer == "" && (each.asking > 0 || !i.now().After(each.lastAsked.Add(away))) {
 			found = append(found, dated{Listing{Code: code, Controls: each.Controls, Host: each.Host, HostAvatar: each.HostAvatar, Title: each.Title}, each.expires})
 		}
 	}
@@ -249,13 +258,19 @@ func (i *Invitations) WaitForAnswer(ctx context.Context, code, hostID string, wa
 	i.mu.Lock()
 	i.forget()
 	found := i.waiting[code]
-	if found != nil && found.hostID == hostID {
-		found.expires = i.now().Add(wait + lifetime)
-	}
-	i.mu.Unlock()
 	if found == nil || found.hostID != hostID {
+		i.mu.Unlock()
 		return "", Guest{}, ErrNotFound
 	}
+	found.expires = i.now().Add(wait + lifetime)
+	found.asking++
+	i.mu.Unlock()
+	defer func() {
+		i.mu.Lock()
+		found.asking--
+		found.lastAsked = i.now()
+		i.mu.Unlock()
+	}()
 	timer := time.NewTimer(wait)
 	defer timer.Stop()
 	select {
