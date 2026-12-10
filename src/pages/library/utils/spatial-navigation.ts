@@ -132,6 +132,30 @@ export function cancel() {
   } catch {}
 }
 
+/** What a controller pressed, as something open over the page may take it: the confirm button, or a direction */
+export type ControllerPress = 'confirm' | Direction
+type PressHandler = (press: ControllerPress) => boolean
+let pressHandler: PressHandler | undefined
+/**
+ * For something open with a use of its own for a controller's buttons, such as the media viewer, where left and right
+ * turn the slides and confirm plays the video. A controller sends no keys, so what's open can't take its presses as it
+ * takes the keyboard's. The handler says whether it took the press; one it didn't moves the focus, or presses what has it
+ */
+export function onControllerPress(handler: PressHandler) {
+  pressHandler = handler
+}
+export function offControllerPress() {
+  pressHandler = undefined
+}
+/** Whether what's open took the press itself */
+export function takeControllerPress(press: ControllerPress) {
+  try {
+    return pressHandler?.(press) ?? false
+  } catch {
+    return false
+  }
+}
+
 function inSidebar(element: unknown) {
   return element instanceof HTMLElement && Boolean(element.closest('aside'))
 }
