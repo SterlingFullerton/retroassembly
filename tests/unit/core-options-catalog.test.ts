@@ -30,6 +30,13 @@ await it("offers the screen layout for the DS's emulator by default, without the
   }
   // Every layout is shown by a name to read, not the emulator's own
   assert.deepEqual(Object.keys(layout.labels ?? {}).toSorted(), layout.options.toSorted())
+  // And drawn, each screen inside the drawing's 28 by 20
+  assert.deepEqual(Object.keys(layout.diagrams ?? {}).toSorted(), layout.options.toSorted())
+  for (const [value, screens] of Object.entries(layout.diagrams ?? {})) {
+    for (const { h, w, x, y } of screens) {
+      assert.ok(x >= 0 && y >= 0 && x + w <= 28 && y + h <= 20, `${value} is drawn outside its box`)
+    }
+  }
   // The pause menu's Rotate turns the picture: a turned layout as well would turn it twice
   assert.deepEqual(
     layout.options.filter((each) => each.startsWith('rotate')),
