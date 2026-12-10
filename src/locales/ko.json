@@ -239,6 +239,7 @@
   "error.failedToDownload.game": "게임을 다운로드하지 못했습니다.",
   "error.sharedLibraryReadOnly": "공유 라이브러리를 사용 중이므로 해당 내용을 수정할 수 없습니다.",
   "error.failedToUploadSave": "이 저장 파일을 업로드할 수 없습니다",
+  "error.saveNotRecognized": "이 파일은 이 게임의 에뮬레이터가 읽을 수 있는 저장 파일이 아닙니다",
   "error.failedToLoadEmulator": "에뮬레이터 로드에 실패했습니다.",
   "error.notFoundCode": "404",
   "error.pageNotFoundDescription": "요청한 페이지를 찾을 수 없습니다.",

@@ -240,6 +240,7 @@
   "error.failedToDownload.game": "Couldn't download the game.",
   "error.sharedLibraryReadOnly": "Your account can't change the library.",
   "error.failedToUploadSave": "Couldn't upload this save file",
+  "error.saveNotRecognized": "This file isn't a save this game's emulator can read",
   "error.failedToLoadEmulator": "Failed to load the emulator.",
   "error.notFoundCode": "404",
   "error.pageNotFoundDescription": "The requested page could not be found.",

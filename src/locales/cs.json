@@ -245,6 +245,7 @@
   "error.failedToDownload.game": "Hru se nepodařilo stáhnout.",
   "error.sharedLibraryReadOnly": "Používáte sdílenou knihovnu a nemůžete upravovat její obsah.",
   "error.failedToUploadSave": "Tento soubor s uloženou hrou se nepodařilo nahrát",
+  "error.saveNotRecognized": "Tento soubor není uložená hra, kterou emulátor této hry dokáže načíst",
   "error.failedToLoadEmulator": "Nepodařilo se načíst emulátor.",
   "error.notFoundCode": "404",
   "error.pageNotFoundDescription": "Požadovaná stránka nebyla nalezena.",

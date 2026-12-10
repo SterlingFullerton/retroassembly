@@ -239,6 +239,7 @@
   "error.failedToDownload.game": "无法下载游戏。",
   "error.sharedLibraryReadOnly": "你正在使用共享库，无法修改其内容。",
   "error.failedToUploadSave": "无法上传此存档文件",
+  "error.saveNotRecognized": "此文件不是该游戏的模拟器可读取的存档",
   "error.failedToLoadEmulator": "加载模拟器失败。",
   "error.notFoundCode": "404",
   "error.pageNotFoundDescription": "找不到请求的页面。",

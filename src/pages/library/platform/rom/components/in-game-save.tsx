@@ -9,6 +9,7 @@ import useSWRMutation from 'swr/mutation'
 import { client, parseResponse } from '#@/api/client.ts'
 import { resolveConsole } from '#@/consoles/registry.ts'
 import { getSoloSaveKind } from '#@/emulator/linked-ds/kinds.ts'
+import { convertUploadedSave, getDownloadExtension, getUploadExtensions } from '#@/emulator/save-formats.ts'
 import { DialogCloseButton } from '#@/pages/library/components/dialog-close-button.tsx'
 import { DialogRoot } from '#@/pages/library/components/dialog-root.tsx'
 import { useDate } from '#@/pages/library/hooks/use-date.ts'
@@ -21,12 +22,17 @@ import { getRomGoodcodes } from '#@/utils/client/library.ts'
 import { aimAtSnapshots } from './snapshots.tsx'
 import { useAgo } from './use-ago.ts'
 
-// Files a save from another emulator may come as: RetroArch's .srm, the common .sav, and DeSmuME's .dsv; or, for an
-// emulator that keeps its saves in a folder (PPSSPP's SAVEDATA), that folder as a zip
-const uploadExtensions = ['.srm', '.sav', '.dsv']
+// An emulator that keeps its saves in a folder (PPSSPP's SAVEDATA) is given that folder as a zip; any other, a save
+// file from another emulator (see emulator/save-formats.ts)
 const folderUploadExtensions = ['.zip']
 
 type Rom = Awaited<ReturnType<typeof loader>>['rom']
+
+/** A picked save file as the game's emulator reads it, or none when it isn't a save the emulator can use */
+async function readSaveFile(file: File, game: { core: string; platform: string }) {
+  const save = convertUploadedSave(new Uint8Array(await file.arrayBuffer()), game)
+  return save ? new File([save], file.name) : undefined
+}
 
 /** Picks a save file from another emulator and keeps it as the game's save; `done` runs once it's kept */
 function useGameSaveUpload(rom: Rom, done: () => Promise<unknown>) {
@@ -41,8 +47,12 @@ function useGameSaveUpload(rom: Rom, done: () => Promise<unknown>) {
   const saveFileType = shared?.type ?? ownType
 
   return useSWRMutation('game_saves/upload', async () => {
-    const file = await fileOpen({ extensions: saveFolder ? folderUploadExtensions : uploadExtensions })
-    if (!file.size) {
+    const picked = await fileOpen({
+      extensions: saveFolder ? folderUploadExtensions : getUploadExtensions(rom.platform),
+    })
+    const file = saveFolder ? picked : await readSaveFile(picked, { core, platform: rom.platform })
+    if (!file?.size) {
+      notify(t('error.saveNotRecognized'))
       return
     }
     try {
@@ -89,7 +99,7 @@ export function InGameSave() {
           <a
             aria-label={t('common.download')}
             title={t('common.download')}
-            download={`${name}.${gameSave.fileId.split('.').pop()}`}
+            download={`${name}.${getDownloadExtension(rom.platform, gameSave.fileId.split('.').pop() ?? '')}`}
             href={getFileUrl(gameSave.fileId)}
           >
             <span className='icon-[mdi--download] size-5' />
@@ -186,7 +196,7 @@ function InGameSaveDialog({ rom }: Readonly<{ rom: Rom }>) {
                 <IconButton asChild radius='full' variant='ghost'>
                   <a
                     aria-label={t('common.download')}
-                    download={`${name}.${version.fileId.split('.').pop()}`}
+                    download={`${name}.${getDownloadExtension(rom.platform, version.fileId.split('.').pop() ?? '')}`}
                     href={getFileUrl(version.fileId)}
                     title={t('common.download')}
                   >

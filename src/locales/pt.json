@@ -240,6 +240,7 @@
   "error.failedToDownload.game": "Não foi possível baixar o jogo.",
   "error.sharedLibraryReadOnly": "Você está usando uma biblioteca compartilhada e não pode modificar seu conteúdo.",
   "error.failedToUploadSave": "Não foi possível enviar este arquivo de salvamento",
+  "error.saveNotRecognized": "Este arquivo não é um salvamento que o emulador deste jogo consiga ler",
   "error.failedToLoadEmulator": "Falha ao carregar o emulador.",
   "error.notFoundCode": "404",
   "error.pageNotFoundDescription": "A página solicitada não pôde ser encontrada.",

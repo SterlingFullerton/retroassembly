@@ -248,6 +248,7 @@
   "error.failedToDownload.game": "Не удалось скачать игру.",
   "error.sharedLibraryReadOnly": "Вы используете общую библиотеку и не можете изменять её содержимое.",
   "error.failedToUploadSave": "Не удалось загрузить этот файл сохранения",
+  "error.saveNotRecognized": "Этот файл не является сохранением, которое может прочитать эмулятор этой игры",
   "error.failedToLoadEmulator": "Не удалось загрузить эмулятор.",
   "error.notFoundCode": "404",
   "error.pageNotFoundDescription": "Запрашиваемая страница не найдена.",
