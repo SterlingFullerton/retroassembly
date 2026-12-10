@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { byPlayer } from '#@/emulator/adapter.ts'
+import type { Nostalgist } from 'nostalgist'
+import { byPlayer, readGamepadsByPlayer } from '#@/emulator/adapter.ts'
 import { chooseController, getChosenController, pickPlayerOne } from '#@/utils/client/gamepad.ts'
 
 function pad(index: number, id: string, connected = true) {
@@ -50,5 +51,19 @@ await describe('player 1’s controller', async () => {
     chooseController(undefined)
     assert.deepEqual(byPlayer([null, b]), [null, b])
     assert.deepEqual(byPlayer(null), [])
+  })
+
+  await it('is read as player 1 by any game, not only those with on-screen controls or played together', () => {
+    const JSEvents: { lastGamepadState?: unknown } = {}
+    const emulator = { getEmscripten: () => ({ JSEvents }) } as unknown as Nostalgist
+    readGamepadsByPlayer(emulator)
+    const c = pad(2, 'Pad C')
+    chooseController(c)
+    // What the emulator stores from navigator.getGamepads() each frame, and then reads
+    JSEvents.lastGamepadState = [a, b, c]
+    assert.deepEqual(JSEvents.lastGamepadState, [c, b, a])
+    chooseController(undefined)
+    JSEvents.lastGamepadState = [a, b, c]
+    assert.deepEqual(JSEvents.lastGamepadState, [a, b, c])
   })
 })

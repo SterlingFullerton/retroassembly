@@ -621,6 +621,14 @@ function getAttachedGamepads(emulator: Nostalgist) {
   return attached
 }
 
+/**
+ * Has `emulator` read the real controllers by player (see byPlayer), so the one chosen as player 1 plays as player 1
+ * on any console, not only those given on-screen controls or played together, which read through here already
+ */
+export function readGamepadsByPlayer(emulator: Nostalgist) {
+  getAttachedGamepads(emulator)
+}
+
 // The emulator only starts reading a gamepad once it's told one is connected, and stops when told it's gone. A real
 // GamepadEvent can't carry an object that isn't a real gamepad, so a plain event with the same shape is sent; the
 // emulator only reads its gamepad
