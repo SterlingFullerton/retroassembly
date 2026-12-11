@@ -1,6 +1,6 @@
 import { Dialog, IconButton } from '@radix-ui/themes'
 import { DateTime } from 'luxon'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import useSWR from 'swr'
 import { client, parseResponse } from '#@/api/client.ts'
@@ -10,6 +10,7 @@ import { DialogCloseButton } from '#@/pages/library/components/dialog-close-butt
 import { DialogRoot } from '#@/pages/library/components/dialog-root.tsx'
 import { useAgo } from '#@/pages/library/platform/rom/components/use-ago.ts'
 import { getFileUrl } from '#@/pages/library/utils/file.ts'
+import { keepFocus } from './keep-focus.ts'
 import { nameOf } from './saved-game-name.ts'
 
 interface GameSnapshotsProps {
@@ -35,6 +36,10 @@ export function GameSnapshots({ game, onChanged, onClose, onCloseAutoFocus }: Re
   )
   const [asking, setAsking] = useState<string>()
   const [failed, setFailed] = useState(false)
+  const list = useRef<HTMLUListElement>(null)
+  // The button that asked to delete: the focus goes back to it when the question is backed out of
+  const asker = useRef<HTMLButtonElement>(null)
+  const askedAt = useRef(0)
   const name = game ? nameOf(game) : ''
 
   async function remove(id: string) {
@@ -46,6 +51,17 @@ export function GameSnapshots({ game, onChanged, onClose, onCloseAutoFocus }: Re
     }
     await mutate()
     await onChanged()
+    keepFocus(afterDelete)
+  }
+
+  // Where the deleted snapshot was, the next one takes the focus; after the last one, the one before it
+  function afterDelete() {
+    const left = [...(list.current?.children ?? [])]
+    const next = left[Math.min(askedAt.current, left.length - 1)]
+    return (
+      next?.querySelector<HTMLElement>('button') ??
+      list.current?.closest('[role=dialog]')?.querySelector<HTMLElement>('button')
+    )
   }
 
   return (
@@ -68,7 +84,7 @@ export function GameSnapshots({ game, onChanged, onClose, onCloseAutoFocus }: Re
             {t('error.deleteFailed')}
           </div>
         ) : null}
-        <ul className='grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4' data-testid='saves-snapshots'>
+        <ul className='grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4' data-testid='saves-snapshots' ref={list}>
           {snapshots?.map((snapshot) => {
             const taken = DateTime.fromJSDate(new Date(snapshot.createdAt))
             return (
@@ -101,7 +117,11 @@ export function GameSnapshots({ game, onChanged, onClose, onCloseAutoFocus }: Re
                     <IconButton
                       aria-label={t('common.delete')}
                       color='red'
-                      onClick={() => setAsking(snapshot.id)}
+                      onClick={(event) => {
+                        asker.current = event.currentTarget
+                        askedAt.current = Math.max(0, snapshots.indexOf(snapshot))
+                        setAsking(snapshot.id)
+                      }}
                       size='1'
                       title={t('common.delete')}
                       type='button'
@@ -117,6 +137,14 @@ export function GameSnapshots({ game, onChanged, onClose, onCloseAutoFocus }: Re
         </ul>
         <ConfirmDialog
           description={t('dialog.cannotBeBroughtBack')}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            if (asker.current?.isConnected) {
+              asker.current.focus()
+            } else {
+              keepFocus(afterDelete)
+            }
+          }}
           onConfirm={() => (asking ? remove(asking) : undefined)}
           onOpenChange={(open) => {
             if (!open) {
