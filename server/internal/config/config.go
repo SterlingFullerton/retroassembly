@@ -169,6 +169,9 @@ type Config struct {
 	// Whether anyone can create an account from the login page, not only the first (OPEN_SIGNUP)
 	OpenSignup bool
 	Port       int
+	// The most bytes of saves one file of a backup of all a player's saves holds: a larger backup is downloaded in
+	// parts, 0 for one file however large (SAVES_BACKUP_PART_GB, in GiB, 1 by default)
+	SavesBackupPart int64
 	// How many bytes of save states and game saves a player or contributor may keep, 0 for no limit (SAVES_QUOTA_GB, in
 	// GiB, 10 by default). Admins have none
 	SavesQuota int64
@@ -215,6 +218,15 @@ func trustedProxies(value string) []netip.Prefix {
 		proxies = append(proxies, prefix.Masked())
 	}
 	return proxies
+}
+
+// savesBackupPart reads SAVES_BACKUP_PART_GB, in GiB: 1 when unset or unreadable, and 0 (never split) only when set to 0
+func savesBackupPart(value string) int64 {
+	gigabytes := jsnum.Number(value)
+	if strings.TrimSpace(value) == "" || math.IsNaN(gigabytes) || math.IsInf(gigabytes, 0) || gigabytes < 0 {
+		gigabytes = 1
+	}
+	return int64(gigabytes * (1 << 30))
 }
 
 // savesQuota reads SAVES_QUOTA_GB, in GiB: 10 when unset or unreadable, and 0 (no limit) only when set to 0
@@ -389,6 +401,7 @@ func Load() Config {
 		NASGames:              NASGames{Key: Get("NAS_GAMES_KEY"), URL: strings.TrimSuffix(Get("NAS_GAMES_URL"), "/")},
 		OpenSignup:            Get("OPEN_SIGNUP") == "true",
 		Port:                  port,
+		SavesBackupPart:       savesBackupPart(Get("SAVES_BACKUP_PART_GB")),
 		SavesQuota:            savesQuota(Get("SAVES_QUOTA_GB")),
 		SignInAttempts:        signInAttempts(Get("SIGN_IN_ATTEMPTS")),
 		StorageHost:           Get("STORAGE_HOST"),

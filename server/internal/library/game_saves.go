@@ -113,6 +113,8 @@ type NewGameSave struct {
 	Rom      string
 	// How long ago the browser made the save: see NewState
 	SavedAgo time.Duration
+	// When the save was made, for one put back from a backup, in place of SavedAgo
+	SavedAt time.Time
 }
 
 var fileTypePattern = regexp.MustCompile(`^[a-z\d]{1,8}$`)
@@ -169,7 +171,7 @@ func CreateGameSave(ctx context.Context, scope Scope, input NewGameSave) (*GameS
 	if err := scope.Storage.Put(fileID, input.Content); err != nil {
 		return nil, err
 	}
-	now := db.Millis(savedTime(input.SavedAgo))
+	now := db.Millis(madeTime(input.SavedAt, input.SavedAgo))
 	saved, err := scanGameSave(scope.Database.QueryRowContext(ctx, `
 		INSERT INTO game_saves (client_id, core, file_id, id, platform, rom_id, sha1, size, user_id, created_at, status,
 			updated_at)

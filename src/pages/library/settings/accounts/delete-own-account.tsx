@@ -29,7 +29,7 @@ export function DeleteOwnAccount() {
   }
 
   return (
-    <div className='lg:max-w-xl'>
+    <div>
       <Button className='w-full!' color='red' onClick={() => setOpen(true)} type='button' variant='soft'>
         <span className='icon-[mdi--delete]' />
         {t('auth.deleteMyAccount')}

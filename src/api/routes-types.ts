@@ -24,6 +24,8 @@ import type {
   Preference,
   RomPageData,
   RomRow,
+  LibrarySaveBackupResult,
+  SaveBackupResult,
   SearchCounts,
   SearchPage,
   Session,
@@ -57,6 +59,14 @@ export interface ApiRoutes {
     ':romId': { $delete: Endpoint<{ param: { romId: string } }, null> }
     $post: Endpoint<{ json: { romId: string } }, Favorite>
     $url: UrlOf<{ param: { romId: string } }>
+  }
+  /** All the player's saves as one zip. Its GET is a link's address, but for asking whether there are any to back up */
+  saves_backup: {
+    $get: Endpoint<
+      { query: { check: '1'; states?: '0' } },
+      { backup: string; games: number; parts: { games: number; size: number }[] }
+    >
+    $post: Endpoint<{ form: { file: File } }, LibrarySaveBackupResult>
   }
   game_saves: {
     ':id': { restore: { $post: Endpoint<Id, GameSave> } }
@@ -192,6 +202,8 @@ export interface ApiRoutes {
         $post: Endpoint<Id & { form: { file: File } }, null | string>
       }
       launch_records: { $delete: Endpoint<Id, null> }
+      /** Its GET, the backup itself, is a link's address rather than a call */
+      saves_backup: { $post: Endpoint<Id & { form: { confirm?: string; file: File } }, SaveBackupResult> }
       states: { $get: Endpoint<Id & { query?: { type?: 'auto' | 'manual' } }, State[]> }
       thumbnail: {
         ':thumbnailId{.+}': { $delete: Endpoint<{ param: { id: string; thumbnailId: string } }, null | string> }

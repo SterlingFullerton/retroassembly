@@ -128,10 +128,14 @@ type NewState struct {
 	// How long ago the browser made the save, by its own clock: a save that waited to upload keeps the time it was
 	// made, rather than becoming the newest when it arrives
 	SavedAgo time.Duration
+	// When the save was made, for one put back from a backup, in place of SavedAgo
+	SavedAt time.Time
 	// The save and its picture, read as they're stored rather than held in memory
 	State     io.Reader
 	Thumbnail io.Reader
-	Type      string
+	// The picture's extension, for one a backup holds: it was made small when first kept, and is kept as it is
+	ThumbnailExtension string
+	Type               string
 }
 
 func findStateByClientID(ctx context.Context, scope Scope, clientID string) (*State, error) {
@@ -163,7 +167,10 @@ func CreateState(ctx context.Context, scope Scope, input NewState) (*State, erro
 	if err != nil {
 		return nil, err
 	}
-	thumbnail, extension := smallerThumbnail(thumbnail)
+	extension := input.ThumbnailExtension
+	if extension == "" {
+		thumbnail, extension = smallerThumbnail(thumbnail)
+	}
 	stateFileID, thumbnailFileID := path.Join(folder, id+".state"), path.Join(folder, id+extension)
 	if err := scope.Storage.Put(stateFileID, input.State); err != nil {
 		return nil, err
@@ -172,7 +179,7 @@ func CreateState(ctx context.Context, scope Scope, input NewState) (*State, erro
 		scope.Storage.Delete(stateFileID)
 		return nil, err
 	}
-	now := db.Millis(savedTime(input.SavedAgo))
+	now := db.Millis(madeTime(input.SavedAt, input.SavedAgo))
 	var coreOptions any
 	if len(input.CoreOptions) > 0 {
 		encoded, err := json.Marshal(input.CoreOptions)
@@ -267,6 +274,17 @@ func DeleteState(ctx context.Context, scope Scope, id string) error {
 		return failure.New(http.StatusNotFound, "State not found")
 	}
 	return nil
+}
+
+// madeTime is when a save was made: then, when that's known, or that long ago; never later than now
+func madeTime(at time.Time, ago time.Duration) time.Time {
+	if at.IsZero() {
+		return savedTime(ago)
+	}
+	if now := time.Now(); at.After(now) {
+		return now
+	}
+	return at
 }
 
 // savedTime is when a save made that long ago was made; never later than now
