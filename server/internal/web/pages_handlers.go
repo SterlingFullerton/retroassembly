@@ -182,10 +182,50 @@ func (s *Server) listQuery(r *http.Request) library.ListQuery {
 		page = 1
 	}
 	players, _ := strconv.Atoi(values.Get("players"))
+	filter := library.PlayersFilterFor(players)
+	filter.Genres, filter.Publishers = filterValues(values["genre"]), filterValues(values["publisher"])
 	return library.ListQuery{
 		Direction: direction, Favorite: values.Get("favorite") == "1", OrderBy: order, Page: page, Search: search,
-		Players: library.PlayersFilterFor(players, values.Get("together") == "1", s.platformPlayers),
+		Players: filter,
 	}
+}
+
+// The most genres or publishers a list's address may choose, and the longest one may be
+const (
+	maxFilterValues = 50
+	maxFilterValue  = 200
+)
+
+// filterValues is the genres or publishers a list's address chooses: each once, without the ones no game could have
+func filterValues(given []string) []string {
+	var values []string
+	seen := map[string]bool{}
+	for _, value := range given {
+		value = strings.TrimSpace(value)
+		if value == "" || len(value) > maxFilterValue || seen[value] || len(values) >= maxFilterValues {
+			continue
+		}
+		seen[value] = true
+		values = append(values, value)
+	}
+	return values
+}
+
+// listFacets is the genres and publishers of a list's games, for its filters: a console's with platform, the
+// favorites' with favorite=1, otherwise every shown console's
+func (s *Server) listFacets(w http.ResponseWriter, r *http.Request, scope library.Scope) {
+	platforms, err := s.platforms(r, scope)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	values := r.URL.Query()
+	facets, err := library.Facets(r.Context(), scope, platforms, values.Get("platform"), values.Get("favorite") == "1")
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, facets)
 }
 
 // letters is where each letter starts, for a list sorted by name on more than one page; nothing otherwise

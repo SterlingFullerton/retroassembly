@@ -16,6 +16,7 @@ import type {
   HistoryPageData,
   HomePageData,
   LibraryLayoutData,
+  ListFacets,
   LoginPageData,
   PickedRom,
   PlatformPageData,
@@ -46,7 +47,7 @@ interface NASState {
 
 /** A list's sort, order, page and search, as the page has them in its address */
 interface ListQuery {
-  query?: { direction?: string; favorite?: string; page?: string; q?: string; sort?: string }
+  query?: Record<string, string | string[]>
 }
 
 export interface ApiRoutes {
@@ -224,6 +225,7 @@ export interface ApiRoutes {
     search: {
       $get: Endpoint<{ query: { page?: string; page_size?: string; platform?: string; query: string } }, SearchPage>
     }
+    facets: { $get: Endpoint<{ query: { favorite?: string; platform?: string } }, ListFacets> }
     search_counts: { $get: Endpoint<{ query: { query: string } }, SearchCounts> }
   }
   states: {

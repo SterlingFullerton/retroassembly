@@ -59,8 +59,6 @@ type Server struct {
 	together *together.Invitations
 	// The consoles whose pages, settings and game pages are sent with cross-origin isolation headers
 	threadedConsoles map[string]bool
-	// How many controllers each console takes, for lists of what that many can play together
-	platformPlayers map[string]int
 	// The scan of the games folder on the server running, and the last one's report
 	scan libraryScan
 }
@@ -103,7 +101,7 @@ func New(c config.Config, database *sql.DB, authMode string, data shared.Data) (
 		nasGames:      nasgames.New(c.NASGames.URL, c.NASGames.Key),
 		oidc:          oidcProvider{client: oidcClient(c.OIDC.ExtraCertificates)},
 		platformNames: data.PlatformNames, preference: settings, signIns: newSignInLimit(c.SignInAttempts), together: together.New(),
-		threadedConsoles: threaded, platformPlayers: data.PlatformPlayers,
+		threadedConsoles: threaded,
 	}
 	server.nas.coreOptions = data.CoreOptions
 	if server.nasGames != nil {
@@ -318,6 +316,7 @@ func (s *Server) Handler() (http.Handler, error) {
 		"GET /api/v1/roms/on_this_day":   s.signedIn(s.onThisDayPicks),
 		"GET /api/v1/roms/play_together": s.signedIn(s.playTogetherPicks),
 		"GET /api/v1/roms/search":        s.signedIn(s.searchRoms),
+		"GET /api/v1/roms/facets":        s.signedIn(s.listFacets),
 		// The pages with lists of games
 		"GET /api/v1/pages/library":           s.signedIn(s.libraryLayoutData),
 		"GET /api/v1/pages/library/home":      s.signedIn(s.homePageData),

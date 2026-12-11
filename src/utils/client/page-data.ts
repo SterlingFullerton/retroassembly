@@ -19,9 +19,17 @@ export function getLoginUrl(request: Request) {
   return `${loginUrl.pathname}${loginUrl.search}`
 }
 
-/** The query of the page's own address, passed on for lists' sort, order, page and search */
+/** The query of the page's own address, passed on for lists' sort, order, page, search and filters */
 export function getPageQuery(request: Request) {
-  return Object.fromEntries(new URL(request.url).searchParams)
+  const params = new URL(request.url).searchParams
+  // A list's genres and publishers are there once for each one chosen
+  const query: Record<string, string | string[]> = Object.fromEntries(params)
+  for (const name of ['genre', 'publisher']) {
+    if (params.has(name)) {
+      query[name] = params.getAll(name)
+    }
+  }
+  return query
 }
 
 /** The options for a request made for this page, which is cancelled when the page is left before it loads */

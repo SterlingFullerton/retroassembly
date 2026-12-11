@@ -1,6 +1,7 @@
 package web
 
 import (
+	"fmt"
 	"net/http"
 	"net/url"
 	"slices"
@@ -288,8 +289,8 @@ func TestPagesAreWholeNumbers(t *testing.T) {
 	}
 }
 
-// A list for at least so many players has the games known to have that many, and, for playing together, only those on
-// a console with that many controllers: the NES has two, the N64 four. Searching keeps to them too
+// A list for at least so many players has the games known to have that many, on any console. Searching keeps to them
+// too
 func TestListsByPlayers(t *testing.T) {
 	api := newAPI(t)
 	admin := api.register(t, "admin")
@@ -319,14 +320,13 @@ func TestListsByPlayers(t *testing.T) {
 		return ids
 	}
 	for address, want := range map[string][]string{
-		"/api/v1/pages/library/roms":                             sorted(four.ID, two.ID, one.ID, unknown.ID, n64.ID),
-		"/api/v1/pages/library/roms?players=2":                   sorted(four.ID, two.ID, n64.ID),
-		"/api/v1/pages/library/roms?players=4":                   sorted(four.ID, n64.ID),
-		"/api/v1/pages/library/roms?players=4&together=1":        sorted(n64.ID),
-		"/api/v1/pages/library/roms?players=2&together=1":        sorted(four.ID, two.ID, n64.ID),
-		"/api/v1/pages/library/roms?players=4&q=game":            sorted(four.ID, n64.ID),
-		"/api/v1/pages/library/roms?players=4&together=1&q=game": sorted(n64.ID),
-		"/api/v1/pages/library/platform?platform=nes&players=3":  sorted(four.ID),
+		"/api/v1/pages/library/roms":           sorted(four.ID, two.ID, one.ID, unknown.ID, n64.ID),
+		"/api/v1/pages/library/roms?players=2": sorted(four.ID, two.ID, n64.ID),
+		"/api/v1/pages/library/roms?players=4": sorted(four.ID, n64.ID),
+		// An option old links may carry, which filters nothing now
+		"/api/v1/pages/library/roms?players=4&together=1":       sorted(four.ID, n64.ID),
+		"/api/v1/pages/library/roms?players=4&q=game":           sorted(four.ID, n64.ID),
+		"/api/v1/pages/library/platform?platform=nes&players=3": sorted(four.ID),
 		// Anything else is no filter
 		"/api/v1/pages/library/roms?players=9": sorted(four.ID, two.ID, one.ID, unknown.ID, n64.ID),
 	} {
@@ -334,4 +334,86 @@ func TestListsByPlayers(t *testing.T) {
 			t.Errorf("%s: %v, want %v", address, got, want)
 		}
 	}
+}
+
+func TestListsByGenreAndPublisher(t *testing.T) {
+	api := newAPI(t)
+	admin := api.register(t, "admin")
+	racer, both, puzzle, bare, n64 := admin.addGame("Game Racer.nes"), admin.addGame("Game Both.nes"),
+		admin.addGame("Game Puzzle.nes"), admin.addGame("Game Bare.nes"), admin.addGame("Game Party.nes")
+	for id, values := range map[string][2]string{
+		racer.ID: {"Racing", "Nintendo"}, both.ID: {"Action, Racing", "Capcom"}, puzzle.ID: {"Puzzle", "Nintendo"},
+		n64.ID: {"Action,Platform", ""},
+	} {
+		if _, err := api.database.Exec(`UPDATE roms SET game_genres = ?, game_publisher = ? WHERE id = ?`, values[0], values[1], id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := api.database.Exec(`UPDATE roms SET platform = 'n64' WHERE id = ?`, n64.ID); err != nil {
+		t.Fatal(err)
+	}
+	listed := func(address string) []string {
+		t.Helper()
+		var list gameList
+		admin.expectJSON(http.StatusOK, &list, admin.get(address))
+		if list.Pagination.Total != len(list.Roms) {
+			t.Fatalf("%s: total %d for %d games", address, list.Pagination.Total, len(list.Roms))
+		}
+		ids := gameIDs(list.Roms)
+		slices.Sort(ids)
+		return ids
+	}
+	sorted := func(ids ...string) []string {
+		slices.Sort(ids)
+		return ids
+	}
+	for address, want := range map[string][]string{
+		"/api/v1/pages/library/roms?genre=Racing": sorted(racer.ID, both.ID),
+		// One of several genres, whether or not a space follows the comma between them
+		"/api/v1/pages/library/roms?genre=Action":   sorted(both.ID, n64.ID),
+		"/api/v1/pages/library/roms?genre=Platform": sorted(n64.ID),
+		// Part of a genre's name isn't the genre
+		"/api/v1/pages/library/roms?genre=Rac": sorted(),
+		// Either of two genres
+		"/api/v1/pages/library/roms?genre=Puzzle&genre=Platform": sorted(puzzle.ID, n64.ID),
+		// The games without one
+		"/api/v1/pages/library/roms?genre=-":                      sorted(bare.ID),
+		"/api/v1/pages/library/roms?genre=-&genre=Puzzle":         sorted(bare.ID, puzzle.ID),
+		"/api/v1/pages/library/roms?publisher=Nintendo":           sorted(racer.ID, puzzle.ID),
+		"/api/v1/pages/library/roms?publisher=-":                  sorted(bare.ID, n64.ID),
+		"/api/v1/pages/library/roms?publisher=-&publisher=Capcom": sorted(bare.ID, n64.ID, both.ID),
+		// A genre and a publisher: both
+		"/api/v1/pages/library/roms?genre=Racing&publisher=Nintendo": sorted(racer.ID),
+		// With a search, and on a console's page
+		"/api/v1/pages/library/roms?genre=Racing&q=game":           sorted(racer.ID, both.ID),
+		"/api/v1/pages/library/platform?platform=nes&genre=Action": sorted(both.ID),
+	} {
+		if got := listed(address); !slices.Equal(got, want) {
+			t.Errorf("%s: %v, want %v", address, got, want)
+		}
+	}
+
+	// What a list's games have, each with how many: the most common first, the games without one last
+	var facets struct {
+		Genres, Publishers []struct {
+			Count int
+			Value string
+		}
+	}
+	said := func(address string) string {
+		t.Helper()
+		admin.expectJSON(http.StatusOK, &facets, admin.get(address))
+		return fmt.Sprint(facets.Genres, facets.Publishers)
+	}
+	if got, want := said("/api/v1/roms/facets"), "[{2 Action} {2 Racing} {1 Platform} {1 Puzzle} {1 -}] [{2 Nintendo} {1 Capcom} {2 -}]"; got != want {
+		t.Errorf("every game's: %s, want %s", got, want)
+	}
+	if got, want := said("/api/v1/roms/facets?platform=n64"), "[{1 Action} {1 Platform}] [{1 -}]"; got != want {
+		t.Errorf("a console's: %s, want %s", got, want)
+	}
+	admin.expect(http.StatusOK, admin.json(http.MethodPost, "/api/v1/favorites", map[string]string{"romId": puzzle.ID}))
+	if got, want := said("/api/v1/roms/facets?favorite=1"), "[{1 Puzzle}] [{1 Nintendo}]"; got != want {
+		t.Errorf("the favorites': %s, want %s", got, want)
+	}
+	api.browser(t).expect(http.StatusUnauthorized, api.browser(t).get("/api/v1/roms/facets"))
 }
