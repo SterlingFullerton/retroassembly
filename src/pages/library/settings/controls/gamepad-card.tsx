@@ -127,7 +127,7 @@ export function GamepadCard({
               {testing ? t('common.done') : t('gamepad.testButtons')}
             </Button>
             {testing ? (
-              <output className='flex flex-col text-sm text-(--accent-11)'>
+              <output className='flex min-h-10 flex-col text-sm text-(--accent-11)'>
                 {t('gamepad.testing')}
                 {inUse ? null : <TestCountdown onEnd={endTest} />}
               </output>
