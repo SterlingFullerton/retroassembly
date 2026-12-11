@@ -12,6 +12,9 @@ tests/e2e/fixtures/files
 # RetroArch emulators packed by scripts/retroarch-cores.ts
 /public/cores/
 
+# Where scripts/cores builds this fork's own emulators
+/.cores-build/
+
 # The game info database built by scripts/game-info.ts
 /game-info/
 .DS_Store
