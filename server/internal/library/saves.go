@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"sort"
+	"strings"
 	"time"
 
 	"retroassembly/server/internal/auth"
@@ -18,6 +19,8 @@ import (
 // they have of it, what those take on disk, and when the newest was made
 type SavedGame struct {
 	FileName string `json:"fileName"`
+	// The name the player gave the game, when they gave one: the browser names it from its file otherwise
+	GameTitle string `json:"gameTitle"`
 	// How many kept versions of the game's own save, over every emulator
 	GameSaves int    `json:"gameSaves"`
 	ID        string `json:"id"`
@@ -129,6 +132,10 @@ func ListSavedGames(ctx context.Context, scope Scope, quota int64) (*SavesOvervi
 			continue
 		}
 		game.FileName, game.Platform, game.Title = rom.FileName, rom.Platform, rom.Title
+		var given sql.NullString
+		if err := scope.Database.QueryRowContext(ctx, `SELECT game_title FROM roms WHERE id = ?`, id).Scan(&given); err == nil {
+			game.GameTitle = strings.TrimSpace(given.String)
+		}
 		game.InLibrary = status == db.StatusNormal
 		game.UpdatedAt = auth.JSTime(latest[id])
 		overview.Games = append(overview.Games, game)

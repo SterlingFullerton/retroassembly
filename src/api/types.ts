@@ -36,6 +36,8 @@ export interface SaveBackupResult {
 /** A game the player has saves of: see ListSavedGames in the Go server */
 export interface SavedGame {
   fileName: string
+  /** The name the player gave the game, or none */
+  gameTitle: string
   gameSaves: number
   id: string
   /** False for a game that was removed from the library: its saves are kept */

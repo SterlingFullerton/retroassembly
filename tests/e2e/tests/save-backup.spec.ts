@@ -70,7 +70,8 @@ test('download a backup of every save in the settings and restore it', async ({
   // A game's saves are downloaded on their own, and deleted once that's confirmed
   const downloadingOne = page.waitForEvent('download')
   await game.getByRole('link', { name: 'Download saves' }).click()
-  expect((await downloadingOne).suggestedFilename()).toMatch(/^babelblox saves \d{4}-\d{2}-\d{2}\.zip$/u)
+  const one = await downloadingOne
+  expect(one.suggestedFilename()).toMatch(/^babelblox saves \d{4}-\d{2}-\d{2}\.zip$/u)
   await game.getByRole('button', { name: 'Delete saves' }).click()
   const asking = page.getByRole('alertdialog')
   await expect(asking).toContainText('Delete your saves of babelblox?')
