@@ -579,6 +579,43 @@ a.pending:focus {
 }
 
 /*
+ * The filters panel scrolls when its filters don't fit. A scrollbar that stays in view says so where the browser
+ * draws one, and the lower edge fades while there's more below, which also says so on a phone
+ */
+.filters-scroll {
+  scrollbar-gutter: stable;
+}
+.filters-scroll::-webkit-scrollbar {
+  width: 8px;
+}
+.filters-scroll::-webkit-scrollbar-thumb {
+  border-radius: 4px;
+  background: var(--gray-a7);
+}
+.filters-scroll::-webkit-scrollbar-track {
+  background: var(--gray-a3);
+  border-radius: 4px;
+}
+.filters-fade {
+  position: sticky;
+  bottom: -4px;
+  flex: none;
+  height: 2.5rem;
+  margin-top: -2.5rem;
+  background: linear-gradient(
+    to top,
+    var(--color-panel-solid) 15%,
+    color-mix(in srgb, var(--color-panel-solid) 0%, transparent)
+  );
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s;
+}
+.filters-scroll[data-more-below] .filters-fade {
+  opacity: 1;
+}
+
+/*
  * The page goes fullscreen as a game starts loading (see use-emulator.ts). The browser pins a fullscreen element in
  * place, so without this the page couldn't be scrolled until the game was ready, and Start, with how far the download
  * has got, could be out of sight below. Once the game is on screen the page is kept still again (overflow-hidden)

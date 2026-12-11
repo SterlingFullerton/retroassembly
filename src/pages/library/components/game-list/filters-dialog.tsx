@@ -1,4 +1,5 @@
 import { Button, Dialog } from '@radix-ui/themes'
+import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { DialogCloseButton } from '../dialog-close-button.tsx'
@@ -19,6 +20,30 @@ export function FiltersDialog() {
   const { active, clearLink, filters, isFavoritesPage, linkWith, offersFacets, offersFavorite } = useListFilters()
   const { data: facets } = useListFacets({ enabled: offersFacets, favorite: isFavoritesPage })
 
+  // Whether there's more of the panel below what shows, which its lower edge then fades to say. Looked at again
+  // whenever it's scrolled, resized or its filters change, as choosing, searching and Show all change how long it is
+  const [scroller, setScroller] = useState<HTMLDivElement | null>(null)
+  const [hasMoreBelow, setHasMoreBelow] = useState(false)
+  const lookBelow = useCallback(() => {
+    if (scroller) {
+      setHasMoreBelow(scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight > 4)
+    }
+  }, [scroller])
+  useEffect(() => {
+    if (!scroller) {
+      return
+    }
+    // It's told once as it starts watching, which is the first look
+    const resized = new ResizeObserver(lookBelow)
+    resized.observe(scroller)
+    const changed = new MutationObserver(lookBelow)
+    changed.observe(scroller, { childList: true, subtree: true })
+    return () => {
+      resized.disconnect()
+      changed.disconnect()
+    }
+  }, [lookBelow, scroller])
+
   async function clear() {
     await navigate(clearLink, { preventScrollReset: true, replace: true })
   }
@@ -32,7 +57,12 @@ export function FiltersDialog() {
     >
       <Dialog.Title>{t('gameList.filters')}</Dialog.Title>
 
-      <div className='filters-scroll flex max-h-[60vh] flex-col gap-5 overflow-y-auto p-1'>
+      <div
+        className='filters-scroll flex max-h-[60vh] flex-col gap-5 overflow-y-auto p-1'
+        data-more-below={hasMoreBelow || undefined}
+        onScroll={lookBelow}
+        ref={setScroller}
+      >
         {offersFavorite ? (
           <FilterSection title={t('nav.favorites')}>
             <div className='flex flex-wrap gap-2'>
@@ -93,6 +123,7 @@ export function FiltersDialog() {
             </FilterSection>
           </>
         ) : null}
+        <div aria-hidden className='filters-fade' />
       </div>
 
       <div className='mt-4 flex items-center justify-between gap-2'>
