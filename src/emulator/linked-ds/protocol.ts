@@ -75,7 +75,7 @@ function call(module: object, name: string, ...args: number[]) {
 
 /**
  * The link of a console's emulator, melonDS DS or Gambatte built for the browser, by what its Emscripten module exports (see
- * retroassembly-custom-cores' readme): starting it as console `id` (0 the host), telling the host another console
+ * src/assets/cores/readme.md): starting it as console `id` (0 the host), telling the host another console
  * joined or left, and handing it a packet from another console
  */
 export function getNetpacket(module: object) {

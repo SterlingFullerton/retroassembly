@@ -23,7 +23,7 @@ export interface LinkedKind {
   coreOptions: Record<string, string>
   /**
    * Whether a console answers a packet the moment it arrives rather than at its next frame (see the bridge in
-   * retroassembly-custom-cores): a link cable's byte, which the console that sent it waits on
+   * src/assets/cores/readme.md): a link cable's byte, which the console that sent it waits on
    */
   eager: boolean
   /** The most consoles a game has, the host's among them */
