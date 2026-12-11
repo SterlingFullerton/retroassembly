@@ -39,14 +39,16 @@ Input paths, by console:
    binary and readable at native size. Gameplay footage is not.
 3. **Silent no-ops are the dominant failure mode.** Input APIs that return quietly on bad input (nostalgia's
    `pressDown` looks up `input_player1_<button>` in the live RetroArch config and does nothing if absent) need a
-   probe that can prove failure, not just the happy path. Post a diagnostic message *into the frame* and dump what
+   probe that can prove failure, not just the happy path. Post a diagnostic message _into the frame_ and dump what
    the failing call actually sees (`getKeyboardCode`, handler counts, config contents). Two rounds of in-frame
    probes found `codeA=undefined` after four sessions of guessing.
 4. **Same code path ≠ same behavior.** Host and guest run identical `pressDown` code in different environments
    (iframe, different live config files — RetroArch rewrites the config nostalgia wrote at launch). Test each
    console independently even when the code is shared.
-5. **Legibility is part of the harness.** Native-size console previews and per-console screenshots turned an
-   undiagnosable "input is broken" into a one-line root cause. A hidden 128×192 thumbnail would not have.
+5. **Legibility is part of the harness.** The app keeps a friend's console hidden on the host's page, so show it from
+   the script for the screenshots (`document.querySelector('[data-linked-consoles]').style.opacity = '1'`) and
+   screenshot each console on its own. Per-console screenshots turned an undiagnosable "input is broken" into a
+   one-line root cause.
 6. **Remove diagnostics when done.** TEMP DIAGNOSTIC blocks stay out of commits; verify with `tsc` and `git diff`
    that only intended changes remain.
 
