@@ -177,7 +177,7 @@ test('another controller is made player 1, and stays the choice while it is unpl
   await secondCard.getByRole('button', { name: 'Make player 1' }).focus()
   await press(page, 0, 1)
   await expect(secondCard.getByText('Player 1', { exact: true })).toBeVisible()
-  await expect(secondCard.getByText('This controller now works the menus.')).toBeVisible()
+  await expect(secondCard.getByText('This controller now controls the menus.')).toBeVisible()
   // The way back has the focus, and only the new player 1 moves it
   const back = firstCard.getByRole('button', { name: 'Make player 1' })
   await expect(back).toBeFocused()
@@ -185,7 +185,7 @@ test('another controller is made player 1, and stays the choice while it is unpl
   await expect(back).toBeFocused()
   await press(page, 1, 13)
   await expect(back).not.toBeFocused()
-  await expect(secondCard.getByText('This controller now works the menus.')).toBeHidden()
+  await expect(secondCard.getByText('This controller now controls the menus.')).toBeHidden()
 
   await page.evaluate(() => {
     const pads: { connected: boolean }[] = Reflect.get(globalThis, 'fakePads')
@@ -209,7 +209,7 @@ test("player 1's buttons are tested without working the menus, and the test ends
   const testButtons = page.getByRole('button', { name: 'Test buttons' })
   await testButtons.focus()
   await press(page, 0, 1)
-  const testing = page.getByText('Testing: the controller doesn’t work the menus.')
+  const testing = page.getByText('Testing. The menus are paused')
   await expect(testing).toBeVisible()
 
   // Back would leave the page, a direction would move, and Confirm would press what has the focus

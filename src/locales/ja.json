@@ -264,7 +264,7 @@
   "game.selectRoms": "ROMを選択",
   "gamepad.liveCheck": "各ボタンを押して、ここで光るか確認してください：",
   "gamepad.testButtons": "ボタンをテスト",
-  "gamepad.testing": "テスト中：コントローラーでメニューは操作されません。最後に押してから3秒後に終了します。",
+  "gamepad.testing": "テスト中。メニューは一時停止しているので、ボタンはここで光るだけです。最後に押してから3秒後に終了します。",
   "gamepad.playerOneHint": "プレイヤー1として遊び、メニューを操作します。ボタンを押すとどれか分かります。",
   "gamepad.chosenMissing": "選んだコントローラーが接続されていないため、最初のものを使っています。",
   "gamepad.playerOneBadge": "プレイヤー1",

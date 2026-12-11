@@ -264,7 +264,7 @@
   "game.selectRoms": "選擇 ROM",
   "gamepad.liveCheck": "依序按下每個按鈕，確認它在這裡亮起：",
   "gamepad.testButtons": "測試按鈕",
-  "gamepad.testing": "測試中：控制器不會操作選單。最後一次按下 3 秒後結束。",
+  "gamepad.testing": "測試中。選單已暫停，按鈕只會在這裡亮起。最後一次按下 3 秒後結束。",
   "gamepad.playerOneHint": "作為玩家 1 遊玩並操作選單。按下按鈕即可分辨是哪一個。",
   "gamepad.chosenMissing": "所選控制器未連接，因此使用第一個控制器。",
   "gamepad.playerOneBadge": "玩家 1",

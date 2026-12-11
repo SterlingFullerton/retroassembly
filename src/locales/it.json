@@ -265,7 +265,7 @@
   "game.selectRoms": "Seleziona ROM",
   "gamepad.liveCheck": "Premi ogni pulsante per verificare che si illumini qui:",
   "gamepad.testButtons": "Prova i pulsanti",
-  "gamepad.testing": "Prova: il controller non comanda i menu. Termina 3 secondi dopo l’ultima pressione.",
+  "gamepad.testing": "Prova. I menu sono in pausa, quindi i pulsanti si illuminano soltanto qui. Termina 3 secondi dopo l’ultima pressione.",
   "gamepad.playerOneHint": "Gioca come giocatore 1 e controlla i menu. Premi un pulsante per capire qual è quale.",
   "gamepad.chosenMissing": "Il controller scelto non è collegato, quindi viene usato il primo.",
   "gamepad.playerOneBadge": "Giocatore 1",

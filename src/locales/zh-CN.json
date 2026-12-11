@@ -264,7 +264,7 @@
   "game.selectRoms": "选择ROM",
   "gamepad.liveCheck": "依次按下每个按钮，确认它在这里亮起：",
   "gamepad.testButtons": "测试按钮",
-  "gamepad.testing": "测试中：手柄不会操作菜单。最后一次按下 3 秒后结束。",
+  "gamepad.testing": "测试中。菜单已暂停，按钮只会在这里亮起。最后一次按下 3 秒后结束。",
   "gamepad.playerOneHint": "作为玩家 1 游玩并操作菜单。按下按钮即可分辨是哪一个。",
   "gamepad.chosenMissing": "所选手柄未连接，因此使用第一个手柄。",
   "gamepad.playerOneBadge": "玩家 1",
