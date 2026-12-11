@@ -812,6 +812,6 @@
   "saves.download": "セーブデータをダウンロード",
   "saves.delete": "セーブデータを削除",
   "saves.deleteTitle": "{{game}} のセーブデータを削除しますか？",
-  "saves.deleteDescription": "このゲームのセーブとスナップショットを削除します。元に戻せません。",
+  "saves.deleteDescription": "このゲームのゲームセーブとスナップショットを削除します。元に戻せません。",
   "saves.deleteFailed": "セーブデータを削除できませんでした。もう一度お試しください。"
 }

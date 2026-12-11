@@ -855,6 +855,6 @@
   "saves.download": "Stáhnout uložené pozice",
   "saves.delete": "Smazat uložené pozice",
   "saves.deleteTitle": "Smazat vaše uložené pozice hry {{game}}?",
-  "saves.deleteDescription": "Smaže se její herní uložení i snímky. Nelze to vrátit zpět.",
+  "saves.deleteDescription": "Smažou se její uložené hry i snímky. Nelze to vrátit zpět.",
   "saves.deleteFailed": "Uložené pozice se nepodařilo smazat. Zkuste to znovu."
 }

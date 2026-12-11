@@ -72,6 +72,11 @@ test('download a backup of every save in the settings and restore it', async ({
   await game.getByRole('link', { name: 'Download saves' }).click()
   const one = await downloadingOne
   expect(one.suggestedFilename()).toMatch(/^babelblox saves \d{4}-\d{2}-\d{2}\.zip$/u)
+  // Backing out of the question keeps the saves, and the focus returns to the button that asked
+  await game.getByRole('button', { name: 'Delete saves' }).click()
+  await page.keyboard.press('Escape')
+  await expect(game.getByRole('button', { name: 'Delete saves' })).toBeFocused()
+  await expect(game).toHaveCount(1)
   await game.getByRole('button', { name: 'Delete saves' }).click()
   const asking = page.getByRole('alertdialog')
   await expect(asking).toContainText('Delete your saves of babelblox?')
