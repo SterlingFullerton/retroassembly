@@ -118,7 +118,7 @@ test('down on a console goes through every setting, not past them to a wide one'
   await expect(shader).toBeFocused()
 })
 
-test('the arrows pass the key boxes in the controls without changing a key', async ({
+test('the arrows reach the key rows in the controls without changing a key', async ({
   page,
   pages: { login },
   user,
@@ -129,10 +129,10 @@ test('the arrows pass the key boxes in the controls without changing a key', asy
   const keyboard = page.getByRole('radio', { name: 'Keyboard' })
   await expect(keyboard).toBeVisible()
   await keyboard.focus()
-  // A box keeps the next key pressed in it, so the arrows go past them; Tab still reaches them
-  for (let step = 0; step < 4; step += 1) {
+  // A row takes a key only once it's pressed, so the arrows walk down the rows as over any button
+  for (const row of ['Up', 'Down', 'Left', 'Right']) {
     await page.keyboard.press('ArrowDown')
-    await expect(page.locator('main input:focus')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: new RegExp(`^${row}:`, 'u') })).toBeFocused()
   }
   expect(await keyboardMapping(page)).toEqual(before)
 })
