@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { LibrarySaveBackupResult } from '#@/api/types.ts'
-import { combineRestored } from '#@/pages/library/settings/accounts/backup-parts.ts'
+import { combineRestored } from '#@/pages/library/settings/saves/backup-parts.ts'
 
 function restored(values: Partial<LibrarySaveBackupResult>): LibrarySaveBackupResult {
   return { games: 1, gameSaves: 1, notFound: 0, notFoundGames: [], states: 2, ...values }

@@ -27,6 +27,7 @@ import type {
   RomPageData,
   RomRow,
   LibrarySaveBackupResult,
+  SavesOverview,
   SaveBackupResult,
   SearchCounts,
   SearchPage,
@@ -70,6 +71,11 @@ export interface ApiRoutes {
     ':romId': { $delete: Endpoint<{ param: { romId: string } }, null> }
     $post: Endpoint<{ json: { romId: string } }, Favorite>
     $url: UrlOf<{ param: { romId: string } }>
+  }
+  /** The player's saves by game, and deleting all of a game's */
+  saves: {
+    ':rom': { $delete: Endpoint<{ param: { rom: string } }, { gameSaves: number; snapshots: number }> }
+    $get: Endpoint<NoInput, SavesOverview>
   }
   /** All the player's saves as one zip. Its GET is a link's address, but for asking whether there are any to back up */
   saves_backup: {

@@ -214,7 +214,6 @@
   "emulator.inGameSaveAccepts": "Accepts {{types}}",
   "emulator.earlierVersions": "Earlier versions",
   "emulator.inUse": "In use",
-  "emulator.backup": "Backups (In-game saves)",
   "emulator.backupNote": "Back up all your game saves stored on the server.",
   "emulator.downloadBackup": "Download backup",
   "emulator.prepareBackup": "Prepare backup",
@@ -814,5 +813,18 @@
   "libraryScan.skipped_one": "{{count}} file skipped",
   "libraryScan.skipped_other": "{{count}} files skipped",
   "libraryScan.missing_one": "{{count}} game's file is missing",
-  "libraryScan.missing_other": "{{count}} games' files are missing"
+  "libraryScan.missing_other": "{{count}} games' files are missing",
+  "settings.saves": "Saves",
+  "saves.used": "{{used}} used",
+  "saves.usedOf": "{{used}} of {{quota}} used",
+  "saves.none": "You have no saves yet.",
+  "saves.game": "Game",
+  "saves.lastSaved": "Last saved",
+  "saves.notInLibrary": "Not in the library",
+  "saves.download": "Download saves",
+  "saves.delete": "Delete saves",
+  "saves.deleteTitle": "Delete your saves of {{game}}?",
+  "saves.deleteDescription": "This deletes its game saves and snapshots. It can't be undone.",
+  "saves.deleteFailed": "Couldn't delete these saves. Try again.",
+  "saves.backup": "Back up all saves"
 }

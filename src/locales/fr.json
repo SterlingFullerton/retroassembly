@@ -214,7 +214,6 @@
   "emulator.inGameSaveAccepts": "Accepte {{types}}",
   "emulator.earlierVersions": "Versions précédentes",
   "emulator.inUse": "Utilisée",
-  "emulator.backup": "Sauvegardes de secours (sauvegardes de jeu)",
   "emulator.backupNote": "Sauvegardez toutes vos sauvegardes de jeu stockées sur le serveur.",
   "emulator.downloadBackup": "Télécharger la copie",
   "emulator.prepareBackup": "Préparer la sauvegarde",
@@ -814,5 +813,18 @@
   "libraryScan.skipped_one": "{{count}} fichier ignoré",
   "libraryScan.skipped_other": "{{count}} fichiers ignorés",
   "libraryScan.missing_one": "Fichier manquant pour {{count}} jeu",
-  "libraryScan.missing_other": "Fichiers manquants pour {{count}} jeux"
+  "libraryScan.missing_other": "Fichiers manquants pour {{count}} jeux",
+  "settings.saves": "Sauvegardes",
+  "saves.used": "{{used}} utilisés",
+  "saves.usedOf": "{{used}} utilisés sur {{quota}}",
+  "saves.none": "Vous n'avez pas encore de sauvegardes.",
+  "saves.game": "Jeu",
+  "saves.lastSaved": "Dernière sauvegarde",
+  "saves.notInLibrary": "Absent de la bibliothèque",
+  "saves.download": "Télécharger les sauvegardes",
+  "saves.delete": "Supprimer les sauvegardes",
+  "saves.deleteTitle": "Supprimer vos sauvegardes de {{game}} ?",
+  "saves.deleteDescription": "Ses sauvegardes de jeu et ses instantanés seront supprimés. Cette action est irréversible.",
+  "saves.deleteFailed": "Impossible de supprimer ces sauvegardes. Réessayez.",
+  "saves.backup": "Sauvegarder toutes les sauvegardes"
 }

@@ -214,7 +214,6 @@
   "emulator.inGameSaveAccepts": "Aceita {{types}}",
   "emulator.earlierVersions": "Versões anteriores",
   "emulator.inUse": "Em uso",
-  "emulator.backup": "Backups (jogos salvos)",
   "emulator.backupNote": "Faça backup de todos os seus saves armazenados no servidor.",
   "emulator.downloadBackup": "Baixar backup",
   "emulator.prepareBackup": "Preparar backup",
@@ -814,5 +813,18 @@
   "libraryScan.skipped_one": "{{count}} arquivo ignorado",
   "libraryScan.skipped_other": "{{count}} arquivos ignorados",
   "libraryScan.missing_one": "Falta o arquivo de {{count}} jogo",
-  "libraryScan.missing_other": "Faltam os arquivos de {{count}} jogos"
+  "libraryScan.missing_other": "Faltam os arquivos de {{count}} jogos",
+  "settings.saves": "Jogos salvos",
+  "saves.used": "{{used}} em uso",
+  "saves.usedOf": "{{used}} de {{quota}} em uso",
+  "saves.none": "Você ainda não tem jogos salvos.",
+  "saves.game": "Jogo",
+  "saves.lastSaved": "Último salvamento",
+  "saves.notInLibrary": "Não está na biblioteca",
+  "saves.download": "Baixar jogos salvos",
+  "saves.delete": "Excluir jogos salvos",
+  "saves.deleteTitle": "Excluir seus jogos salvos de {{game}}?",
+  "saves.deleteDescription": "Os saves do jogo e os instantâneos serão excluídos. Não é possível desfazer.",
+  "saves.deleteFailed": "Não foi possível excluir os jogos salvos. Tente novamente.",
+  "saves.backup": "Backup de todos os jogos salvos"
 }

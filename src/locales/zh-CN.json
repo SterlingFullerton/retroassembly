@@ -213,7 +213,6 @@
   "emulator.inGameSaveAccepts": "支持 {{types}}",
   "emulator.earlierVersions": "早期版本",
   "emulator.inUse": "使用中",
-  "emulator.backup": "备份（游戏存档）",
   "emulator.backupNote": "备份您存储在服务器上的所有游戏存档。",
   "emulator.downloadBackup": "下载备份",
   "emulator.prepareBackup": "准备备份",
@@ -801,5 +800,18 @@
   "libraryScan.added_other": "已添加 {{count}} 款游戏",
   "libraryScan.bioses_other": "已添加 {{count}} 个 BIOS 文件",
   "libraryScan.skipped_other": "已跳过 {{count}} 个文件",
-  "libraryScan.missing_other": "{{count}} 款游戏的文件缺失"
+  "libraryScan.missing_other": "{{count}} 款游戏的文件缺失",
+  "settings.saves": "存档",
+  "saves.used": "已用 {{used}}",
+  "saves.usedOf": "已用 {{used}}，共 {{quota}}",
+  "saves.none": "你还没有存档。",
+  "saves.game": "游戏",
+  "saves.lastSaved": "上次保存",
+  "saves.notInLibrary": "不在游戏库中",
+  "saves.download": "下载存档",
+  "saves.delete": "删除存档",
+  "saves.deleteTitle": "删除你在 {{game}} 的存档？",
+  "saves.deleteDescription": "将删除该游戏的游戏存档和快照，无法撤销。",
+  "saves.deleteFailed": "无法删除这些存档，请重试。",
+  "saves.backup": "备份全部存档"
 }

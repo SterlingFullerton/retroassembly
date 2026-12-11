@@ -219,7 +219,6 @@
   "emulator.inGameSaveAccepts": "Přijímá {{types}}",
   "emulator.earlierVersions": "Starší verze",
   "emulator.inUse": "Používá se",
-  "emulator.backup": "Zálohy (uložené hry)",
   "emulator.backupNote": "Zálohujte všechny své uložené hry ze serveru.",
   "emulator.downloadBackup": "Stáhnout zálohu",
   "emulator.prepareBackup": "Připravit zálohu",
@@ -844,5 +843,18 @@
   "libraryScan.missing_one": "Chybí soubor {{count}} hry",
   "libraryScan.missing_few": "Chybí soubory {{count}} her",
   "libraryScan.missing_many": "Chybí soubory {{count}} her",
-  "libraryScan.missing_other": "Chybí soubory {{count}} her"
+  "libraryScan.missing_other": "Chybí soubory {{count}} her",
+  "settings.saves": "Uložené pozice",
+  "saves.used": "Využito {{used}}",
+  "saves.usedOf": "Využito {{used}} z {{quota}}",
+  "saves.none": "Zatím nemáte žádné uložené pozice.",
+  "saves.game": "Hra",
+  "saves.lastSaved": "Naposledy uloženo",
+  "saves.notInLibrary": "Není v knihovně",
+  "saves.download": "Stáhnout uložené pozice",
+  "saves.delete": "Smazat uložené pozice",
+  "saves.deleteTitle": "Smazat vaše uložené pozice hry {{game}}?",
+  "saves.deleteDescription": "Smaže se její herní uložení i snímky. Nelze to vrátit zpět.",
+  "saves.deleteFailed": "Uložené pozice se nepodařilo smazat. Zkuste to znovu.",
+  "saves.backup": "Zálohovat všechny uložené pozice"
 }

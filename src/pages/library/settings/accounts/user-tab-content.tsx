@@ -14,7 +14,6 @@ import { AccountStatsSummary } from './account-stats-summary.tsx'
 import { DangerZone } from './danger-zone.tsx'
 import { DeleteOwnAccount } from './delete-own-account.tsx'
 import { DeviceAccounts } from './device-accounts.tsx'
-import { SaveBackupSettings } from './save-backup-settings.tsx'
 import { SignedInDevices } from './signed-in-devices.tsx'
 
 const { $patch } = client.auth.password
@@ -274,7 +273,6 @@ export function UserTabContent({
       ) : null}
       {showOwn && authMode === 'local' ? <DeviceAccounts /> : null}
       {showOwn ? <SignedInDevices /> : null}
-      {showOwn ? <SaveBackupSettings /> : null}
       {showOwn && canDeleteOwn ? (
         <DangerZone>
           <DeleteOwnAccount />

@@ -2,7 +2,7 @@ import { generatePath, useLocation, useParams } from 'react-router'
 import { usePermissions } from '#@/pages/library/hooks/use-permissions.ts'
 import { routes } from '#@/pages/routes.ts'
 
-export type SettingsSectionName = 'account' | 'appearance' | 'consoles' | 'controls' | 'playing' | 'server'
+export type SettingsSectionName = 'account' | 'appearance' | 'consoles' | 'controls' | 'playing' | 'saves' | 'server'
 
 interface SettingsSection {
   /** Only admins have it */
@@ -18,6 +18,7 @@ const sections: SettingsSection[] = [
   { iconClass: 'icon-[mdi--controller]', label: 'settings.controls', name: 'controls' },
   { iconClass: 'icon-[mdi--play-circle]', label: 'settings.playing', name: 'playing' },
   { iconClass: 'icon-[mdi--gamepad-classic]', label: 'nav.consoles', name: 'consoles' },
+  { iconClass: 'icon-[mdi--content-save]', label: 'settings.saves', name: 'saves' },
   { iconClass: 'icon-[mdi--account]', label: 'common.account', name: 'account' },
   // Everyone's accounts
   { adminOnly: true, iconClass: 'icon-[mdi--account-multiple]', label: 'common.accounts', name: 'server' },

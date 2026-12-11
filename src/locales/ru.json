@@ -222,7 +222,6 @@
   "emulator.inGameSaveAccepts": "Принимает {{types}}",
   "emulator.earlierVersions": "Предыдущие версии",
   "emulator.inUse": "Используется",
-  "emulator.backup": "Резервные копии (сохранения игр)",
   "emulator.backupNote": "Создайте резервную копию всех ваших сохранений, хранящихся на сервере.",
   "emulator.downloadBackup": "Скачать резервную копию",
   "emulator.prepareBackup": "Подготовить копию",
@@ -848,5 +847,18 @@
   "libraryScan.missing_one": "Нет файла у {{count}} игры",
   "libraryScan.missing_few": "Нет файлов у {{count}} игр",
   "libraryScan.missing_many": "Нет файлов у {{count}} игр",
-  "libraryScan.missing_other": "Нет файлов у {{count}} игры"
+  "libraryScan.missing_other": "Нет файлов у {{count}} игры",
+  "settings.saves": "Сохранения",
+  "saves.used": "Занято {{used}}",
+  "saves.usedOf": "Занято {{used}} из {{quota}}",
+  "saves.none": "У вас пока нет сохранений.",
+  "saves.game": "Игра",
+  "saves.lastSaved": "Последнее сохранение",
+  "saves.notInLibrary": "Нет в библиотеке",
+  "saves.download": "Скачать сохранения",
+  "saves.delete": "Удалить сохранения",
+  "saves.deleteTitle": "Удалить ваши сохранения игры {{game}}?",
+  "saves.deleteDescription": "Будут удалены её игровые сохранения и снимки. Это нельзя отменить.",
+  "saves.deleteFailed": "Не удалось удалить сохранения. Попробуйте ещё раз.",
+  "saves.backup": "Резервная копия всех сохранений"
 }

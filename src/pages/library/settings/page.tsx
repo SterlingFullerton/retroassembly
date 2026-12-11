@@ -16,6 +16,7 @@ import { ConsoleList } from './consoles/console-list.tsx'
 import { ConsoleSettings } from './consoles/console-settings.tsx'
 import { InputsSettings } from './controls/inputs-setting.tsx'
 import { PlayingSettings } from './playing/playing-settings.tsx'
+import { SavesSettings } from './saves/saves-settings.tsx'
 import { getSettingsPath, type SettingsSectionName, useSettingsOrigin, useSettingsSections } from './sections.ts'
 
 // What each section shows, and what sits beside its heading
@@ -25,6 +26,7 @@ const contents: Record<SettingsSectionName, { actions?: () => ReactNode; content
   consoles: { actions: ChooseConsoles, content: ConsoleList },
   controls: { content: InputsSettings },
   playing: { content: PlayingSettings },
+  saves: { content: SavesSettings },
   server: { actions: AddAccount, content: AccountsSettings },
 }
 
@@ -117,8 +119,9 @@ export default function SettingsPage() {
             {t('settings.saveFailed')}
           </div>
         ) : null}
-        {/* Not under the accounts, where a change is made with its own button and nothing is kept as it's typed */}
-        {saveFailed || (!console && (shown.name === 'account' || shown.name === 'server')) ? null : (
+        {/* Not under the accounts or the saves, where a change is made with its own button and nothing is kept as it's typed */}
+        {saveFailed ||
+        (!console && (shown.name === 'account' || shown.name === 'saves' || shown.name === 'server')) ? null : (
           <div className='mt-8 flex items-center gap-2 text-xs text-(--gray-11)'>
             <span className='icon-[mdi--content-save-check-outline] shrink-0' />
             {t('settings.immediateEffect')}

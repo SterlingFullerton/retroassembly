@@ -214,7 +214,6 @@
   "emulator.inGameSaveAccepts": "Akzeptiert {{types}}",
   "emulator.earlierVersions": "Frühere Versionen",
   "emulator.inUse": "In Verwendung",
-  "emulator.backup": "Sicherungen (Spielstände)",
   "emulator.backupNote": "Sichere alle deine auf dem Server gespeicherten Spielstände.",
   "emulator.downloadBackup": "Backup herunterladen",
   "emulator.prepareBackup": "Sicherung vorbereiten",
@@ -814,5 +813,18 @@
   "libraryScan.skipped_one": "{{count}} Datei übersprungen",
   "libraryScan.skipped_other": "{{count}} Dateien übersprungen",
   "libraryScan.missing_one": "Datei von {{count}} Spiel fehlt",
-  "libraryScan.missing_other": "Dateien von {{count}} Spielen fehlen"
+  "libraryScan.missing_other": "Dateien von {{count}} Spielen fehlen",
+  "settings.saves": "Spielstände",
+  "saves.used": "{{used}} belegt",
+  "saves.usedOf": "{{used}} von {{quota}} belegt",
+  "saves.none": "Du hast noch keine Spielstände.",
+  "saves.game": "Spiel",
+  "saves.lastSaved": "Zuletzt gespeichert",
+  "saves.notInLibrary": "Nicht in der Bibliothek",
+  "saves.download": "Spielstände herunterladen",
+  "saves.delete": "Spielstände löschen",
+  "saves.deleteTitle": "Deine Spielstände von {{game}} löschen?",
+  "saves.deleteDescription": "Dabei werden die Spielstände und Schnappschüsse dieses Spiels gelöscht. Das lässt sich nicht rückgängig machen.",
+  "saves.deleteFailed": "Die Spielstände konnten nicht gelöscht werden. Versuch es noch einmal.",
+  "saves.backup": "Alle Spielstände sichern"
 }

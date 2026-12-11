@@ -282,6 +282,8 @@ func (s *Server) Handler() (http.Handler, error) {
 		"GET /api/v1/game_saves":                               s.signedIn(s.listGameSaves),
 		"GET /api/v1/roms/{id}/saves_backup":                   s.signedIn(s.downloadSaveBackup),
 		"GET /api/v1/saves_backup":                             s.signedIn(s.downloadLibrarySaveBackup),
+		"GET /api/v1/saves":                                    s.signedIn(s.listSaves),
+		"DELETE /api/v1/saves/{rom}":                           s.signedIn(s.deleteSaves),
 		"PATCH /api/v1/roms/{id}":                              s.signedIn(s.updateRom),
 		"GET /api/v1/users":                                    s.signedIn(s.listAccounts),
 		"POST /api/v1/users":                                   s.signedIn(s.addAccount),

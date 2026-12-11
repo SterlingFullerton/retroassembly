@@ -214,7 +214,6 @@
   "emulator.inGameSaveAccepts": "Acepta {{types}}",
   "emulator.earlierVersions": "Versiones anteriores",
   "emulator.inUse": "En uso",
-  "emulator.backup": "Copias de seguridad (partidas guardadas)",
   "emulator.backupNote": "Haz una copia de todas tus partidas guardadas en el servidor.",
   "emulator.downloadBackup": "Descargar copia de seguridad",
   "emulator.prepareBackup": "Preparar copia",
@@ -814,5 +813,18 @@
   "libraryScan.skipped_one": "{{count}} archivo omitido",
   "libraryScan.skipped_other": "{{count}} archivos omitidos",
   "libraryScan.missing_one": "Falta el archivo de {{count}} juego",
-  "libraryScan.missing_other": "Faltan los archivos de {{count}} juegos"
+  "libraryScan.missing_other": "Faltan los archivos de {{count}} juegos",
+  "settings.saves": "Partidas guardadas",
+  "saves.used": "{{used}} en uso",
+  "saves.usedOf": "{{used}} de {{quota}} en uso",
+  "saves.none": "Aún no tienes partidas guardadas.",
+  "saves.game": "Juego",
+  "saves.lastSaved": "Último guardado",
+  "saves.notInLibrary": "No está en la biblioteca",
+  "saves.download": "Descargar partidas guardadas",
+  "saves.delete": "Eliminar partidas guardadas",
+  "saves.deleteTitle": "¿Eliminar tus partidas guardadas de {{game}}?",
+  "saves.deleteDescription": "Se eliminarán sus partidas guardadas y sus instantáneas. No se puede deshacer.",
+  "saves.deleteFailed": "No se pudieron eliminar las partidas guardadas. Inténtalo de nuevo.",
+  "saves.backup": "Copia de todas las partidas guardadas"
 }

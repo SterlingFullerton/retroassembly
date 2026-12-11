@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"retroassembly/server/internal/db"
 	"retroassembly/server/internal/failure"
 	"retroassembly/server/internal/files"
 )
@@ -92,35 +91,18 @@ var ErrSavesQuotaReached = failure.New(http.StatusInsufficientStorage, "Save sto
 //
 // Only what a player uploads from their browser is checked. A restored version of a save, and the save a game on the
 // server keeps, are never refused: they count towards the quota, as everything on disk does, but refusing them would
-// lose the player's progress
+// lose the player's progress.
+//
+// The saves of a game removed from the library count too: they're kept, and the player sees them in their settings
+// and can delete them there
 func CheckSavesQuota(ctx context.Context, scope *Scope, quota, size int64) error {
 	if quota <= 0 || scope.User.IsAdmin() {
 		return nil
 	}
-	if savesSize(scope.Storage, scope.User.ID, deletedGames(ctx, scope))+size > quota {
+	if savesSize(scope.Storage, scope.User.ID, nil)+size > quota {
 		return ErrSavesQuotaReached
 	}
 	return nil
-}
-
-// deletedGames are the ids of the library's deleted games. Their saves are kept, for the game being added again, but
-// no player can see or delete them, so they aren't held against anyone's quota. With the list not to be had, none is
-// left out: the quota is then only stricter than it need be
-func deletedGames(ctx context.Context, scope *Scope) map[string]bool {
-	deleted := map[string]bool{}
-	rows, err := scope.Database.QueryContext(ctx, `SELECT id FROM roms WHERE user_id = ? AND status = ?`,
-		scope.LibraryOwnerID, db.StatusDeleted)
-	if err != nil {
-		return deleted
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var id string
-		if rows.Scan(&id) == nil {
-			deleted[id] = true
-		}
-	}
-	return deleted
 }
 
 // savesSize is how many bytes an account's save states, their pictures and its game saves take on disk, but for those
