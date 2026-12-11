@@ -100,6 +100,11 @@ func GetStates(ctx context.Context, scope Scope, query StatesQuery) ([]*State, e
 	if _, err := FindRom(ctx, scope, query.Rom); err != nil {
 		return nil, err
 	}
+	return statesOf(ctx, scope, query)
+}
+
+// statesOf is the user's own saves for a game, newest first, whether or not the game is still in the library
+func statesOf(ctx context.Context, scope Scope, query StatesQuery) ([]*State, error) {
 	where := []string{"user_id = ?", "status = ?", "rom_id = ?"}
 	arguments := []any{scope.User.ID, db.StatusNormal, query.Rom}
 	if query.Type == "auto" || query.Type == "manual" {

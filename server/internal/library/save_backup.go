@@ -116,9 +116,10 @@ var unsafeInFileNames = strings.NewReplacer("/", "-", "\\", "-", ":", "-", "*", 
 	">", "-", "|", "-")
 
 // FindSaveBackup is the player's own saves of a game, to back up: its saves with every emulator, and its snapshots
-// unless they're left out. A game with none has nothing to back up
+// unless they're left out. A game with none has nothing to back up. A game removed from the library still has the
+// saves it had, and they're backed up the same
 func FindSaveBackup(ctx context.Context, scope Scope, romID string, withStates bool) (*SaveBackup, error) {
-	rom, err := FindRom(ctx, scope, romID)
+	rom, _, err := findKeptRom(ctx, scope, romID)
 	if err != nil {
 		return nil, err
 	}
@@ -127,7 +128,7 @@ func FindSaveBackup(ctx context.Context, scope Scope, romID string, withStates b
 		return nil, err
 	}
 	if withStates {
-		if backup.states, err = GetStates(ctx, scope, StatesQuery{Rom: rom.ID, Type: "any"}); err != nil {
+		if backup.states, err = statesOf(ctx, scope, StatesQuery{Rom: rom.ID, Type: "any"}); err != nil {
 			return nil, err
 		}
 	}

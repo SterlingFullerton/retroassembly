@@ -1,4 +1,4 @@
-import { Button, Flex, Switch, Text } from '@radix-ui/themes'
+import { Button, Switch } from '@radix-ui/themes'
 import { fileOpen } from 'browser-fs-access'
 import { Fragment, type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -59,13 +59,13 @@ function sum(values: number[]) {
 }
 
 /**
- * All the player's saves as one file, in their account's settings: every game's own save with every emulator, its
+ * All the player's saves as one file, under the list of them in the settings: every game's own save with every emulator, its
  * earlier versions, and the snapshots unless they're left out. The file is downloaded, and put back here: on this
  * server or another, for any account. Each game's saves go to the game with the same console and file name. Putting
  * one back replaces nothing: a game save becomes the one in use, above the one that was, and the snapshots the player
  * doesn't have are added
  */
-export function SaveBackupSettings() {
+export function SaveBackupSettings({ onRestored }: Readonly<{ onRestored?: () => unknown }>) {
   const { i18n, t } = useTranslation()
   const [withSnapshots, setWithSnapshots] = useState(true)
   // What the last download or restore came to, said under the buttons
@@ -123,6 +123,7 @@ export function SaveBackupSettings() {
       return
     }
     const result = combineRestored(results)
+    onRestored?.()
     const restored = result.gameSaves + result.states > 0
     const rows: SummaryRow[] = restored
       ? [
@@ -157,12 +158,6 @@ export function SaveBackupSettings() {
 
   return (
     <div className='flex flex-col gap-2 lg:max-w-xl' data-testid='save-backup'>
-      <Flex align='center' className='pt-4' gap='2'>
-        <span className='icon-[mdi--archive]' />
-        <Text size='3' weight='bold'>
-          {t('emulator.backup')}
-        </Text>
-      </Flex>
       <div className='text-xs text-(--gray-11)'>{t('emulator.backupNote')}</div>
       <label className='flex items-center justify-between gap-2 text-sm'>
         {t('emulator.backupSnapshots')}

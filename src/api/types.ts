@@ -33,6 +33,36 @@ export interface SaveBackupResult {
   otherGame: null | { fileName: string; platform: string; title: string }
   states: number
 }
+/** A game the player has saves of: see ListSavedGames in the Go server */
+export interface SavedGame {
+  /** The pictures of the game the server has, when it knows */
+  coverCandidates?: string[]
+  fileName: string
+  gameBoxartFileIds: string
+  /** The name the player gave the game, or none */
+  gameTitle: string
+  gameSaves: number
+  id: string
+  /** False for a game that was removed from the library: its saves are kept */
+  inLibrary: boolean
+  /** The automatic snapshots past the newest few, which a clean-up deletes, and what they take */
+  olderSnapshots: number
+  olderSnapshotsSize: number
+  platform: PlatformName
+  rawGameMetadata?: { libretro?: { name?: null | string; platform?: null | string } | null } | null
+  size: number
+  snapshots: number
+  title: string
+  updatedAt: string
+}
+
+/** The player's saves by game, what they take on disk, and what they may take: 0 for no limit */
+export interface SavesOverview {
+  games: SavedGame[]
+  quota: number
+  used: number
+}
+
 /** What a backup of all a player's saves put back: see RestoreLibrarySaveBackup in the Go server */
 export interface LibrarySaveBackupResult {
   /** For one of a backup's several files: what they share, which this was, counted from 1, and how many there are */
