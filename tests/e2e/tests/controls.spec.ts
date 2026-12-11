@@ -226,11 +226,11 @@ test("player 1's buttons are tested without working the menus, and the test ends
   await expect(testing).toBeVisible()
   await expect(page.getByText(/^Ends in/u)).toBeHidden()
   await hold(page, { button: 7, pad: 0, value: 0 })
-  await expect(page.getByText('Ends in 3…')).toBeVisible()
+  await expect(page.getByText('Ends in 10…')).toBeVisible()
   expect(await gamepadMappings(page)).toEqual({})
 
   // It ends a little after the last press, and the controller controls the menus again
-  await expect(testing).toBeHidden({ timeout: 6000 })
+  await expect(testing).toBeHidden({ timeout: 14_000 })
   await expect(testButtons).toBeFocused()
   await press(page, 0, 13)
   await expect(testButtons).not.toBeFocused()

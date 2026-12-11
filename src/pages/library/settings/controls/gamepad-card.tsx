@@ -17,7 +17,7 @@ import { usePadLevels } from './use-pad-levels.ts'
  * it runs the controller moves nothing and changes no button, and it ends by itself a few seconds after the last press,
  * counted down, as the controller has no button left to end it with
  */
-const testEndsAfter = 3
+const testEndsAfter = 10
 
 /** Counts the seconds down to the end of a test, from when the controller's last button is let go */
 function TestCountdown({ onEnd }: Readonly<{ onEnd: () => void }>) {
