@@ -264,6 +264,8 @@
   "game.selectedItems": "Sélectionné <1>{{count}}</1> {{items}}",
   "game.selectRoms": "Sélectionner les ROMs",
   "gamepad.liveCheck": "Appuyez sur chaque bouton pour vérifier qu’il s’allume ici :",
+  "gamepad.testButtons": "Tester les boutons",
+  "gamepad.testing": "Test : la manette ne contrôle pas les menus. Il se termine 3 secondes après le dernier appui.",
   "gamepad.playerOneHint": "Joue en tant que joueur 1 et pilote les menus. Appuyez sur un bouton pour savoir laquelle est laquelle.",
   "gamepad.chosenMissing": "Votre manette choisie n'est pas connectée, la première est donc utilisée.",
   "gamepad.playerOneBadge": "Joueur 1",

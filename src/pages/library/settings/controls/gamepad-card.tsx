@@ -1,6 +1,8 @@
 import { Badge, Button } from '@radix-ui/themes'
 import { clsx } from 'clsx'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useSpatialNavigationPaused } from '#@/pages/library/atoms.ts'
 import { isValveController } from '#@/pages/library/hooks/use-confirm-button-style.ts'
 import { GamepadMapping } from './gamepad-mapping.tsx'
 import { GamepadTest } from './gamepad-test.tsx'
@@ -9,8 +11,14 @@ import { usePadLevels } from './use-pad-levels.ts'
 
 /**
  * A connected controller. Player 1's holds its buttons, to test and to change; any other holds its buttons to test, lit
- * as they're pressed to tell it apart, and the way to make it player 1
+ * as they're pressed to tell it apart, and the way to make it player 1.
+ *
+ * Player 1's controller also works the menus, so a press to try Back would leave the page. Its test stops that: while
+ * it runs the controller moves nothing and changes no button, and it ends by itself a little after the last press, as
+ * the controller has no button left to end it with
  */
+const testEndsAfter = 3000
+
 export function GamepadCard({
   gamepad,
   handedOver = false,
@@ -28,6 +36,39 @@ export function GamepadCard({
 }>) {
   const { t } = useTranslation()
   const levels = usePadLevels(gamepad.index)
+  const [testing, setTesting] = useState(false)
+  const [, setSpatialNavigationPaused] = useSpatialNavigationPaused()
+  const inUse = levels.buttons.some((level) => level > 0.1) || levels.axes.some((axis) => Math.abs(axis) > 0.3)
+
+  useEffect(() => {
+    if (!testing) {
+      return
+    }
+    setSpatialNavigationPaused(true)
+    const abortController = new AbortController()
+    globalThis.addEventListener(
+      'keydown',
+      (event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          setTesting(false)
+        }
+      },
+      { capture: true, signal: abortController.signal },
+    )
+    return () => {
+      abortController.abort()
+      setSpatialNavigationPaused(false)
+    }
+  }, [testing, setSpatialNavigationPaused])
+
+  useEffect(() => {
+    if (!testing || inUse) {
+      return
+    }
+    const timer = setTimeout(() => setTesting(false), testEndsAfter)
+    return () => clearTimeout(timer)
+  }, [testing, inUse])
 
   return (
     <section
@@ -58,7 +99,20 @@ export function GamepadCard({
             {t('gamepad.liveCheck')}
             {shared ? ` ${t('gamepad.sameModelShares')}` : null}
           </p>
-          <GamepadMapping gamepad={gamepad} levels={levels} />
+          <div className='mb-3 flex flex-wrap items-center gap-x-3 gap-y-2'>
+            <Button
+              data-test-buttons=''
+              onClick={() => setTesting(!testing)}
+              size='1'
+              type='button'
+              variant={testing ? 'solid' : 'soft'}
+            >
+              <span className={testing ? 'icon-[mdi--check]' : 'icon-[mdi--gesture-tap-button]'} />
+              {testing ? t('common.done') : t('gamepad.testButtons')}
+            </Button>
+            {testing ? <output className='text-sm text-(--accent-11)'>{t('gamepad.testing')}</output> : null}
+          </div>
+          <GamepadMapping gamepad={gamepad} levels={levels} locked={testing} />
         </>
       ) : (
         <div className='mt-3'>

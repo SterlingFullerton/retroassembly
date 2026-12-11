@@ -194,3 +194,39 @@ test('another controller is made player 1, and stays the choice while it is unpl
   await page.getByRole('button', { name: 'Forget' }).click()
   await expect(page.getByText("Your chosen controller isn't connected")).toBeHidden()
 })
+
+test("player 1's buttons are tested without working the menus, and the test ends by itself", async ({
+  page,
+  pages: { login },
+  user,
+}) => {
+  await withControllers(page, [first])
+  await login.login(user)
+  await page.goto('/library/settings/controls')
+  const testButtons = page.getByRole('button', { name: 'Test buttons' })
+  await testButtons.focus()
+  await press(page, 0, 1)
+  const testing = page.getByText('Testing: the controller doesn’t work the menus.')
+  await expect(testing).toBeVisible()
+
+  // Back would leave the page, a direction would move, and Confirm would press what has the focus
+  await press(page, 0, 0)
+  await press(page, 0, 13)
+  await press(page, 0, 1)
+  await expect(page).toHaveURL(/settings\/controls/u)
+  await expect(testing).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Done' })).toBeFocused()
+  // A held button lights its place, and keeps the test going
+  await hold(page, { button: 7, pad: 0, value: 0.4 })
+  await expect(page.getByRole('button', { name: /^R2:/u })).toContainText('40%')
+  await page.waitForTimeout(3500)
+  await expect(testing).toBeVisible()
+  await hold(page, { button: 7, pad: 0, value: 0 })
+  expect(await gamepadMappings(page)).toEqual({})
+
+  // It ends a little after the last press, and the controller works the menus again
+  await expect(testing).toBeHidden({ timeout: 6000 })
+  await expect(testButtons).toBeFocused()
+  await press(page, 0, 13)
+  await expect(testButtons).not.toBeFocused()
+})

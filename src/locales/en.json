@@ -264,6 +264,8 @@
   "game.selectedItems": "Selected <1>{{count}}</1> {{items}}",
   "game.selectRoms": "Select ROMs",
   "gamepad.liveCheck": "Press each button to check it lights up here:",
+  "gamepad.testButtons": "Test buttons",
+  "gamepad.testing": "Testing: the controller doesn’t work the menus. It ends 3 seconds after the last press.",
   "gamepad.playerOneHint": "Plays as player 1 and works the menus. Press a button to find which is which.",
   "gamepad.chosenMissing": "Your chosen controller isn't connected, so the first one is used.",
   "gamepad.playerOneBadge": "Player 1",

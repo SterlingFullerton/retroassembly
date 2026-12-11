@@ -264,6 +264,8 @@
   "game.selectedItems": "Selecionado <1>{{count}}</1> {{items}}",
   "game.selectRoms": "Selecionar ROMs",
   "gamepad.liveCheck": "Pressione cada botão para verificar se ele acende aqui:",
+  "gamepad.testButtons": "Testar botões",
+  "gamepad.testing": "Teste: o comando não controla os menus. Termina 3 segundos após a última pressão.",
   "gamepad.playerOneHint": "Joga como jogador 1 e controla os menus. Prima um botão para saber qual é qual.",
   "gamepad.chosenMissing": "O comando escolhido não está ligado, por isso é usado o primeiro.",
   "gamepad.playerOneBadge": "Jogador 1",

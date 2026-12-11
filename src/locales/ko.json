@@ -263,6 +263,8 @@
   "game.selectedItems": "선택됨 <1>{{count}}</1> {{items}}",
   "game.selectRoms": "ROM 선택",
   "gamepad.liveCheck": "각 버튼을 눌러 여기에 불이 들어오는지 확인하세요:",
+  "gamepad.testButtons": "버튼 테스트",
+  "gamepad.testing": "테스트 중: 컨트롤러로 메뉴가 조작되지 않습니다. 마지막으로 누른 뒤 3초 후에 끝납니다.",
   "gamepad.playerOneHint": "플레이어 1로 플레이하고 메뉴를 조작합니다. 버튼을 눌러 어느 것인지 확인하세요.",
   "gamepad.chosenMissing": "선택한 컨트롤러가 연결되어 있지 않아 첫 번째 컨트롤러를 사용합니다.",
   "gamepad.playerOneBadge": "플레이어 1",

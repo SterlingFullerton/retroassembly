@@ -56,7 +56,16 @@ function settingOf(slot: PadSlot) {
  * lights while that button is held, filled by how far it's pressed, so the drawing is also the test that every button
  * reaches the app
  */
-export function GamepadMapping({ gamepad, levels }: Readonly<{ gamepad: Gamepad; levels: PadLevels }>) {
+export function GamepadMapping({
+  gamepad,
+  levels,
+  locked = false,
+}: Readonly<{
+  gamepad: Gamepad
+  levels: PadLevels
+  /** Being tested: its places light, and none is changed */
+  locked?: boolean
+}>) {
   const { t } = useTranslation()
   const { isLoading, update } = usePreference()
   const mapping = useGamepadMapping()
@@ -105,7 +114,11 @@ export function GamepadMapping({ gamepad, levels }: Readonly<{ gamepad: Gamepad;
         label: labelOf(slot),
         level: value === '' ? 0 : (levels.buttons[Number(value)] ?? 0),
         listening: listening === slot,
-        onPick: () => setListening(listening === slot ? undefined : slot),
+        onPick: () => {
+          if (!locked) {
+            setListening(listening === slot ? undefined : slot)
+          }
+        },
         plain: isPlainPlace(slot, value, standard),
         shown: getPadButtonName(value, standard),
       }
