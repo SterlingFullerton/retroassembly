@@ -23,7 +23,7 @@ test('download a backup of every save in the settings and restore it', async ({
   // With no saves yet, there's nothing to download, and the page says so
   await page.goto('library/settings/account', { waitUntil: 'load' })
   const backup = page.getByTestId('save-backup')
-  await backup.getByRole('button', { name: 'Prepare export' }).click()
+  await backup.getByRole('button', { name: 'Prepare backup' }).click()
   await expect(backup.getByText('You have no saves to back up yet.')).toBeVisible()
 
   await page.goBack()
@@ -35,7 +35,7 @@ test('download a backup of every save in the settings and restore it', async ({
 
   await page.goto('library/settings/account', { waitUntil: 'load' })
   // Preparing says what there is, and offers the file
-  await backup.getByRole('button', { name: 'Prepare export' }).click()
+  await backup.getByRole('button', { name: 'Prepare backup' }).click()
   await expect(backup.getByText('Ready to download. Games: 1.')).toBeVisible()
   const downloading = page.waitForEvent('download')
   await backup.getByRole('link', { name: /Download backup/u }).click()
@@ -56,5 +56,5 @@ test('download a backup of every save in the settings and restore it', async ({
   await backup.getByRole('button', { name: 'Restore backup' }).click()
   const again = await choosing
   await again.setFiles({ buffer: Buffer.from('not a zip'), mimeType: 'application/zip', name: 'other.zip' })
-  await expect(backup.getByText("This file isn't a backup of saves")).toBeVisible()
+  await expect(backup.getByText("This file isn't a saves backup")).toBeVisible()
 })

@@ -237,7 +237,7 @@ func writeBackupManifest(archive *zip.Writer, name string, manifest any) error {
 
 // ErrNotSaveBackup refuses a file that isn't a backup of a game's saves, or one whose files aren't what its manifest
 // says
-var ErrNotSaveBackup = failure.New(http.StatusBadRequest, "This file isn't a backup of saves")
+var ErrNotSaveBackup = failure.New(http.StatusBadRequest, "This file isn't a saves backup")
 
 var (
 	errBackupOtherConsole = failure.New(http.StatusBadRequest, "This backup is of a game for another console")
