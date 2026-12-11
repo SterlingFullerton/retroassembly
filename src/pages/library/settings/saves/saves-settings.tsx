@@ -1,5 +1,5 @@
 import { IconButton } from '@radix-ui/themes'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { generatePath, Link } from 'react-router'
 import useSWR from 'swr'
@@ -41,6 +41,8 @@ export function SavesSettings() {
   const { data, mutate } = useSWR(savesKey, () => parseResponse(client.saves.$get()))
   const [deleting, setDeleting] = useState<SavedGame>()
   const [failed, setFailed] = useState(false)
+  // The button that asked to delete: the focus goes back to it when the question is closed
+  const asker = useRef<HTMLButtonElement>(null)
 
   async function deleteSaves(game: SavedGame) {
     setFailed(false)
@@ -59,6 +61,11 @@ export function SavesSettings() {
     snapshots: t('emulator.backupStates'),
   }
   const used = data ? formatBytes(data.used, i18n.language) : ''
+
+  // Nothing is drawn until the saves are known: the first control the arrow keys find is then the list's
+  if (!data) {
+    return null
+  }
 
   return (
     <div className='flex flex-col gap-8'>
@@ -142,7 +149,10 @@ export function SavesSettings() {
                       <IconButton
                         aria-label={t('saves.delete')}
                         color='red'
-                        onClick={() => setDeleting(game)}
+                        onClick={(event) => {
+                          asker.current = event.currentTarget
+                          setDeleting(game)
+                        }}
                         title={t('saves.delete')}
                         type='button'
                         variant='soft'
@@ -174,6 +184,12 @@ export function SavesSettings() {
 
       <ConfirmDialog
         description={t('saves.deleteDescription')}
+        onCloseAutoFocus={(event) => {
+          if (asker.current?.isConnected) {
+            event.preventDefault()
+            asker.current.focus()
+          }
+        }}
         onConfirm={() => (deleting ? deleteSaves(deleting) : undefined)}
         onOpenChange={(open) => {
           if (!open) {
