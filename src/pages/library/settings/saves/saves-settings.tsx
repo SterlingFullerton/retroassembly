@@ -13,6 +13,7 @@ import { routes } from '#@/pages/routes.ts'
 import { formatBytes } from '#@/utils/client/format-bytes.ts'
 import { SettingsTitle } from '../settings-title.tsx'
 import { GameSnapshots } from './game-snapshots.tsx'
+import { keepFocus } from './keep-focus.ts'
 import { SaveBackupSettings } from './save-backup-settings.tsx'
 import { nameOf } from './saved-game-name.ts'
 
@@ -51,6 +52,16 @@ function Cover({ game }: Readonly<{ game: SavedGame }>) {
   )
 }
 
+/** Where the focus goes once the button that had it is gone: the same game's row if it's there, else the section */
+function inList(game?: SavedGame) {
+  const row = game ? document.querySelector(`[data-saves-row="${CSS.escape(game.id)}"]`) : null
+  return (
+    row?.querySelector<HTMLElement>('a[download]') ??
+    document.querySelector<HTMLElement>('[data-testid=saves-list] :is(a, button)') ??
+    document.querySelector<HTMLElement>('[data-testid=save-backup] button')
+  )
+}
+
 /** What's being asked about: all of a game's saves, a game's older snapshots, or every game's older snapshots */
 type Asking = { game: SavedGame; kind: 'older' | 'saves' } | { game?: undefined; kind: 'allOlder' }
 
@@ -68,6 +79,8 @@ export function SavesSettings() {
   const [managing, setManaging] = useState<SavedGame>()
   // The button that asked to delete: the focus goes back to it when the question is closed
   const asker = useRef<HTMLButtonElement>(null)
+  // The game the last question was about, for placing the focus once its button is gone
+  const askedGame = useRef<SavedGame>(undefined)
 
   async function deleteSaves(game: SavedGame) {
     setFailed(false)
@@ -77,6 +90,7 @@ export function SavesSettings() {
       setFailed(true)
     }
     await mutate()
+    keepFocus(() => inList(game))
   }
 
   async function deleteOlder(game?: SavedGame) {
@@ -87,9 +101,11 @@ export function SavesSettings() {
       setFailed(true)
     }
     await mutate()
+    keepFocus(() => inList(game))
   }
 
   function confirmed() {
+    askedGame.current = asking?.game
     if (asking?.kind === 'saves') {
       return deleteSaves(asking.game)
     }
@@ -176,7 +192,12 @@ export function SavesSettings() {
                   ? t(platformMap[game.platform].displayNameI18nKey)
                   : game.platform
                 return (
-                  <li className={`py-3 text-sm ${columns}`} data-testid='saves-game' key={game.id}>
+                  <li
+                    className={`py-3 text-sm ${columns}`}
+                    data-saves-row={game.id}
+                    data-testid='saves-game'
+                    key={game.id}
+                  >
                     <div className='flex min-w-0 items-center gap-3'>
                       <Cover game={game} />
                       <div className='min-w-0'>
@@ -308,9 +329,11 @@ export function SavesSettings() {
             : t('saves.deleteDescription')
         }
         onCloseAutoFocus={(event) => {
+          event.preventDefault()
           if (asker.current?.isConnected) {
-            event.preventDefault()
             asker.current.focus()
+          } else {
+            keepFocus(() => inList(askedGame.current))
           }
         }}
         onConfirm={confirmed}

@@ -98,6 +98,8 @@ test('download a backup of every save in the settings and restore it', async ({
   await expect(list.getByRole('button', { name: 'Delete older snapshots' })).toHaveCount(0)
   await expect(page.getByTestId('saves-delete-older')).toHaveCount(0)
   await expect(game).toHaveCount(1)
+  // The button that cleaned up is gone: the focus stays on the game's row, for a controller to carry on from
+  await expect(game.getByRole('link', { name: 'Download saves' })).toBeFocused()
 
   // A game's snapshots are managed one at a time: listed, and deleted once that's confirmed
   await game.getByRole('button', { name: 'Manage snapshots' }).click()
@@ -111,6 +113,8 @@ test('download a backup of every save in the settings and restore it', async ({
   await snapshots.first().getByRole('button', { name: 'Delete' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click()
   await expect(snapshots).toHaveCount(before - 1)
+  // The focus moves to the snapshot that took the deleted one's place
+  await expect(snapshots.first().getByRole('button', { name: 'Delete' })).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(managing).toHaveCount(0)
   await expect(game.getByRole('button', { name: 'Manage snapshots' })).toBeFocused()
