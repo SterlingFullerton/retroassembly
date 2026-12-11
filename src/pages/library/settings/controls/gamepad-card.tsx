@@ -1,6 +1,6 @@
 import { Badge, Button } from '@radix-ui/themes'
 import { clsx } from 'clsx'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSpatialNavigationPaused } from '#@/pages/library/atoms.ts'
 import { isValveController } from '#@/pages/library/hooks/use-confirm-button-style.ts'
@@ -14,10 +14,33 @@ import { usePadLevels } from './use-pad-levels.ts'
  * as they're pressed to tell it apart, and the way to make it player 1.
  *
  * Player 1's controller also works the menus, so a press to try Back would leave the page. Its test stops that: while
- * it runs the controller moves nothing and changes no button, and it ends by itself a little after the last press, as
- * the controller has no button left to end it with
+ * it runs the controller moves nothing and changes no button, and it ends by itself a few seconds after the last press,
+ * counted down, as the controller has no button left to end it with
  */
-const testEndsAfter = 3000
+const testEndsAfter = 3
+
+/** Counts the seconds down to the end of a test, from when the controller's last button is let go */
+function TestCountdown({ onEnd }: Readonly<{ onEnd: () => void }>) {
+  const { t } = useTranslation()
+  const [left, setLeft] = useState(testEndsAfter)
+
+  useEffect(() => {
+    const timer = setInterval(() => setLeft((seconds) => seconds - 1), 1000)
+    return () => clearInterval(timer)
+  }, [])
+
+  useEffect(() => {
+    if (left <= 0) {
+      onEnd()
+    }
+  }, [left, onEnd])
+
+  return (
+    <span className='text-sm text-(--gray-11) tabular-nums'>
+      {t('gamepad.testEndsIn', { count: Math.max(left, 1) })}
+    </span>
+  )
+}
 
 export function GamepadCard({
   gamepad,
@@ -38,6 +61,7 @@ export function GamepadCard({
   const levels = usePadLevels(gamepad.index)
   const [testing, setTesting] = useState(false)
   const [, setSpatialNavigationPaused] = useSpatialNavigationPaused()
+  const endTest = useCallback(() => setTesting(false), [])
   const inUse = levels.buttons.some((level) => level > 0.1) || levels.axes.some((axis) => Math.abs(axis) > 0.3)
 
   useEffect(() => {
@@ -61,14 +85,6 @@ export function GamepadCard({
       setSpatialNavigationPaused(false)
     }
   }, [testing, setSpatialNavigationPaused])
-
-  useEffect(() => {
-    if (!testing || inUse) {
-      return
-    }
-    const timer = setTimeout(() => setTesting(false), testEndsAfter)
-    return () => clearTimeout(timer)
-  }, [testing, inUse])
 
   return (
     <section
@@ -110,7 +126,12 @@ export function GamepadCard({
               <span className={testing ? 'icon-[mdi--check]' : 'icon-[mdi--gesture-tap-button]'} />
               {testing ? t('common.done') : t('gamepad.testButtons')}
             </Button>
-            {testing ? <output className='text-sm text-(--accent-11)'>{t('gamepad.testing')}</output> : null}
+            {testing ? (
+              <output className='flex flex-col text-sm text-(--accent-11)'>
+                {t('gamepad.testing')}
+                {inUse ? null : <TestCountdown onEnd={endTest} />}
+              </output>
+            ) : null}
           </div>
           <GamepadMapping gamepad={gamepad} levels={levels} locked={testing} />
         </>

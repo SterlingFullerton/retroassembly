@@ -209,7 +209,7 @@ test("player 1's buttons are tested without working the menus, and the test ends
   const testButtons = page.getByRole('button', { name: 'Test buttons' })
   await testButtons.focus()
   await press(page, 0, 1)
-  const testing = page.getByText('Testing. The menus are paused')
+  const testing = page.getByText('Menu control is disabled while testing.')
   await expect(testing).toBeVisible()
 
   // Back would leave the page, a direction would move, and Confirm would press what has the focus
@@ -224,10 +224,12 @@ test("player 1's buttons are tested without working the menus, and the test ends
   await expect(page.getByRole('button', { name: /^R2:/u })).toContainText('40%')
   await page.waitForTimeout(3500)
   await expect(testing).toBeVisible()
+  await expect(page.getByText(/^Ends in/u)).toBeHidden()
   await hold(page, { button: 7, pad: 0, value: 0 })
+  await expect(page.getByText('Ends in 3…')).toBeVisible()
   expect(await gamepadMappings(page)).toEqual({})
 
-  // It ends a little after the last press, and the controller works the menus again
+  // It ends a little after the last press, and the controller controls the menus again
   await expect(testing).toBeHidden({ timeout: 6000 })
   await expect(testButtons).toBeFocused()
   await press(page, 0, 13)
