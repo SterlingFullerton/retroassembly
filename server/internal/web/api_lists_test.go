@@ -289,8 +289,8 @@ func TestPagesAreWholeNumbers(t *testing.T) {
 	}
 }
 
-// A list for at least so many players has the games known to have that many, and, for playing together, only those on
-// a console with that many controllers: the NES has two, the N64 four. Searching keeps to them too
+// A list for at least so many players has the games known to have that many, on any console. Searching keeps to them
+// too
 func TestListsByPlayers(t *testing.T) {
 	api := newAPI(t)
 	admin := api.register(t, "admin")
@@ -320,14 +320,13 @@ func TestListsByPlayers(t *testing.T) {
 		return ids
 	}
 	for address, want := range map[string][]string{
-		"/api/v1/pages/library/roms":                             sorted(four.ID, two.ID, one.ID, unknown.ID, n64.ID),
-		"/api/v1/pages/library/roms?players=2":                   sorted(four.ID, two.ID, n64.ID),
-		"/api/v1/pages/library/roms?players=4":                   sorted(four.ID, n64.ID),
-		"/api/v1/pages/library/roms?players=4&together=1":        sorted(n64.ID),
-		"/api/v1/pages/library/roms?players=2&together=1":        sorted(four.ID, two.ID, n64.ID),
-		"/api/v1/pages/library/roms?players=4&q=game":            sorted(four.ID, n64.ID),
-		"/api/v1/pages/library/roms?players=4&together=1&q=game": sorted(n64.ID),
-		"/api/v1/pages/library/platform?platform=nes&players=3":  sorted(four.ID),
+		"/api/v1/pages/library/roms":           sorted(four.ID, two.ID, one.ID, unknown.ID, n64.ID),
+		"/api/v1/pages/library/roms?players=2": sorted(four.ID, two.ID, n64.ID),
+		"/api/v1/pages/library/roms?players=4": sorted(four.ID, n64.ID),
+		// An option old links may carry, which filters nothing now
+		"/api/v1/pages/library/roms?players=4&together=1":       sorted(four.ID, n64.ID),
+		"/api/v1/pages/library/roms?players=4&q=game":           sorted(four.ID, n64.ID),
+		"/api/v1/pages/library/platform?platform=nes&players=3": sorted(four.ID),
 		// Anything else is no filter
 		"/api/v1/pages/library/roms?players=9": sorted(four.ID, two.ID, one.ID, unknown.ID, n64.ID),
 	} {

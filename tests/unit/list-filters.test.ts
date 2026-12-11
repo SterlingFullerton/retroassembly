@@ -9,21 +9,20 @@ import {
   withQuery,
 } from '#@/pages/library/components/game-list/list-filters.ts'
 
-const none = { favorite: false, genres: [], players: '', publishers: [], together: false }
+const none = { favorite: false, genres: [], players: '', publishers: [] }
 
 await describe('a game list’s filters in its address', async () => {
   await it('reads the filters that are on', () => {
-    assert.deepEqual(readListFilters('?favorite=1&players=3&together=1&genre=Racing&genre=Puzzle&publisher=-'), {
+    assert.deepEqual(readListFilters('?favorite=1&players=3&genre=Racing&genre=Puzzle&publisher=-'), {
       favorite: true,
       genres: ['Racing', 'Puzzle'],
       players: '3',
       publishers: ['-'],
-      together: true,
     })
     assert.deepEqual(readListFilters(''), none)
   })
 
-  await it('takes players it doesn’t offer as any, and together as off without players', () => {
+  await it('takes players it doesn’t offer as any', () => {
     assert.deepEqual(readListFilters('?players=9&together=1'), none)
   })
 
@@ -33,9 +32,8 @@ await describe('a game list’s filters in its address', async () => {
     assert.equal(changeListFilters(search, { favorite: false }), 'q=mario&sort=name&direction=desc')
   })
 
-  await it('drops together with the players it counts against', () => {
-    assert.equal(changeListFilters('?players=2&together=1', { players: '' }), '')
-    assert.equal(changeListFilters('?players=2', { together: true }), 'players=2&together=1')
+  await it('drops an option that old links carry and that filters nothing now', () => {
+    assert.equal(changeListFilters('?players=2&together=1', { favorite: true }), 'players=2&favorite=1')
   })
 
   await it('clears every filter and keeps the sort and the search', () => {

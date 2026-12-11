@@ -182,7 +182,7 @@ func (s *Server) listQuery(r *http.Request) library.ListQuery {
 		page = 1
 	}
 	players, _ := strconv.Atoi(values.Get("players"))
-	filter := library.PlayersFilterFor(players, values.Get("together") == "1", s.platformPlayers)
+	filter := library.PlayersFilterFor(players)
 	filter.Genres, filter.Publishers = filterValues(values["genre"]), filterValues(values["publisher"])
 	return library.ListQuery{
 		Direction: direction, Favorite: values.Get("favorite") == "1", OrderBy: order, Page: page, Search: search,

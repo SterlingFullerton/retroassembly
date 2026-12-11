@@ -1,5 +1,5 @@
 // A game list's filters, as its address keeps them beside the sort and the search: `favorite=1`, `players=2` (3 or 4),
-// `together=1`, and a `genre` and a `publisher` for each one chosen. Changing one goes back to the list's first page
+// and a `genre` and a `publisher` for each one chosen. Changing one goes back to the list's first page
 
 /** Among a list's genres or publishers, the games without one */
 export const unknownValue = '-'
@@ -11,8 +11,6 @@ export interface ListFilters {
   favorite: boolean
   /** At least this many players; '' for any */
   players: PlayersChoice
-  /** Only what that many can play together here. It narrows nothing without `players`, so it's off without it */
-  together: boolean
   /** Games of any of these genres; none for every genre */
   genres: string[]
   /** Games from any of these publishers; none for every publisher */
@@ -43,7 +41,6 @@ export function readListFilters(search: string | URLSearchParams): ListFilters {
     genres: chosen(params, 'genre'),
     players,
     publishers: chosen(params, 'publisher'),
-    together: Boolean(players) && params.get('together') === '1',
   }
 }
 
@@ -66,7 +63,8 @@ export function changeListFilters(search: string | URLSearchParams, change: Part
   } else {
     params.delete('players')
   }
-  setFlag(params, 'together', Boolean(filters.players) && filters.together)
+  // An option that old links may still carry, and that filters nothing now
+  params.delete('together')
   setChosen(params, 'genre', filters.genres)
   setChosen(params, 'publisher', filters.publishers)
   return params.toString()
@@ -74,7 +72,7 @@ export function changeListFilters(search: string | URLSearchParams, change: Part
 
 /** The address's query with every filter off */
 export function clearListFilters(search: string | URLSearchParams) {
-  return changeListFilters(search, { favorite: false, genres: [], players: '', publishers: [], together: false })
+  return changeListFilters(search, { favorite: false, genres: [], players: '', publishers: [] })
 }
 
 /** The address's query sorted another way, on the list's first page; `direction` is left out for an order with one way */

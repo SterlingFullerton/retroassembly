@@ -9,13 +9,11 @@ import (
 )
 
 // PlayersFilter is what a game list is narrowed to. Its players: only games for at least Min players, from the most
-// players each game is known to have. With Consoles set, only games on those consoles too: the ones with at least Min
-// controllers, so the list is what that many can play together here. A game whose players aren't known is left out of
-// a list filtered by them. Its genres and publishers: only games of one of the genres and from one of the publishers,
-// where UnknownValue stands for the games that have none
+// players each game is known to have; a game whose players aren't known is left out of a list filtered by them. Its
+// genres and publishers: only games of one of the genres and from one of the publishers, where UnknownValue stands
+// for the games that have none
 type PlayersFilter struct {
 	Min        int
-	Consoles   []string
 	Genres     []string
 	Publishers []string
 }
@@ -51,13 +49,6 @@ func (f PlayersFilter) clause() (string, []any) {
 	var arguments []any
 	if f.Min > 0 {
 		all, arguments = append(all, "roms.game_players >= ?"), append(arguments, f.Min)
-		if f.Consoles != nil {
-			if len(f.Consoles) == 0 {
-				return "0", nil
-			}
-			all = append(all, "roms.platform IN ("+placeholders(len(f.Consoles))+")")
-			arguments = append(arguments, strings2any(f.Consoles)...)
-		}
 	}
 	if clause, values := valuesClause(f.Genres, `instr(`+genresBetweenCommas+`, ',' || ? || ',') > 0`,
 		`trim(coalesce(roms.game_genres, '')) = ''`); clause != "" {
@@ -103,22 +94,12 @@ func (f PlayersFilter) keep(ctx context.Context, scope Scope, ids []string) ([]s
 	return result, nil
 }
 
-// PlayersFilterFor is the filter a list's address asks for: at least players (2 to 4; anything else is no filter),
-// on the consoles with that many controllers when together is set (consolePlayers is each console's controllers)
-func PlayersFilterFor(players int, together bool, consolePlayers map[string]int) PlayersFilter {
+// PlayersFilterFor is the filter a list's address asks for: at least players (2 to 4; anything else is no filter)
+func PlayersFilterFor(players int) PlayersFilter {
 	if players < 2 || players > 4 {
 		return PlayersFilter{}
 	}
-	filter := PlayersFilter{Min: players}
-	if together {
-		filter.Consoles = []string{}
-		for console, count := range consolePlayers {
-			if count >= players {
-				filter.Consoles = append(filter.Consoles, console)
-			}
-		}
-	}
-	return filter
+	return PlayersFilter{Min: players}
 }
 
 // FacetValue is a genre or a publisher among a list's games, and how many of the games have it. UnknownValue is the

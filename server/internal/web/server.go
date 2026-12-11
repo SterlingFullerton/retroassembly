@@ -59,8 +59,6 @@ type Server struct {
 	together *together.Invitations
 	// The consoles whose pages, settings and game pages are sent with cross-origin isolation headers
 	threadedConsoles map[string]bool
-	// How many controllers each console takes, for lists of what that many can play together
-	platformPlayers map[string]int
 	// The scan of the games folder on the server running, and the last one's report
 	scan libraryScan
 }
@@ -103,7 +101,7 @@ func New(c config.Config, database *sql.DB, authMode string, data shared.Data) (
 		nasGames:      nasgames.New(c.NASGames.URL, c.NASGames.Key),
 		oidc:          oidcProvider{client: oidcClient(c.OIDC.ExtraCertificates)},
 		platformNames: data.PlatformNames, preference: settings, signIns: newSignInLimit(c.SignInAttempts), together: together.New(),
-		threadedConsoles: threaded, platformPlayers: data.PlatformPlayers,
+		threadedConsoles: threaded,
 	}
 	server.nas.coreOptions = data.CoreOptions
 	if server.nasGames != nil {
