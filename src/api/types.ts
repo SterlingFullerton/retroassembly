@@ -35,6 +35,10 @@ export interface SaveBackupResult {
 }
 /** What a backup of all a player's saves put back: see RestoreLibrarySaveBackup in the Go server */
 export interface LibrarySaveBackupResult {
+  /** For one of a backup's several files: what they share, which this was, counted from 1, and how many there are */
+  backup?: string
+  part?: number
+  parts?: number
   games: number
   gameSaves: number
   /** How many of the backup's games aren't in the library, and the first few of them */

@@ -5,8 +5,10 @@ import (
 	"log"
 	"mime"
 	"net/http"
+	"regexp"
 	"strconv"
 
+	"retroassembly/server/internal/ids"
 	"retroassembly/server/internal/library"
 )
 
@@ -71,6 +73,9 @@ const libraryBackupBodyLimit = 4 << 30
 // GET /api/v1/saves_backup: all the player's saves as one zip (see library.LibrarySaveBackup), with their snapshots
 // unless states=0. A backup larger than a file may be (SAVES_BACKUP_PART_GB) is in several, each asked for by its
 // number as part. With check=1, only how many games it would hold and the files it's in
+// backupID is what the files of one backup may share: an id as the server makes them
+var backupID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,40}$`)
+
 func (s *Server) downloadLibrarySaveBackup(w http.ResponseWriter, r *http.Request, scope library.Scope) {
 	backup, err := library.FindLibrarySaveBackup(r.Context(), scope, r.URL.Query().Get("states") != "0", s.config.SavesBackupPart)
 	if err != nil {
@@ -79,7 +84,8 @@ func (s *Server) downloadLibrarySaveBackup(w http.ResponseWriter, r *http.Reques
 	}
 	// Asked before the download is begun, which can't say there's nothing to back up, or that it's in several files
 	if r.URL.Query().Get("check") == "1" {
-		writeJSON(w, http.StatusOK, map[string]any{"games": backup.Games(), "parts": backup.Parts()})
+		// The id is for the files to share, when there are several: each is asked for with it
+		writeJSON(w, http.StatusOK, map[string]any{"backup": ids.New(), "games": backup.Games(), "parts": backup.Parts()})
 		return
 	}
 	// One of its files, counted from 1: the only one when none is asked for
@@ -89,7 +95,11 @@ func (s *Server) downloadLibrarySaveBackup(w http.ResponseWriter, r *http.Reques
 			number = 0
 		}
 	}
-	if backup, err = backup.Part(number); err != nil {
+	id := r.URL.Query().Get("backup")
+	if !backupID.MatchString(id) {
+		id = ""
+	}
+	if backup, err = backup.Part(number, id); err != nil {
 		writeError(w, err)
 		return
 	}

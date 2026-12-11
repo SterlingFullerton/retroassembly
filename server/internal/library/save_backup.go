@@ -615,6 +615,11 @@ type LibrarySaveBackupManifest struct {
 	Version    int                      `json:"version"`
 	ExportedAt time.Time                `json:"exportedAt"`
 	Games      []LibrarySaveBackupEntry `json:"games"`
+	// For a backup that's downloaded as several files: what the files of one backup share, which of them this is,
+	// counted from 1, and how many there are. A restore of some of them can then say which are missing
+	Backup string `json:"backup,omitempty"`
+	Part   int    `json:"part,omitempty"`
+	Parts  int    `json:"parts,omitempty"`
 }
 
 // LibrarySaveBackupEntry is a game in a backup of all a player's saves, and the folder its saves are in
@@ -633,6 +638,9 @@ type LibrarySaveBackup struct {
 	games []*SaveBackup
 	// The games of each file it's downloaded as: one, unless it's larger than a file may be
 	parts [][]*SaveBackup
+	// For one of several files: what they share, its number and how many there are
+	id            string
+	part, ofParts int
 }
 
 // LibrarySaveBackupPart is one of the files a backup is downloaded as
@@ -696,14 +704,15 @@ func (b *LibrarySaveBackup) Parts() []LibrarySaveBackupPart {
 var errNoSuchBackupPart = failure.New(http.StatusNotFound, "This backup has no such part")
 
 // Part is one of the backup's files, counted from 1: a backup of its own, which is restored like any other, in any
-// order with the rest
-func (b *LibrarySaveBackup) Part(number int) (*LibrarySaveBackup, error) {
+// order with the rest. Of several, it records its place and the id that's given, which its files share
+func (b *LibrarySaveBackup) Part(number int, id string) (*LibrarySaveBackup, error) {
 	if number < 1 || number > len(b.parts) {
 		return nil, errNoSuchBackupPart
 	}
 	part := &LibrarySaveBackup{Name: b.Name, games: b.parts[number-1]}
 	part.parts = [][]*SaveBackup{part.games}
 	if len(b.parts) > 1 {
+		part.id, part.part, part.ofParts = id, number, len(b.parts)
 		part.Name = strings.TrimSuffix(b.Name, ".zip") + " (" + strconv.Itoa(number) + " of " + strconv.Itoa(len(b.parts)) + ").zip"
 	}
 	for index, game := range part.games {
@@ -777,7 +786,7 @@ func (b *LibrarySaveBackup) Write(w io.Writer) error {
 	archive := zip.NewWriter(w)
 	manifest := LibrarySaveBackupManifest{
 		Format: librarySaveBackupFormat, Version: saveBackupVersion, ExportedAt: time.Now().UTC().Truncate(time.Millisecond),
-		Games: []LibrarySaveBackupEntry{},
+		Games: []LibrarySaveBackupEntry{}, Backup: b.id, Part: b.part, Parts: b.ofParts,
 	}
 	for _, game := range b.games {
 		if err := game.writeInto(archive); err != nil {
@@ -803,6 +812,10 @@ type LibrarySaveBackupResult struct {
 	// How many of the backup's games aren't in the library, and the first few of them
 	NotFound      int              `json:"notFound"`
 	NotFoundGames []SaveBackupGame `json:"notFoundGames"`
+	// For one of a backup's several files: what they share, which this was and how many there are
+	Backup string `json:"backup,omitempty"`
+	Part   int    `json:"part,omitempty"`
+	Parts  int    `json:"parts,omitempty"`
 }
 
 func (r *LibrarySaveBackupResult) missed(game SaveBackupGame) {
@@ -919,6 +932,9 @@ func RestoreLibrarySaveBackup(ctx context.Context, scope Scope, input SaveBackup
 	}
 	if len(manifest.Games) > maxBackupGames {
 		return nil, errBackupTooLarge
+	}
+	if manifest.Parts > 1 && manifest.Part >= 1 && manifest.Part <= manifest.Parts && len(manifest.Backup) <= 64 {
+		result.Backup, result.Part, result.Parts = manifest.Backup, manifest.Part, manifest.Parts
 	}
 	// Each folder's files, by their names in it
 	folders := map[string]map[string]*zip.File{}

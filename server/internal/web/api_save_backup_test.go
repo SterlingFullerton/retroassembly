@@ -331,6 +331,9 @@ type libraryBackupResult struct {
 	States        int                      `json:"states"`
 	NotFound      int                      `json:"notFound"`
 	NotFoundGames []library.SaveBackupGame `json:"notFoundGames"`
+	Backup        string                   `json:"backup"`
+	Part          int                      `json:"part"`
+	Parts         int                      `json:"parts"`
 }
 
 func (u *apiUser) restoreLibraryBackup(backup []byte) response {
@@ -455,8 +458,18 @@ func TestLibrarySaveBackup(t *testing.T) {
 		}
 	}
 
-	if body := player.expect(http.StatusOK, player.get("/api/v1/saves_backup?check=1")); strings.TrimSpace(string(body)) != `{"games":2,"parts":[{"games":2,"size":`+strconv.Itoa(len("quest save")+len("state of "+racer.ID)+len("thumbnail"))+`}]}` {
-		t.Fatalf("asked how many: %s", body)
+	var asked struct {
+		Backup string `json:"backup"`
+		Games  int    `json:"games"`
+		Parts  []struct {
+			Games int   `json:"games"`
+			Size  int64 `json:"size"`
+		} `json:"parts"`
+	}
+	player.expectJSON(http.StatusOK, &asked, player.get("/api/v1/saves_backup?check=1"))
+	if asked.Backup == "" || asked.Games != 2 || len(asked.Parts) != 1 || asked.Parts[0].Games != 2 ||
+		asked.Parts[0].Size != int64(len("quest save")+len("state of "+racer.ID)+len("thumbnail")) {
+		t.Fatalf("asked how many: %+v", asked)
 	}
 	other.expect(http.StatusNotFound, other.get("/api/v1/saves_backup?check=1"))
 
@@ -568,8 +581,9 @@ func TestLibrarySaveBackupParts(t *testing.T) {
 	player.expect(http.StatusOK, player.sendGameSave(games[2].ID, "fceumm", strings.Repeat("c", 50)))
 
 	var check struct {
-		Games int `json:"games"`
-		Parts []struct {
+		Backup string `json:"backup"`
+		Games  int    `json:"games"`
+		Parts  []struct {
 			Games int   `json:"games"`
 			Size  int64 `json:"size"`
 		} `json:"parts"`
@@ -582,7 +596,7 @@ func TestLibrarySaveBackupParts(t *testing.T) {
 	// Each file is a backup of its own, named for its place, and restored in any order
 	var result libraryBackupResult
 	for _, number := range []int{3, 1, 2} {
-		answer := player.get("/api/v1/saves_backup?part=" + strconv.Itoa(number))
+		answer := player.get("/api/v1/saves_backup?part=" + strconv.Itoa(number) + "&backup=" + check.Backup)
 		part := player.expect(http.StatusOK, answer)
 		if disposition := answer.header.Get("Content-Disposition"); !strings.Contains(disposition, "("+strconv.Itoa(number)+" of 3).zip") {
 			t.Fatalf("named %q", disposition)
@@ -592,7 +606,8 @@ func TestLibrarySaveBackupParts(t *testing.T) {
 			t.Fatalf("part %d holds %d files", number, len(files))
 		}
 		other.expectJSON(http.StatusOK, &result, other.restoreLibraryBackup(part))
-		if result.Games != 1 || result.GameSaves != 1 {
+		// The file says which of the backup's it is, for a restore of some to say which are missing
+		if result.Games != 1 || result.GameSaves != 1 || result.Backup != check.Backup || result.Part != number || result.Parts != 3 {
 			t.Fatalf("part %d put back: %+v", number, result)
 		}
 	}
@@ -600,6 +615,12 @@ func TestLibrarySaveBackupParts(t *testing.T) {
 		if len(other.listSaves(added.ID, "fceumm")) != 1 {
 			t.Fatalf("no save of %s", added.ID)
 		}
+	}
+	// An id that isn't one the server makes is left out
+	var odd libraryBackupResult
+	other.expectJSON(http.StatusOK, &odd, other.restoreLibraryBackup(player.expect(http.StatusOK, player.get("/api/v1/saves_backup?part=1&backup=a/b"))))
+	if odd.Backup != "" || odd.Part != 1 || odd.Parts != 3 {
+		t.Fatalf("an odd id: %+v", odd)
 	}
 	player.expect(http.StatusNotFound, player.get("/api/v1/saves_backup?part=4"))
 	player.expect(http.StatusNotFound, player.get("/api/v1/saves_backup?part=x"))
