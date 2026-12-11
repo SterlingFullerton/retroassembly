@@ -132,7 +132,10 @@ test('a controller moves over its drawn buttons without changing one, and a pres
   await expect(page.getByText('Player 1', { exact: true })).toBeVisible()
 
   await gamepadTab.focus()
-  // Down the left of the drawn controller: the trigger, the shoulder button, Select, then the D-pad
+  // Down to the test's button first, then the left of the drawn controller: the trigger, the shoulder button,
+  // Select, then the D-pad
+  await press(page, 0, 13)
+  await expect(page.getByRole('button', { name: 'Test buttons' })).toBeFocused()
   for (const row of ['L2', 'L1', 'Select', 'Right']) {
     await press(page, 0, 13)
     await expect(page.getByRole('button', { name: new RegExp(`^${row}:`, 'u') })).toBeFocused()
