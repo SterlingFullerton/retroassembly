@@ -80,9 +80,11 @@ type SaveBackup struct {
 	Name string
 
 	gameSaves []*GameSave
-	rom       Rom
-	states    []*State
-	storage   files.Storage
+	// The folder of the zip its files and manifest are written in: none for a backup of the one game
+	folder  string
+	rom     Rom
+	states  []*State
+	storage files.Storage
 }
 
 // allGameSaves is the kept versions of a game's save with every emulator, each emulator's newest first
@@ -135,6 +137,7 @@ func FindSaveBackup(ctx context.Context, scope Scope, romID string, withStates b
 
 // add writes a stored file into the zip, and is its size. A file that's gone from the disk is left out
 func (b *SaveBackup) add(archive *zip.Writer, name, fileID string, method uint16) (int64, bool, error) {
+	name = path.Join(b.folder, name)
 	filePath, ok := b.storage.Path(fileID)
 	if !ok {
 		return 0, false, nil
@@ -155,9 +158,18 @@ func (b *SaveBackup) add(archive *zip.Writer, name, fileID string, method uint16
 	return size, err == nil, err
 }
 
-// Write writes the backup as a zip. The manifest comes last, so it lists only the files that were there to write
+// Write writes the backup as a zip
 func (b *SaveBackup) Write(w io.Writer) error {
 	archive := zip.NewWriter(w)
+	if err := b.writeInto(archive); err != nil {
+		return err
+	}
+	return archive.Close()
+}
+
+// writeInto writes the backup's files into a zip, in its folder. The manifest comes last, so it lists only the files
+// that were there to write
+func (b *SaveBackup) writeInto(archive *zip.Writer) error {
 	manifest := SaveBackupManifest{
 		Format: saveBackupFormat, Version: saveBackupVersion, ExportedAt: time.Now().UTC().Truncate(time.Millisecond),
 		Game:      SaveBackupGame{FileName: b.rom.FileName, Platform: b.rom.Platform, Title: b.rom.Title},
@@ -206,21 +218,22 @@ func (b *SaveBackup) Write(w io.Writer) error {
 		})
 	}
 
-	entry, err := archive.Create(saveBackupManifest)
+	return writeBackupManifest(archive, path.Join(b.folder, saveBackupManifest), manifest)
+}
+
+func writeBackupManifest(archive *zip.Writer, name string, manifest any) error {
+	entry, err := archive.Create(name)
 	if err != nil {
 		return err
 	}
 	encoder := json.NewEncoder(entry)
 	encoder.SetIndent("", "  ")
-	if err := encoder.Encode(manifest); err != nil {
-		return err
-	}
-	return archive.Close()
+	return encoder.Encode(manifest)
 }
 
 // ErrNotSaveBackup refuses a file that isn't a backup of a game's saves, or one whose files aren't what its manifest
 // says
-var ErrNotSaveBackup = failure.New(http.StatusBadRequest, "Not a backup of a game's saves")
+var ErrNotSaveBackup = failure.New(http.StatusBadRequest, "This file isn't a backup of saves")
 
 var (
 	errBackupOtherConsole = failure.New(http.StatusBadRequest, "This backup is of a game for another console")
@@ -496,7 +509,12 @@ func RestoreSaveBackup(ctx context.Context, scope Scope, input SaveBackupRestore
 	if manifest.Game.FileName != rom.FileName && !input.Confirmed {
 		return &SaveBackupResult{OtherGame: &manifest.Game}, nil
 	}
+	return restoreBackupFiles(ctx, scope, input, rom, manifest, files)
+}
 
+// restoreBackupFiles puts back the saves a manifest lists, from the files beside it, on the game they're of
+func restoreBackupFiles(ctx context.Context, scope Scope, input SaveBackupRestore, rom Rom, manifest *SaveBackupManifest,
+	files map[string]*zip.File) (*SaveBackupResult, error) {
 	gameSaves, err := gameSavesToRestore(ctx, scope, input, rom, manifest, files)
 	if err != nil {
 		return nil, err
@@ -568,6 +586,231 @@ func RestoreSaveBackup(ctx context.Context, scope Scope, input SaveBackupRestore
 			if added[state.ID] {
 				result.States++
 			}
+		}
+	}
+	return result, nil
+}
+
+// A backup of all a player's saves: a zip with a folder for each game that has any, each as a backup of the one game
+// is (see SaveBackupManifest), and a manifest.json that lists them. It's made in the settings, and put back there: each
+// game's saves go to the game of the player's library with the same console and file name
+
+const (
+	librarySaveBackupFormat = "retroassembly-library-saves"
+	// The most games a manifest may list
+	maxBackupGames = 50000
+	// How many of the games a backup's saves found no game for are named in the answer
+	maxNotFoundNamed = 20
+)
+
+// LibrarySaveBackupManifest is the manifest.json of a backup of all a player's saves
+type LibrarySaveBackupManifest struct {
+	Format     string                   `json:"format"`
+	Version    int                      `json:"version"`
+	ExportedAt time.Time                `json:"exportedAt"`
+	Games      []LibrarySaveBackupEntry `json:"games"`
+}
+
+// LibrarySaveBackupEntry is a game in a backup of all a player's saves, and the folder its saves are in
+type LibrarySaveBackupEntry struct {
+	Game SaveBackupGame `json:"game"`
+	Path string         `json:"path"`
+}
+
+var errNoSavesAtAll = failure.New(http.StatusNotFound, "You have no saves to back up")
+
+// LibrarySaveBackup is all a player's saves, found and ready to be written as a backup
+type LibrarySaveBackup struct {
+	// The backup's file name
+	Name string
+
+	games []*SaveBackup
+}
+
+// FindLibrarySaveBackup is the player's own saves of every game, to back up, with their snapshots unless they're left
+// out. A player with none has nothing to back up
+func FindLibrarySaveBackup(ctx context.Context, scope Scope, withStates bool) (*LibrarySaveBackup, error) {
+	query := `SELECT DISTINCT rom_id FROM game_saves WHERE user_id = ? AND status = ?`
+	args := []any{scope.User.ID, db.StatusNormal}
+	if withStates {
+		query += ` UNION SELECT DISTINCT rom_id FROM states WHERE user_id = ? AND status = ?`
+		args = append(args, scope.User.ID, db.StatusNormal)
+	}
+	rows, err := scope.Database.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	var roms []string
+	for rows.Next() {
+		var rom string
+		if err := rows.Scan(&rom); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		roms = append(roms, rom)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+
+	backup := &LibrarySaveBackup{Name: "RetroAssembly saves " + time.Now().Format("2006-01-02") + ".zip"}
+	for _, rom := range roms {
+		game, err := FindSaveBackup(ctx, scope, rom, withStates)
+		// Saves of a game that's left the library, or whose files are gone, are passed over
+		if errors.Is(err, errRomNotFound) || errors.Is(err, errNoSavesToBackUp) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		backup.games = append(backup.games, game)
+	}
+	if len(backup.games) == 0 {
+		return nil, errNoSavesAtAll
+	}
+	sort.SliceStable(backup.games, func(i, j int) bool {
+		a, b := backup.games[i].rom, backup.games[j].rom
+		if a.Platform != b.Platform {
+			return a.Platform < b.Platform
+		}
+		return a.FileName < b.FileName
+	})
+	for index, game := range backup.games {
+		game.folder = path.Join("games", strconv.Itoa(index+1))
+	}
+	return backup, nil
+}
+
+// Games is how many games the backup holds saves of
+func (b *LibrarySaveBackup) Games() int {
+	return len(b.games)
+}
+
+// Write writes the backup as a zip, each game's saves in its folder
+func (b *LibrarySaveBackup) Write(w io.Writer) error {
+	archive := zip.NewWriter(w)
+	manifest := LibrarySaveBackupManifest{
+		Format: librarySaveBackupFormat, Version: saveBackupVersion, ExportedAt: time.Now().UTC().Truncate(time.Millisecond),
+		Games: []LibrarySaveBackupEntry{},
+	}
+	for _, game := range b.games {
+		if err := game.writeInto(archive); err != nil {
+			return err
+		}
+		manifest.Games = append(manifest.Games, LibrarySaveBackupEntry{
+			Game: SaveBackupGame{FileName: game.rom.FileName, Platform: game.rom.Platform, Title: game.rom.Title},
+			Path: game.folder,
+		})
+	}
+	if err := writeBackupManifest(archive, saveBackupManifest, manifest); err != nil {
+		return err
+	}
+	return archive.Close()
+}
+
+// LibrarySaveBackupResult is what was put back from a backup of all a player's saves
+type LibrarySaveBackupResult struct {
+	// How many games had saves put back, and how many emulators' game saves and snapshots that was
+	Games     int `json:"games"`
+	GameSaves int `json:"gameSaves"`
+	States    int `json:"states"`
+	// How many of the backup's games aren't in the library, and the first few of them
+	NotFound      int              `json:"notFound"`
+	NotFoundGames []SaveBackupGame `json:"notFoundGames"`
+}
+
+func (r *LibrarySaveBackupResult) missed(game SaveBackupGame) {
+	r.NotFound++
+	if len(r.NotFoundGames) < maxNotFoundNamed {
+		r.NotFoundGames = append(r.NotFoundGames, game)
+	}
+}
+
+// restoreGameOf puts a game's saves back from the backup files in a folder, on the game of the library with its
+// console and file name
+func (r *LibrarySaveBackupResult) restoreGameOf(ctx context.Context, scope Scope, input SaveBackupRestore,
+	files map[string]*zip.File) error {
+	manifest, err := readBackupManifest(files)
+	if err != nil {
+		return err
+	}
+	id, err := FindRomByFile(ctx, scope, manifest.Game.Platform, manifest.Game.FileName)
+	if err != nil {
+		return err
+	}
+	if id == "" {
+		r.missed(manifest.Game)
+		return nil
+	}
+	rom, err := FindRom(ctx, scope, id)
+	if err != nil {
+		return err
+	}
+	restored, err := restoreBackupFiles(ctx, scope, input, rom, manifest, files)
+	if err != nil {
+		return err
+	}
+	if restored.GameSaves+restored.States > 0 {
+		r.Games++
+	}
+	r.GameSaves += restored.GameSaves
+	r.States += restored.States
+	return nil
+}
+
+// RestoreLibrarySaveBackup puts a backup's saves back on the games of the player's library, as the player's own:
+// whoever made the backup, and on whichever server. Each game's saves go to the game with the same console and file
+// name, and nothing the player has is replaced or lost (see RestoreSaveBackup). The saves of a game that isn't in the
+// library are left, and counted. A backup of one game's saves is put back the same way
+func RestoreLibrarySaveBackup(ctx context.Context, scope Scope, input SaveBackupRestore) (*LibrarySaveBackupResult, error) {
+	files := map[string]*zip.File{}
+	for _, file := range input.Archive.File {
+		files[file.Name] = file
+	}
+	root := files[saveBackupManifest]
+	if root == nil || root.UncompressedSize64 > maxBackupManifestSize {
+		return nil, ErrNotSaveBackup
+	}
+	body, err := readBackupFile(root)
+	if err != nil {
+		return nil, err
+	}
+	var manifest LibrarySaveBackupManifest
+	if json.Unmarshal(body, &manifest) != nil || manifest.Version != saveBackupVersion {
+		return nil, ErrNotSaveBackup
+	}
+	result := &LibrarySaveBackupResult{NotFoundGames: []SaveBackupGame{}}
+	switch manifest.Format {
+	case saveBackupFormat:
+		return result, result.restoreGameOf(ctx, scope, input, files)
+	case librarySaveBackupFormat:
+	default:
+		return nil, ErrNotSaveBackup
+	}
+	if len(manifest.Games) > maxBackupGames {
+		return nil, errBackupTooLarge
+	}
+	// Each folder's files, by their names in it
+	folders := map[string]map[string]*zip.File{}
+	for name, file := range files {
+		folder, rest := path.Split(name)
+		for folder != "" {
+			folder = strings.TrimSuffix(folder, "/")
+			if folders[folder] == nil {
+				folders[folder] = map[string]*zip.File{}
+			}
+			folders[folder][rest] = file
+			parent, last := path.Split(folder)
+			folder, rest = parent, path.Join(last, rest)
+		}
+	}
+	for _, game := range manifest.Games {
+		inFolder := folders[strings.TrimSuffix(game.Path, "/")]
+		if inFolder == nil {
+			continue
+		}
+		if err := result.restoreGameOf(ctx, scope, input, inFolder); err != nil {
+			return nil, err
 		}
 	}
 	return result, nil

@@ -2,8 +2,6 @@ import { AlertDialog, Button } from '@radix-ui/themes'
 import { useTranslation } from 'react-i18next'
 
 interface ConfirmDialogProps extends AlertDialog.RootProps {
-  /** The button that goes ahead, when it isn't Delete: its icon's class and its words */
-  confirm?: { icon: string; label: string }
   /** What's lost, in a line */
   description?: string
   /** Does what was asked about, once it's confirmed and the dialog has closed */
@@ -16,7 +14,7 @@ interface ConfirmDialogProps extends AlertDialog.RootProps {
  * Asks before something that can't be taken back, such as deleting a snapshot, in the app's own dialog: one the
  * arrow keys and a controller reach, which a browser's own confirm box isn't
  */
-export function ConfirmDialog({ confirm, description, onConfirm, title, ...props }: Readonly<ConfirmDialogProps>) {
+export function ConfirmDialog({ description, onConfirm, title, ...props }: Readonly<ConfirmDialogProps>) {
   const { t } = useTranslation()
 
   return (
@@ -33,8 +31,8 @@ export function ConfirmDialog({ confirm, description, onConfirm, title, ...props
           </AlertDialog.Cancel>
           <AlertDialog.Action>
             <Button onClick={onConfirm} variant='soft'>
-              <span className={confirm?.icon ?? 'icon-[mdi--delete]'} />
-              {confirm?.label ?? t('common.delete')}
+              <span className='icon-[mdi--delete]' />
+              {t('common.delete')}
             </Button>
           </AlertDialog.Action>
         </div>

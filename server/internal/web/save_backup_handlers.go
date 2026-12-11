@@ -63,3 +63,62 @@ func (s *Server) restoreSaveBackup(w http.ResponseWriter, r *http.Request, scope
 	}
 	writeJSON(w, http.StatusOK, result)
 }
+
+// A backup of all a player's saves may be far larger than one file put on the server otherwise
+const libraryBackupBodyLimit = 4 << 30
+
+// GET /api/v1/saves_backup: all the player's saves as one zip (see library.LibrarySaveBackup), with their snapshots
+// unless states=0. With check=1, only how many games it would hold
+func (s *Server) downloadLibrarySaveBackup(w http.ResponseWriter, r *http.Request, scope library.Scope) {
+	backup, err := library.FindLibrarySaveBackup(r.Context(), scope, r.URL.Query().Get("states") != "0")
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	// Asked before the download is begun, which can't say there's nothing to back up
+	if r.URL.Query().Get("check") == "1" {
+		writeJSON(w, http.StatusOK, map[string]int{"games": backup.Games()})
+		return
+	}
+	header := w.Header()
+	header.Set("Content-Type", "application/zip")
+	header.Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": backup.Name}))
+	header.Set("Cache-Control", "no-store")
+	// As with one game's: a file that can't be read cuts the zip short
+	if err := backup.Write(w); err != nil {
+		log.Printf("save backup of %s's library: %v", scope.User.ID, err)
+	}
+}
+
+// POST /api/v1/saves_backup: puts a backup's saves back on the games of the player's library (see
+// library.RestoreLibrarySaveBackup)
+func (s *Server) restoreLibrarySaveBackup(w http.ResponseWriter, r *http.Request, scope library.Scope) {
+	if !parseFormHolding(w, r, libraryBackupBodyLimit, saveFormMemory) {
+		return
+	}
+	var check validation
+	upload := formFile(r, "file")
+	check.File("file", upload, r.PostForm, "File")
+	if check.Failed(w) {
+		return
+	}
+	content, err := upload.Open()
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	defer content.Close()
+	archive, err := zip.NewReader(content, upload.Size)
+	if err != nil {
+		writeError(w, library.ErrNotSaveBackup)
+		return
+	}
+	result, err := library.RestoreLibrarySaveBackup(r.Context(), scope, library.SaveBackupRestore{
+		Archive: archive, KnownCore: func(core string) bool { return s.cores[core] }, Quota: s.config.SavesQuota,
+	})
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, result)
+}

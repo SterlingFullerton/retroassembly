@@ -12,6 +12,7 @@ import { SettingsTitle } from '../settings-title.tsx'
 import { AccountAdminControls } from './account-admin-controls.tsx'
 import { AccountStatsSummary } from './account-stats-summary.tsx'
 import { DeleteOwnAccount } from './delete-own-account.tsx'
+import { SaveBackupSettings } from './save-backup-settings.tsx'
 import { SignedInDevices } from './signed-in-devices.tsx'
 
 const { $patch } = client.auth.password
@@ -298,6 +299,7 @@ export function UserTabContent({
         </>
       ) : null}
       {showOwn ? <SignedInDevices /> : null}
+      {showOwn ? <SaveBackupSettings /> : null}
       {showOwn && canDeleteOwn ? <DeleteOwnAccount /> : null}
     </Flex>
   )

@@ -33,6 +33,15 @@ export interface SaveBackupResult {
   otherGame: null | { fileName: string; platform: string; title: string }
   states: number
 }
+/** What a backup of all a player's saves put back: see RestoreLibrarySaveBackup in the Go server */
+export interface LibrarySaveBackupResult {
+  games: number
+  gameSaves: number
+  /** How many of the backup's games aren't in the library, and the first few of them */
+  notFound: number
+  notFoundGames: { fileName: string; platform: string; title: string }[]
+  states: number
+}
 export type Favorite = Json<typeof favoriteTable.$inferSelect>
 export type LaunchRecord = Json<typeof launchRecordTable.$inferSelect>
 export type Session = Json<typeof sessionTable.$inferSelect>

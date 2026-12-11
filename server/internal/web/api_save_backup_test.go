@@ -323,3 +323,154 @@ func TestSaveBackupRestoreChecks(t *testing.T) {
 		t.Fatalf("an admin's: %+v", result)
 	}
 }
+
+type libraryBackupResult struct {
+	Games         int                      `json:"games"`
+	GameSaves     int                      `json:"gameSaves"`
+	States        int                      `json:"states"`
+	NotFound      int                      `json:"notFound"`
+	NotFoundGames []library.SaveBackupGame `json:"notFoundGames"`
+}
+
+func (u *apiUser) restoreLibraryBackup(backup []byte) response {
+	return u.multipart(http.MethodPost, "/api/v1/saves_backup", nil,
+		map[string]uploadFile{"file": {content: backup, name: "backup.zip"}})
+}
+
+// zipOf is a zip of files by their names
+func zipOf(t *testing.T, files map[string]string) []byte {
+	t.Helper()
+	var content bytes.Buffer
+	archive := zip.NewWriter(&content)
+	for name, body := range files {
+		entry, err := archive.Create(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := entry.Write([]byte(body)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := archive.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return content.Bytes()
+}
+
+func TestLibrarySaveBackup(t *testing.T) {
+	api := newAPI(t)
+	player := api.register(t, "player")
+	other := api.register(t, "other")
+	third := api.register(t, "third")
+	quest := player.addGame("Quest (USA).nes")
+	racer := player.addGame("Racer (USA).nes")
+	player.addGame("Untouched (USA).nes")
+
+	// A player without saves has nothing to back up
+	player.expect(http.StatusNotFound, player.get("/api/v1/saves_backup"))
+
+	player.expect(http.StatusOK, player.sendGameSave(quest.ID, "fceumm", "quest save"))
+	player.expect(http.StatusOK, player.saveState(racer.ID, "manual", ""))
+	other.expect(http.StatusNotFound, other.get("/api/v1/saves_backup"))
+
+	answer := player.get("/api/v1/saves_backup")
+	backup := player.expect(http.StatusOK, answer)
+	if disposition := answer.header.Get("Content-Disposition"); !strings.Contains(disposition, "RetroAssembly saves ") {
+		t.Fatalf("named %q", disposition)
+	}
+	archive, err := zip.NewReader(bytes.NewReader(backup), int64(len(backup)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := map[string]bool{}
+	var manifest library.LibrarySaveBackupManifest
+	for _, entry := range archive.File {
+		names[entry.Name] = true
+		if entry.Name == "manifest.json" {
+			reader, _ := entry.Open()
+			body, _ := io.ReadAll(reader)
+			reader.Close()
+			if err := json.Unmarshal(body, &manifest); err != nil {
+				t.Fatalf("%v: %s", err, body)
+			}
+		}
+	}
+	// A folder for each game with saves, in the order of their names, and none for a game without
+	if manifest.Format != "retroassembly-library-saves" || len(manifest.Games) != 2 ||
+		manifest.Games[0].Game.FileName != "Quest (USA).nes" || manifest.Games[0].Path != "games/1" ||
+		manifest.Games[1].Game.FileName != "Racer (USA).nes" || manifest.Games[1].Path != "games/2" {
+		t.Fatalf("manifest: %+v", manifest)
+	}
+	for _, name := range []string{"games/1/manifest.json", "games/1/game-saves/fceumm/1.srm", "games/2/manifest.json", "games/2/states/1.state"} {
+		if !names[name] {
+			t.Fatalf("no %s among %v", name, names)
+		}
+	}
+
+	if body := player.expect(http.StatusOK, player.get("/api/v1/saves_backup?check=1")); strings.TrimSpace(string(body)) != `{"games":2}` {
+		t.Fatalf("asked how many: %s", body)
+	}
+	other.expect(http.StatusNotFound, other.get("/api/v1/saves_backup?check=1"))
+
+	// Without the snapshots, a game with only snapshots is left out
+	smaller := player.expect(http.StatusOK, player.get("/api/v1/saves_backup?states=0"))
+	archive, err = zip.NewReader(bytes.NewReader(smaller), int64(len(smaller)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range archive.File {
+		if strings.Contains(entry.Name, "states/") || strings.HasPrefix(entry.Name, "games/2/") {
+			t.Fatalf("holds %s", entry.Name)
+		}
+	}
+
+	// Put back where it was made, there's nothing the player doesn't have
+	var result libraryBackupResult
+	player.expectJSON(http.StatusOK, &result, player.restoreLibraryBackup(backup))
+	if result.Games != 0 || result.GameSaves != 0 || result.States != 0 || result.NotFound != 0 {
+		t.Fatalf("put back on itself: %+v", result)
+	}
+
+	// Another account gets each game's saves on the game of the same name
+	other.expectJSON(http.StatusOK, &result, other.restoreLibraryBackup(backup))
+	if result.Games != 2 || result.GameSaves != 1 || result.States != 1 || result.NotFound != 0 {
+		t.Fatalf("put back for another account: %+v", result)
+	}
+	theirs := other.listSaves(quest.ID, "fceumm")
+	if len(theirs) != 1 || len(other.listStates(racer.ID)) != 1 || len(other.listStates(quest.ID)) != 0 {
+		t.Fatalf("their saves: %+v", theirs)
+	}
+	if body := other.expect(http.StatusOK, other.get("/api/v1/files/"+theirs[0].FileID)); string(body) != "quest save" {
+		t.Fatalf("their save: %q", body)
+	}
+	other.expectJSON(http.StatusOK, &result, other.restoreLibraryBackup(backup))
+	if result.Games != 0 || result.GameSaves != 0 || result.States != 0 {
+		t.Fatalf("put back again: %+v", result)
+	}
+
+	// A backup of the one game's saves is put back the same way
+	single := player.expect(http.StatusOK, player.get("/api/v1/roms/"+quest.ID+"/saves_backup"))
+	third.expectJSON(http.StatusOK, &result, third.restoreLibraryBackup(single))
+	if result.Games != 1 || result.GameSaves != 1 || len(third.listSaves(quest.ID, "fceumm")) != 1 {
+		t.Fatalf("one game's backup: %+v", result)
+	}
+
+	// The saves of a game that isn't in the library are left, and the game is named
+	gone := zipOf(t, map[string]string{
+		"manifest.json": `{"format":"retroassembly-library-saves","version":1,"games":[{"game":{"fileName":"Gone (USA).nes","platform":"nes","title":"Gone"},"path":"games/1"}]}`,
+		"games/1/manifest.json": `{"format":"retroassembly-saves","version":1,"game":{"fileName":"Gone (USA).nes","platform":"nes","title":"Gone"},` +
+			`"gameSaves":[{"core":"fceumm","createdAt":"2026-01-02T03:04:05Z","fileType":"sav","inUse":true,"path":"game-saves/fceumm/1.sav","sha1":"x","size":4}],"states":[]}`,
+		"games/1/game-saves/fceumm/1.sav": "gone",
+	})
+	third.expectJSON(http.StatusOK, &result, third.restoreLibraryBackup(gone))
+	if result.Games != 0 || result.NotFound != 1 || len(result.NotFoundGames) != 1 || result.NotFoundGames[0].Title != "Gone" {
+		t.Fatalf("a game that isn't here: %+v", result)
+	}
+
+	// Files that aren't a backup
+	third.expect(http.StatusBadRequest, third.restoreLibraryBackup([]byte("not a zip")))
+	third.expect(http.StatusBadRequest, third.restoreLibraryBackup(zipOf(t, map[string]string{"manifest.json": `{"format":"other","version":1}`})))
+	third.expect(http.StatusBadRequest, third.restoreLibraryBackup(zipOf(t, map[string]string{"readme.txt": "hello"})))
+	api.browser(t).expect(http.StatusUnauthorized, api.browser(t).restoreLibraryBackup(backup))
+	api.browser(t).expect(http.StatusUnauthorized, api.browser(t).get("/api/v1/saves_backup"))
+}
