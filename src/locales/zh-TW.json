@@ -213,7 +213,7 @@
   "emulator.inGameSaveAccepts": "支援 {{types}}",
   "emulator.earlierVersions": "較早的版本",
   "emulator.inUse": "使用中",
-  "emulator.backup": "備份（遊戲存檔）",
+  "emulator.backup": "備份",
   "emulator.backupNote": "備份您儲存在伺服器上的所有遊戲存檔。",
   "emulator.downloadBackup": "下載備份",
   "emulator.prepareBackup": "準備備份",

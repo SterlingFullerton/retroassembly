@@ -214,7 +214,7 @@
   "emulator.inGameSaveAccepts": "Accepts {{types}}",
   "emulator.earlierVersions": "Earlier versions",
   "emulator.inUse": "In use",
-  "emulator.backup": "Backups (In-game saves)",
+  "emulator.backup": "Backups",
   "emulator.backupNote": "Back up all your game saves stored on the server.",
   "emulator.downloadBackup": "Download backup",
   "emulator.prepareBackup": "Prepare backup",

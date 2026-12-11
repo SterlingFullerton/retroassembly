@@ -219,7 +219,7 @@
   "emulator.inGameSaveAccepts": "Přijímá {{types}}",
   "emulator.earlierVersions": "Starší verze",
   "emulator.inUse": "Používá se",
-  "emulator.backup": "Zálohy (uložené hry)",
+  "emulator.backup": "Zálohy",
   "emulator.backupNote": "Zálohujte všechny své uložené hry ze serveru.",
   "emulator.downloadBackup": "Stáhnout zálohu",
   "emulator.prepareBackup": "Připravit zálohu",

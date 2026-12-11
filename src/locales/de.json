@@ -214,7 +214,7 @@
   "emulator.inGameSaveAccepts": "Akzeptiert {{types}}",
   "emulator.earlierVersions": "Frühere Versionen",
   "emulator.inUse": "In Verwendung",
-  "emulator.backup": "Sicherungen (Spielstände)",
+  "emulator.backup": "Sicherungen",
   "emulator.backupNote": "Sichere alle deine auf dem Server gespeicherten Spielstände.",
   "emulator.downloadBackup": "Backup herunterladen",
   "emulator.prepareBackup": "Sicherung vorbereiten",

@@ -213,7 +213,7 @@
   "emulator.inGameSaveAccepts": "対応形式: {{types}}",
   "emulator.earlierVersions": "以前のバージョン",
   "emulator.inUse": "使用中",
-  "emulator.backup": "バックアップ（ゲームのセーブ）",
+  "emulator.backup": "バックアップ",
   "emulator.backupNote": "サーバーに保存されているあなたのゲームセーブをすべてバックアップします。",
   "emulator.downloadBackup": "バックアップをダウンロード",
   "emulator.prepareBackup": "バックアップを準備",

@@ -214,7 +214,7 @@
   "emulator.inGameSaveAccepts": "Acepta {{types}}",
   "emulator.earlierVersions": "Versiones anteriores",
   "emulator.inUse": "En uso",
-  "emulator.backup": "Copias de seguridad (partidas guardadas)",
+  "emulator.backup": "Copias de seguridad",
   "emulator.backupNote": "Haz una copia de todas tus partidas guardadas en el servidor.",
   "emulator.downloadBackup": "Descargar copia de seguridad",
   "emulator.prepareBackup": "Preparar copia",
