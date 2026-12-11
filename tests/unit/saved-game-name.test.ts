@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { nameOf } from '#@/pages/library/settings/saves/saved-game-name.ts'
 
-describe('a saved game', () => {
-  it('is named as the library names it', () => {
+await describe('a saved game', async () => {
+  await it('is named as the library names it', () => {
     const game = {
       fileName: 'Quest (USA) (Rev 1).nes',
       gameTitle: '',
