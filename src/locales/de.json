@@ -197,7 +197,7 @@
   "emulator.backupNote": "Die Spielstände aller Spiele in einer Datei, zum Aufbewahren oder für den Umzug auf einen anderen Server. Beim Wiederherstellen wird nichts ersetzt.",
   "emulator.downloadBackup": "Backup herunterladen",
   "emulator.restoreBackup": "Backup wiederherstellen",
-  "emulator.backupRestored": "Spielstände für {{games}} Spiele wiederhergestellt. Spielstände: {{saves}}. Schnappschüsse: {{states}}.",
+  "emulator.backupRestored": "Spielstände wiederhergestellt. Spiele: {{games}}. Spielstände: {{saves}}. Schnappschüsse: {{states}}.",
   "emulator.backupSnapshots": "Schnappschüsse einschließen",
   "emulator.backupNotInLibrary": "Nicht in der Bibliothek, daher ausgelassen ({{count}}): {{names}}",
   "emulator.backupNoSaves": "Du hast noch keine Spielstände zum Sichern.",

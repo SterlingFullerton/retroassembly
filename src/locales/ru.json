@@ -205,7 +205,7 @@
   "emulator.backupNote": "Сохранения всех игр в одном файле: чтобы сберечь или перенести на другой сервер. Восстановление ничего не заменяет.",
   "emulator.downloadBackup": "Скачать резервную копию",
   "emulator.restoreBackup": "Восстановить из копии",
-  "emulator.backupRestored": "Сохранения восстановлены для игр: {{games}}. Игровые сохранения: {{saves}}. Снимки: {{states}}.",
+  "emulator.backupRestored": "Сохранения восстановлены. Игры: {{games}}. Игровые сохранения: {{saves}}. Снимки: {{states}}.",
   "emulator.backupSnapshots": "Включая снимки",
   "emulator.backupNotInLibrary": "Нет в библиотеке, пропущено ({{count}}): {{names}}",
   "emulator.backupNoSaves": "У вас пока нет сохранений для резервной копии.",

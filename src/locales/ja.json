@@ -196,7 +196,7 @@
   "emulator.backupNote": "すべてのゲームのセーブを1つのファイルにまとめます。保管や別のサーバーへの移行に使えます。復元しても既存のデータは置き換えられません。",
   "emulator.downloadBackup": "バックアップをダウンロード",
   "emulator.restoreBackup": "バックアップを復元",
-  "emulator.backupRestored": "{{games}}本のゲームのセーブを復元しました。ゲームセーブ: {{saves}}。スナップショット: {{states}}。",
+  "emulator.backupRestored": "セーブを復元しました。ゲーム: {{games}}。ゲームセーブ: {{saves}}。スナップショット: {{states}}。",
   "emulator.backupSnapshots": "スナップショットを含める",
   "emulator.backupNotInLibrary": "ライブラリにないため除外しました（{{count}}）: {{names}}",
   "emulator.backupNoSaves": "バックアップするセーブがまだありません。",

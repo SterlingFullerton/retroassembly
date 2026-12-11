@@ -197,7 +197,7 @@
   "emulator.backupNote": "I salvataggi di tutti i giochi in un unico file, da conservare o spostare su un altro server. Il ripristino non sostituisce nulla di ciò che hai.",
   "emulator.downloadBackup": "Scarica backup",
   "emulator.restoreBackup": "Ripristina backup",
-  "emulator.backupRestored": "Salvataggi ripristinati per {{games}} giochi. Salvataggi di gioco: {{saves}}. Istantanee: {{states}}.",
+  "emulator.backupRestored": "Salvataggi ripristinati. Giochi: {{games}}. Salvataggi di gioco: {{saves}}. Istantanee: {{states}}.",
   "emulator.backupSnapshots": "Includi istantanee",
   "emulator.backupNotInLibrary": "Non presenti nella libreria, quindi esclusi ({{count}}): {{names}}",
   "emulator.backupNoSaves": "Non hai ancora salvataggi di cui fare il backup.",

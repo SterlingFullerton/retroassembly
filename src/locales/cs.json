@@ -202,7 +202,7 @@
   "emulator.backupNote": "Uložené pozice všech her v jednom souboru, k uschování nebo přenesení na jiný server. Obnovení nic z toho, co máte, nepřepíše.",
   "emulator.downloadBackup": "Stáhnout zálohu",
   "emulator.restoreBackup": "Obnovit zálohu",
-  "emulator.backupRestored": "Uložené pozice obnoveny u {{games}} her. Uložení her: {{saves}}. Snímky: {{states}}.",
+  "emulator.backupRestored": "Uložené pozice obnoveny. Hry: {{games}}. Uložení her: {{saves}}. Snímky: {{states}}.",
   "emulator.backupSnapshots": "Včetně snímků",
   "emulator.backupNotInLibrary": "Nejsou v knihovně, proto vynecháno ({{count}}): {{names}}",
   "emulator.backupNoSaves": "Zatím nemáte žádné uložené pozice k zálohování.",

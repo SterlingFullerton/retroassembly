@@ -197,7 +197,7 @@
   "emulator.backupNote": "Las partidas de todos los juegos en un solo archivo, para guardarlas o llevarlas a otro servidor. Al restaurar no se reemplaza nada de lo que tienes.",
   "emulator.downloadBackup": "Descargar copia de seguridad",
   "emulator.restoreBackup": "Restaurar copia de seguridad",
-  "emulator.backupRestored": "Partidas restauradas en {{games}} juegos. Partidas guardadas: {{saves}}. Instantáneas: {{states}}.",
+  "emulator.backupRestored": "Partidas restauradas. Juegos: {{games}}. Partidas guardadas: {{saves}}. Instantáneas: {{states}}.",
   "emulator.backupSnapshots": "Incluir instantáneas",
   "emulator.backupNotInLibrary": "No están en la biblioteca, se omitieron ({{count}}): {{names}}",
   "emulator.backupNoSaves": "Aún no tienes partidas para copiar.",

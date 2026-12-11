@@ -196,7 +196,7 @@
   "emulator.backupNote": "将所有游戏的存档打包为一个文件，便于保存或迁移到其他服务器。恢复时不会替换您已有的任何内容。",
   "emulator.downloadBackup": "下载备份",
   "emulator.restoreBackup": "恢复备份",
-  "emulator.backupRestored": "已为 {{games}} 个游戏恢复存档。游戏存档：{{saves}}。快照：{{states}}。",
+  "emulator.backupRestored": "已恢复存档。游戏：{{games}}。游戏存档：{{saves}}。快照：{{states}}。",
   "emulator.backupSnapshots": "包含快照",
   "emulator.backupNotInLibrary": "不在游戏库中，已跳过（{{count}}）：{{names}}",
   "emulator.backupNoSaves": "您还没有可备份的存档。",

@@ -197,7 +197,7 @@
   "emulator.backupNote": "Os saves de todos os jogos em um único arquivo, para guardar ou levar para outro servidor. Restaurar não substitui nada do que você tem.",
   "emulator.downloadBackup": "Baixar backup",
   "emulator.restoreBackup": "Restaurar backup",
-  "emulator.backupRestored": "Saves restaurados em {{games}} jogos. Saves de jogo: {{saves}}. Capturas: {{states}}.",
+  "emulator.backupRestored": "Saves restaurados. Jogos: {{games}}. Saves de jogo: {{saves}}. Capturas: {{states}}.",
   "emulator.backupSnapshots": "Incluir capturas",
   "emulator.backupNotInLibrary": "Não estão na biblioteca, por isso ficaram de fora ({{count}}): {{names}}",
   "emulator.backupNoSaves": "Você ainda não tem saves para fazer backup.",
