@@ -44,12 +44,14 @@ test('download a backup of every save in the settings and restore it', async ({
   // Restored where it was made, there's nothing in it the player doesn't have
   let choosing = page.waitForEvent('filechooser')
   await backup.getByRole('button', { name: 'Restore backup' }).click()
-  await (await choosing).setFiles(file)
+  const chooser = await choosing
+  await chooser.setFiles(file)
   await expect(backup.getByText('Everything in this backup is already here.')).toBeVisible()
 
   // A file that isn't a backup is refused, in the server's words
   choosing = page.waitForEvent('filechooser')
   await backup.getByRole('button', { name: 'Restore backup' }).click()
-  await (await choosing).setFiles({ buffer: Buffer.from('not a zip'), mimeType: 'application/zip', name: 'other.zip' })
+  const again = await choosing
+  await again.setFiles({ buffer: Buffer.from('not a zip'), mimeType: 'application/zip', name: 'other.zip' })
   await expect(backup.getByText("This file isn't a backup of saves")).toBeVisible()
 })
