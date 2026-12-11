@@ -318,6 +318,7 @@ func (s *Server) Handler() (http.Handler, error) {
 		"GET /api/v1/roms/on_this_day":   s.signedIn(s.onThisDayPicks),
 		"GET /api/v1/roms/play_together": s.signedIn(s.playTogetherPicks),
 		"GET /api/v1/roms/search":        s.signedIn(s.searchRoms),
+		"GET /api/v1/roms/facets":        s.signedIn(s.listFacets),
 		// The pages with lists of games
 		"GET /api/v1/pages/library":           s.signedIn(s.libraryLayoutData),
 		"GET /api/v1/pages/library/home":      s.signedIn(s.homePageData),

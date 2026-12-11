@@ -275,6 +275,18 @@ export interface SearchPage {
   trimmedQuery: string
 }
 
+/** A genre or a publisher among a list's games, and how many of the games have it; '-' is the games with none */
+export interface FacetValue {
+  count: number
+  value: string
+}
+
+/** The genres and the publishers of a list's games, the most common first */
+export interface ListFacets {
+  genres: FacetValue[]
+  publishers: FacetValue[]
+}
+
 export interface SearchCounts {
   favorites: number
   games: number

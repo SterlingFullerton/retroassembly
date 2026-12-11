@@ -2,9 +2,11 @@ import { Button, Dialog } from '@radix-ui/themes'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { DialogCloseButton } from '../dialog-close-button.tsx'
+import { FacetPicker } from './facet-picker.tsx'
 import { FilterOption } from './filter-option.tsx'
 import { FilterSection } from './filter-section.tsx'
 import { playersChoices } from './list-filters.ts'
+import { useListFacets } from './use-list-facets.ts'
 import { useListFilters } from './use-list-filters.ts'
 
 /**
@@ -14,7 +16,8 @@ import { useListFilters } from './use-list-filters.ts'
 export function FiltersDialog() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { active, clearLink, filters, linkWith, offersFavorite } = useListFilters()
+  const { active, clearLink, filters, isFavoritesPage, linkWith, offersFacets, offersFavorite } = useListFilters()
+  const { data: facets } = useListFacets({ enabled: offersFacets, favorite: isFavoritesPage })
 
   async function clear() {
     await navigate(clearLink, { preventScrollReset: true, replace: true })
@@ -64,6 +67,31 @@ export function FiltersDialog() {
             </FilterOption>
           </div>
         </FilterSection>
+
+        {offersFacets ? (
+          <>
+            <FilterSection title={t('common.genres')}>
+              <FacetPicker
+                chosen={filters.genres}
+                linkWith={(genres) => linkWith({ genres })}
+                name={t('common.genres')}
+                testId='filter-genres'
+                unknownLabel={t('common.unknown')}
+                values={facets?.genres}
+              />
+            </FilterSection>
+            <FilterSection title={t('common.publisher')}>
+              <FacetPicker
+                chosen={filters.publishers}
+                linkWith={(publishers) => linkWith({ publishers })}
+                name={t('common.publisher')}
+                testId='filter-publishers'
+                unknownLabel={t('common.unknown')}
+                values={facets?.publishers}
+              />
+            </FilterSection>
+          </>
+        ) : null}
       </div>
 
       <div className='mt-4 flex items-center justify-between gap-2'>

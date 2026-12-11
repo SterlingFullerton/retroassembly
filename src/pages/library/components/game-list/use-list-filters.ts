@@ -1,7 +1,15 @@
 import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router'
 import { routes } from '../../../routes.ts'
-import { changeListFilters, clearListFilters, type ListFilters, readListFilters, withQuery } from './list-filters.ts'
+import {
+  changeListFilters,
+  clearListFilters,
+  type ListFilters,
+  readListFilters,
+  toggleValue,
+  unknownValue,
+  withQuery,
+} from './list-filters.ts'
 
 /** A filter that's on, as its chip names it, and the list's address without it */
 export interface ActiveFilter {
@@ -40,5 +48,31 @@ export function useListFilters() {
     active.push({ key: 'together', label: t('gameList.playersTogetherShort'), to: linkWith({ together: false }) })
   }
 
-  return { active, clearLink: withQuery(pathname, clearListFilters(search)), filters, linkWith, offersFavorite }
+  for (const genre of filters.genres) {
+    active.push({
+      key: `genre:${genre}`,
+      label: genre === unknownValue ? t('gameList.unknownGenre') : genre,
+      to: linkWith({ genres: toggleValue(filters.genres, genre) }),
+    })
+  }
+  for (const publisher of filters.publishers) {
+    active.push({
+      key: `publisher:${publisher}`,
+      label: publisher === unknownValue ? t('gameList.unknownPublisher') : publisher,
+      to: linkWith({ publishers: toggleValue(filters.publishers, publisher) }),
+    })
+  }
+
+  // History is the games played, which the genres and publishers aren't counted for
+  const offersFacets = pathname !== routes.libraryHistory
+
+  return {
+    active,
+    clearLink: withQuery(pathname, clearListFilters(search)),
+    filters,
+    isFavoritesPage,
+    linkWith,
+    offersFacets,
+    offersFavorite,
+  }
 }
