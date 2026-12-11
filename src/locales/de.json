@@ -272,6 +272,7 @@
   "gamepad.notConnected": "Nicht verbunden.",
   "gamepad.forget": "Vergessen",
   "gamepad.otherButtons": "Weitere Tasten",
+  "gamepad.sticks": "Sticks",
   "gamepad.sameModelShares": "Controller desselben Modells teilen sich diese Tasten.",
   "gamepad.pressAnyKey": "Drücken Sie eine beliebige Taste auf Ihrem Gamepad",
   "gamepad.pressToUse": "Drücken Sie eine Taste, um einen Controller zu verwenden",

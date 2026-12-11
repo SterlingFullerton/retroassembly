@@ -132,3 +132,31 @@ export function setShortcut(
     [name]: formatShortcut(name === '$fast_forward' ? fastForward.prefix : rewind.prefix, getShortcut(value).key),
   }
 }
+
+/** How far each button is pressed, from 0 to 1, and each stick axis is pushed, from -1 to 1 */
+export interface PadLevels {
+  axes: number[]
+  buttons: number[]
+}
+
+// In twentieths: fine enough to see a trigger travel, coarse enough that a resting stick's jitter redraws nothing
+function inSteps(value: number) {
+  return Math.round(Math.max(-1, Math.min(1, value)) * 20) / 20
+}
+
+/**
+ * A controller's buttons and sticks as the test shows them. A trigger says how far it's pulled; a button that only says
+ * it's pressed counts as all the way
+ */
+export function readPadLevels(gamepad: {
+  axes: readonly number[]
+  buttons: readonly { pressed: boolean; value: number }[]
+}): PadLevels {
+  return {
+    axes: gamepad.axes.map((axis) => (Number.isFinite(axis) ? inSteps(axis) : 0)),
+    buttons: gamepad.buttons.map(({ pressed, value }) => {
+      const level = Number.isFinite(value) ? inSteps(Math.abs(value)) : 0
+      return pressed && level === 0 ? 1 : level
+    }),
+  }
+}

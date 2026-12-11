@@ -272,6 +272,7 @@
   "gamepad.notConnected": "Non connectée.",
   "gamepad.forget": "Oublier",
   "gamepad.otherButtons": "Autres boutons",
+  "gamepad.sticks": "Sticks",
   "gamepad.sameModelShares": "Les manettes du même modèle partagent ces boutons.",
   "gamepad.pressAnyKey": "Appuyez sur n'importe quelle touche de votre manette",
   "gamepad.pressToUse": "Appuyez sur un bouton pour utiliser une manette",

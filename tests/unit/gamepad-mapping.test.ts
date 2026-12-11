@@ -7,6 +7,7 @@ import {
   getPersistentMapping,
   getShortcutOptions,
   getUnmappedButtons,
+  readPadLevels,
   setShortcut,
 } from '#@/input/gamepad-mapping.ts'
 
@@ -22,6 +23,10 @@ const mapping = {
   input_player1_r2_btn: '7',
   input_player1_select_btn: '8',
   input_rewind_btn: '6',
+}
+
+function button(value: number, pressed = value > 0.5) {
+  return { pressed, value }
 }
 
 await describe('a controller’s buttons in Settings', async () => {
@@ -87,5 +92,24 @@ await describe('a controller’s shortcuts in Settings', async () => {
     assert.equal(key.$rewind, 'Select + L1')
     assert.equal(key.$fast_forward, 'Select + R2')
     assert.equal(setShortcut(mapping, { name: '$pause', value: 'L3 + R3' }).$pause, 'L3 + R3')
+  })
+})
+
+await describe('a controller’s buttons and sticks as tested', async () => {
+  await it('say how far a trigger is pulled, in steps', () => {
+    const { buttons } = readPadLevels({ axes: [], buttons: [button(0), button(0.33), button(0.62), button(1)] })
+    assert.deepEqual(buttons, [0, 0.35, 0.6, 1])
+  })
+
+  await it('count a button that only says it’s pressed as all the way', () => {
+    assert.deepEqual(readPadLevels({ axes: [], buttons: [button(0, true), button(Number.NaN, true)] }).buttons, [1, 1])
+  })
+
+  await it('keep a resting stick still, and a pushed one within its edges', () => {
+    const { axes } = readPadLevels({ axes: [0.012, -0.02, 1.2, -0.48, Number.NaN], buttons: [] })
+    assert.deepEqual(
+      axes.map((axis) => axis + 0),
+      [0, 0, 1, -0.5, 0],
+    )
   })
 })

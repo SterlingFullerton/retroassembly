@@ -31,7 +31,7 @@ export interface GamepadInputButton {
 export function GamepadInput({
   button,
   disabled,
-  held,
+  levels,
   listening,
   mapping,
   note,
@@ -41,7 +41,7 @@ export function GamepadInput({
 }: Readonly<{
   button: GamepadInputButton
   disabled: boolean
-  held: boolean[]
+  levels: number[]
   listening: boolean
   mapping: GamepadShortcutMapping
   note?: ReactNode
@@ -74,8 +74,8 @@ export function GamepadInput({
   return (
     <ControlRow icon={icon} note={note} text={button.text}>
       <BindingButton
-        held={value !== '' && held[Number(value)]}
         label={button.label}
+        level={value === '' ? 0 : (levels[Number(value)] ?? 0)}
         listening={listening}
         onPick={onPick}
         value={shown.name}

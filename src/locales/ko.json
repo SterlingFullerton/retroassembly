@@ -271,6 +271,7 @@
   "gamepad.notConnected": "연결되지 않았습니다.",
   "gamepad.forget": "선택 해제",
   "gamepad.otherButtons": "기타 버튼",
+  "gamepad.sticks": "스틱",
   "gamepad.sameModelShares": "같은 모델의 컨트롤러는 이 버튼 설정을 함께 씁니다.",
   "gamepad.pressAnyKey": "게임패드의 아무 키나 누르세요",
   "gamepad.pressToUse": "버튼을 눌러 컨트롤러 사용",

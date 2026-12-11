@@ -271,6 +271,7 @@
   "gamepad.notConnected": "未连接。",
   "gamepad.forget": "忘记",
   "gamepad.otherButtons": "其他按键",
+  "gamepad.sticks": "摇杆",
   "gamepad.sameModelShares": "同型号的手柄共用这些按键设置。",
   "gamepad.pressAnyKey": "按下手柄上的任意键",
   "gamepad.pressToUse": "按任意按钮以使用手柄",

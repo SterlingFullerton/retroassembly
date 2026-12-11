@@ -272,6 +272,7 @@
   "gamepad.notConnected": "Non collegato.",
   "gamepad.forget": "Dimentica",
   "gamepad.otherButtons": "Altri pulsanti",
+  "gamepad.sticks": "Levette",
   "gamepad.sameModelShares": "I controller dello stesso modello condividono questi pulsanti.",
   "gamepad.pressAnyKey": "Premi qualsiasi tasto sul tuo controller",
   "gamepad.pressToUse": "Premi un pulsante per usare un controller",

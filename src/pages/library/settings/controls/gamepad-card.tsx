@@ -4,8 +4,9 @@ import { useTranslation } from 'react-i18next'
 import { isValveController } from '#@/pages/library/hooks/use-confirm-button-style.ts'
 import { GamepadLiveButtons } from './gamepad-live-buttons.tsx'
 import { GamepadMapping } from './gamepad-mapping.tsx'
+import { GamepadSticks } from './gamepad-sticks.tsx'
 import { GamepadTitle } from './gamepad-title.tsx'
-import { useHeldButtons } from './use-held-buttons.ts'
+import { usePadLevels } from './use-pad-levels.ts'
 
 /**
  * A connected controller. Player 1's holds its buttons, to test and to change; any other holds its buttons to test, lit
@@ -27,7 +28,8 @@ export function GamepadCard({
   shared?: boolean
 }>) {
   const { t } = useTranslation()
-  const held = useHeldButtons(gamepad.index)
+  const levels = usePadLevels(gamepad.index)
+  const standard = gamepad.mapping === 'standard'
 
   return (
     <section
@@ -58,15 +60,16 @@ export function GamepadCard({
             {t('gamepad.liveCheck')}
             {shared ? ` ${t('gamepad.sameModelShares')}` : null}
           </p>
-          <GamepadMapping gamepad={gamepad} held={held} />
+          <GamepadMapping gamepad={gamepad} levels={levels} />
         </>
       ) : (
-        <div className='mt-3'>
+        <div className='mt-3 flex flex-wrap items-center gap-x-6 gap-y-3'>
           <GamepadLiveButtons
             buttons={gamepad.buttons.map((_, button) => button)}
-            held={held}
-            standard={gamepad.mapping === 'standard'}
+            levels={levels.buttons}
+            standard={standard}
           />
+          {levels.axes.length > 1 ? <GamepadSticks axes={levels.axes} standard={standard} /> : null}
         </div>
       )}
     </section>

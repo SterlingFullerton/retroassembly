@@ -278,6 +278,7 @@
   "gamepad.notConnected": "Není připojen.",
   "gamepad.forget": "Zapomenout",
   "gamepad.otherButtons": "Ostatní tlačítka",
+  "gamepad.sticks": "Páčky",
   "gamepad.sameModelShares": "Ovladače stejného modelu sdílejí tato tlačítka.",
   "gamepad.pressAnyKey": "Stiskněte libovolnou klávesu na svém gamepadu",
   "gamepad.pressToUse": "Stiskněte tlačítko a použijte ovladač",

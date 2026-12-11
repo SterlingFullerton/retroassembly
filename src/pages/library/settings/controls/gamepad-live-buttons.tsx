@@ -1,15 +1,20 @@
 import { clsx } from 'clsx'
 import { getPadButtonName } from '#@/input/gamepad-mapping.ts'
+import { LevelFill } from './level-fill.tsx'
 
-/** Some of a controller's buttons, each lit while it's held: a check that the button reaches the app */
+/**
+ * Some of a controller's buttons, each lit while it's held and filled by how far it's pressed: a check that the button
+ * reaches the app, and that a trigger travels all the way
+ */
 export function GamepadLiveButtons({
   buttons,
-  held,
+  levels,
   standard,
 }: Readonly<{
   /** The browser's numbers for the buttons to show */
   buttons: number[]
-  held: boolean[]
+  /** How far each of the controller's buttons is pressed, from 0 to 1 */
+  levels: number[]
   /** Whether the browser knows the controller's layout, so its buttons can be named */
   standard: boolean
 }>) {
@@ -17,16 +22,21 @@ export function GamepadLiveButtons({
     <div className='flex flex-wrap gap-1.5'>
       {buttons.map((button) => {
         const { icon, name } = getPadButtonName(button, standard)
+        const level = levels[button] ?? 0
         return (
           <span
             className={clsx(
-              'grid h-7 min-w-9 place-items-center rounded border px-2 text-xs font-semibold transition-colors',
-              held[button] ? 'border-(--accent-9) bg-(--accent-9) text-white' : 'border-(--gray-6) text-(--gray-11)',
+              'relative grid h-7 min-w-9 place-items-center overflow-hidden rounded border px-2 text-xs font-semibold transition-colors',
+              level > 0 ? 'border-(--accent-9)' : 'border-(--gray-6)',
+              level >= 1 ? 'text-white' : 'text-(--gray-11)',
             )}
-            data-held={held[button] ? '' : undefined}
+            data-held={level > 0 ? '' : undefined}
             key={button}
           >
-            {icon ? <span className={clsx('size-4', icon)} /> : name}
+            <LevelFill level={level} />
+            <span className='relative grid place-items-center'>
+              {icon ? <span className={clsx('size-4', icon)} /> : name}
+            </span>
           </span>
         )
       })}

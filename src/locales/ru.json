@@ -282,6 +282,7 @@
   "gamepad.notConnected": "Не подключён.",
   "gamepad.forget": "Забыть",
   "gamepad.otherButtons": "Другие кнопки",
+  "gamepad.sticks": "Стики",
   "gamepad.sameModelShares": "Контроллеры одной модели используют общие настройки кнопок.",
   "gamepad.pressAnyKey": "Нажмите любую клавишу на геймпаде",
   "gamepad.pressToUse": "Нажмите кнопку, чтобы использовать контроллер",
