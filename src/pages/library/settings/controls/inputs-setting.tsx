@@ -2,14 +2,16 @@ import { SegmentedControl } from '@radix-ui/themes'
 import { clsx } from 'clsx'
 import { useState, useTransition } from 'react'
 import { useTranslation } from 'react-i18next'
+import { getActiveGamepad } from '#@/utils/client/gamepad.ts'
 import { ConfirmButtonSettings } from './confirm-button-settings.tsx'
 import { GamepadInputs } from './gamepad-inputs.tsx'
 import { KeyboardShortcuts } from './keyboard-shortcuts.tsx'
 
 export function InputsSettings() {
   const { t } = useTranslation()
-  const [current, setCurrent] = useState('keyboard')
-  const [currentContent, setCurrentContent] = useState('keyboard')
+  // Opened on the controller's side with one in use, as it's the one in hand
+  const [current, setCurrent] = useState(() => (getActiveGamepad() ? 'gamepad' : 'keyboard'))
+  const [currentContent, setCurrentContent] = useState(current)
 
   const [isPending, startTransition] = useTransition()
 
