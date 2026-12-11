@@ -20,19 +20,14 @@ export function FiltersDialog() {
   const { active, clearLink, filters, isFavoritesPage, linkWith, offersFacets, offersFavorite } = useListFilters()
   const { data: facets } = useListFacets({ enabled: offersFacets, favorite: isFavoritesPage })
 
-  // Where the panel is scrolled to, when its filters don't all fit: its own scrollbar, which shows on a phone too and
-  // without being scrolled first, and a lower edge that fades while there's more below. Looked at again whenever it's
-  // scrolled, resized or its filters change, as choosing, searching and Show all change how long it is
+  // Whether there's more of the panel below what shows, which its lower edge then fades to say: the app's scroll bar
+  // only shows under the pointer or while scrolling. Looked at again whenever it's scrolled, resized or its filters
+  // change, as choosing, searching and Show all change how long it is
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null)
-  const [scrolled, setScrolled] = useState({ hasMoreBelow: false, size: 1, start: 0 })
+  const [hasMoreBelow, setHasMoreBelow] = useState(false)
   const lookBelow = useCallback(() => {
     if (scroller) {
-      const { clientHeight, scrollHeight, scrollTop } = scroller
-      setScrolled({
-        hasMoreBelow: scrollHeight - scrollTop - clientHeight > 4,
-        size: clientHeight / scrollHeight,
-        start: scrollTop / scrollHeight,
-      })
+      setHasMoreBelow(scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight > 4)
     }
   }, [scroller])
   useEffect(() => {
@@ -49,7 +44,6 @@ export function FiltersDialog() {
       changed.disconnect()
     }
   }, [lookBelow, scroller])
-  const scrolls = scrolled.size < 0.99
 
   async function clear() {
     await navigate(clearLink, { preventScrollReset: true, replace: true })
@@ -64,80 +58,75 @@ export function FiltersDialog() {
     >
       <Dialog.Title>{t('gameList.filters')}</Dialog.Title>
 
-      <div className='filters-scroll-wrap relative flex min-h-0 flex-col'>
-        <div
-          className='filters-scroll flex max-h-[60vh] flex-col gap-5 overflow-y-auto p-1 pr-4'
-          data-more-below={scrolled.hasMoreBelow || undefined}
-          onScroll={lookBelow}
-          ref={setScroller}
-        >
-          {offersFavorite ? (
-            <FilterSection title={t('nav.favorites')}>
-              <div className='flex flex-wrap gap-2'>
-                <FilterOption pressed={filters.favorite} to={linkWith({ favorite: !filters.favorite })}>
-                  <span className={filters.favorite ? 'icon-[mdi--heart]' : 'icon-[mdi--heart-outline]'} />
-                  {t('gameList.favoritesOnly')}
-                </FilterOption>
-              </div>
-            </FilterSection>
-          ) : null}
-
-          <FilterSection title={t('gameList.players')}>
+      {/* The app's own scroll bar, in a gutter of its own beside the filters */}
+      <div
+        className='filters-scroll flex max-h-[60vh] [scrollbar-gutter:stable] flex-col gap-5 overflow-y-auto p-1 pr-2'
+        data-more-below={hasMoreBelow || undefined}
+        data-scroll-bar='y'
+        onScroll={lookBelow}
+        ref={setScroller}
+      >
+        {offersFavorite ? (
+          <FilterSection title={t('nav.favorites')}>
             <div className='flex flex-wrap gap-2'>
-              <FilterOption pressed={!filters.players} to={linkWith({ players: '' })}>
-                {t('gameList.playersAny')}
+              <FilterOption pressed={filters.favorite} to={linkWith({ favorite: !filters.favorite })}>
+                <span className={filters.favorite ? 'icon-[mdi--heart]' : 'icon-[mdi--heart-outline]'} />
+                {t('gameList.favoritesOnly')}
               </FilterOption>
-              {playersChoices.map((choice) => (
-                <FilterOption key={choice} pressed={filters.players === choice} to={linkWith({ players: choice })}>
-                  {t('gameList.playersAtLeast', { count: Number(choice) })}
-                </FilterOption>
-              ))}
-            </div>
-            {/* It counts each console's controllers against the players chosen, so it waits for a choice */}
-            <div className='flex flex-wrap items-center gap-x-3 gap-y-1'>
-              <FilterOption
-                disabled={!filters.players}
-                pressed={filters.together}
-                to={linkWith({ together: !filters.together })}
-              >
-                <span className={filters.together ? 'icon-[mdi--check]' : 'icon-[mdi--account-multiple]'} />
-                {t('gameList.playersTogether')}
-              </FilterOption>
-              <span className='text-xs text-(--gray-10)'>{t('gameList.playersTogetherHint')}</span>
             </div>
           </FilterSection>
-
-          {offersFacets ? (
-            <>
-              <FilterSection title={t('common.genres')}>
-                <FacetPicker
-                  chosen={filters.genres}
-                  linkWith={(genres) => linkWith({ genres })}
-                  name={t('common.genres')}
-                  testId='filter-genres'
-                  unknownLabel={t('common.unknown')}
-                  values={facets?.genres}
-                />
-              </FilterSection>
-              <FilterSection title={t('common.publisher')}>
-                <FacetPicker
-                  chosen={filters.publishers}
-                  linkWith={(publishers) => linkWith({ publishers })}
-                  name={t('common.publisher')}
-                  testId='filter-publishers'
-                  unknownLabel={t('common.unknown')}
-                  values={facets?.publishers}
-                />
-              </FilterSection>
-            </>
-          ) : null}
-          <div aria-hidden className='filters-fade' />
-        </div>
-        {scrolls ? (
-          <div aria-hidden className='filters-scrollbar' data-testid='filters-scrollbar'>
-            <div style={{ height: `${scrolled.size * 100}%`, top: `${scrolled.start * 100}%` }} />
-          </div>
         ) : null}
+
+        <FilterSection title={t('gameList.players')}>
+          <div className='flex flex-wrap gap-2'>
+            <FilterOption pressed={!filters.players} to={linkWith({ players: '' })}>
+              {t('gameList.playersAny')}
+            </FilterOption>
+            {playersChoices.map((choice) => (
+              <FilterOption key={choice} pressed={filters.players === choice} to={linkWith({ players: choice })}>
+                {t('gameList.playersAtLeast', { count: Number(choice) })}
+              </FilterOption>
+            ))}
+          </div>
+          {/* It counts each console's controllers against the players chosen, so it waits for a choice */}
+          <div className='flex flex-wrap items-center gap-x-3 gap-y-1'>
+            <FilterOption
+              disabled={!filters.players}
+              pressed={filters.together}
+              to={linkWith({ together: !filters.together })}
+            >
+              <span className={filters.together ? 'icon-[mdi--check]' : 'icon-[mdi--account-multiple]'} />
+              {t('gameList.playersTogether')}
+            </FilterOption>
+            <span className='text-xs text-(--gray-10)'>{t('gameList.playersTogetherHint')}</span>
+          </div>
+        </FilterSection>
+
+        {offersFacets ? (
+          <>
+            <FilterSection title={t('common.genres')}>
+              <FacetPicker
+                chosen={filters.genres}
+                linkWith={(genres) => linkWith({ genres })}
+                name={t('common.genres')}
+                testId='filter-genres'
+                unknownLabel={t('common.unknown')}
+                values={facets?.genres}
+              />
+            </FilterSection>
+            <FilterSection title={t('common.publisher')}>
+              <FacetPicker
+                chosen={filters.publishers}
+                linkWith={(publishers) => linkWith({ publishers })}
+                name={t('common.publisher')}
+                testId='filter-publishers'
+                unknownLabel={t('common.unknown')}
+                values={facets?.publishers}
+              />
+            </FilterSection>
+          </>
+        ) : null}
+        <div aria-hidden className='filters-fade' />
       </div>
 
       <div className='mt-4 flex items-center justify-between gap-2'>
