@@ -133,7 +133,7 @@ test('a controller moves over its drawn buttons without changing one, and a pres
 
   await gamepadTab.focus()
   // Down the left of the drawn controller: the trigger, the shoulder button, Select, then the D-pad
-  for (const row of ['L2', 'L1', 'Select', 'Up']) {
+  for (const row of ['L2', 'L1', 'Select', 'Right']) {
     await press(page, 0, 13)
     await expect(page.getByRole('button', { name: new RegExp(`^${row}:`, 'u') })).toBeFocused()
   }
