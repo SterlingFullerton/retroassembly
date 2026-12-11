@@ -73,7 +73,8 @@ test('download a backup of every save in the settings and restore it', async ({
   // Automatic snapshots past the newest three are cleaned up once that's confirmed; the rest of the saves stay
   await expect(game.getByRole('button', { name: 'Delete older snapshots' })).toHaveCount(0)
   await page.evaluate(async () => {
-    const saves = await (await fetch('/api/v1/saves')).json()
+    const answer = await fetch('/api/v1/saves')
+    const saves = await answer.json()
     for (let index = 0; index < 5; index += 1) {
       const form = new FormData()
       form.set('core', 'fceumm')
@@ -86,6 +87,9 @@ test('download a backup of every save in the settings and restore it', async ({
   })
   await page.reload({ waitUntil: 'load' })
   await expect(page.getByTestId('saves-delete-older')).toBeVisible()
+  await game.getByRole('button', { name: 'Delete older snapshots' }).click()
+  await page.keyboard.press('Escape')
+  await expect(game.getByRole('button', { name: 'Delete older snapshots' })).toBeFocused()
   await game.getByRole('button', { name: 'Delete older snapshots' }).click()
   const cleaning = page.getByRole('alertdialog')
   await expect(cleaning).toContainText('Delete older snapshots of babelblox?')
