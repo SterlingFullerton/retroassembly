@@ -54,7 +54,8 @@ export function FiltersDialog() {
       aria-describedby={undefined}
       className='filters-dialog'
       data-testid='filters-dialog'
-      maxWidth='30rem'
+      // Wider on a large screen, where more of a long list's values fit on each row
+      maxWidth={{ initial: '30rem', xl: '42rem' }}
     >
       <Dialog.Title>{t('gameList.filters')}</Dialog.Title>
 
