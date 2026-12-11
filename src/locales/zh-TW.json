@@ -213,6 +213,7 @@
   "emulator.inGameSaveAccepts": "支援 {{types}}",
   "emulator.earlierVersions": "較早的版本",
   "emulator.inUse": "使用中",
+  "emulator.backup": "備份（遊戲存檔）",
   "emulator.backupNote": "備份您儲存在伺服器上的所有遊戲存檔。",
   "emulator.downloadBackup": "下載備份",
   "emulator.prepareBackup": "準備備份",
@@ -812,6 +813,5 @@
   "saves.delete": "刪除存檔",
   "saves.deleteTitle": "刪除你在 {{game}} 的存檔？",
   "saves.deleteDescription": "將刪除該遊戲的遊戲存檔和快照，無法復原。",
-  "saves.deleteFailed": "無法刪除這些存檔，請再試一次。",
-  "saves.backup": "備份全部存檔"
+  "saves.deleteFailed": "無法刪除這些存檔，請再試一次。"
 }

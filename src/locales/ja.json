@@ -213,6 +213,7 @@
   "emulator.inGameSaveAccepts": "対応形式: {{types}}",
   "emulator.earlierVersions": "以前のバージョン",
   "emulator.inUse": "使用中",
+  "emulator.backup": "バックアップ（ゲームのセーブ）",
   "emulator.backupNote": "サーバーに保存されているあなたのゲームセーブをすべてバックアップします。",
   "emulator.downloadBackup": "バックアップをダウンロード",
   "emulator.prepareBackup": "バックアップを準備",
@@ -812,6 +813,5 @@
   "saves.delete": "セーブデータを削除",
   "saves.deleteTitle": "{{game}} のセーブデータを削除しますか？",
   "saves.deleteDescription": "このゲームのセーブとスナップショットを削除します。元に戻せません。",
-  "saves.deleteFailed": "セーブデータを削除できませんでした。もう一度お試しください。",
-  "saves.backup": "すべてのセーブデータをバックアップ"
+  "saves.deleteFailed": "セーブデータを削除できませんでした。もう一度お試しください。"
 }

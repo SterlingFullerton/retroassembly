@@ -214,6 +214,7 @@
   "emulator.inGameSaveAccepts": "Accepte {{types}}",
   "emulator.earlierVersions": "Versions précédentes",
   "emulator.inUse": "Utilisée",
+  "emulator.backup": "Sauvegardes de secours (sauvegardes de jeu)",
   "emulator.backupNote": "Sauvegardez toutes vos sauvegardes de jeu stockées sur le serveur.",
   "emulator.downloadBackup": "Télécharger la copie",
   "emulator.prepareBackup": "Préparer la sauvegarde",
@@ -825,6 +826,5 @@
   "saves.delete": "Supprimer les sauvegardes",
   "saves.deleteTitle": "Supprimer vos sauvegardes de {{game}} ?",
   "saves.deleteDescription": "Ses sauvegardes de jeu et ses instantanés seront supprimés. Cette action est irréversible.",
-  "saves.deleteFailed": "Impossible de supprimer ces sauvegardes. Réessayez.",
-  "saves.backup": "Sauvegarder toutes les sauvegardes"
+  "saves.deleteFailed": "Impossible de supprimer ces sauvegardes. Réessayez."
 }

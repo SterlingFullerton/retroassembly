@@ -222,6 +222,7 @@
   "emulator.inGameSaveAccepts": "Принимает {{types}}",
   "emulator.earlierVersions": "Предыдущие версии",
   "emulator.inUse": "Используется",
+  "emulator.backup": "Резервные копии (сохранения игр)",
   "emulator.backupNote": "Создайте резервную копию всех ваших сохранений, хранящихся на сервере.",
   "emulator.downloadBackup": "Скачать резервную копию",
   "emulator.prepareBackup": "Подготовить копию",
@@ -859,6 +860,5 @@
   "saves.delete": "Удалить сохранения",
   "saves.deleteTitle": "Удалить ваши сохранения игры {{game}}?",
   "saves.deleteDescription": "Будут удалены её игровые сохранения и снимки. Это нельзя отменить.",
-  "saves.deleteFailed": "Не удалось удалить сохранения. Попробуйте ещё раз.",
-  "saves.backup": "Резервная копия всех сохранений"
+  "saves.deleteFailed": "Не удалось удалить сохранения. Попробуйте ещё раз."
 }

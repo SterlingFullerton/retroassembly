@@ -214,6 +214,7 @@
   "emulator.inGameSaveAccepts": "Acepta {{types}}",
   "emulator.earlierVersions": "Versiones anteriores",
   "emulator.inUse": "En uso",
+  "emulator.backup": "Copias de seguridad (partidas guardadas)",
   "emulator.backupNote": "Haz una copia de todas tus partidas guardadas en el servidor.",
   "emulator.downloadBackup": "Descargar copia de seguridad",
   "emulator.prepareBackup": "Preparar copia",
@@ -825,6 +826,5 @@
   "saves.delete": "Eliminar partidas guardadas",
   "saves.deleteTitle": "¿Eliminar tus partidas guardadas de {{game}}?",
   "saves.deleteDescription": "Se eliminarán sus partidas guardadas y sus instantáneas. No se puede deshacer.",
-  "saves.deleteFailed": "No se pudieron eliminar las partidas guardadas. Inténtalo de nuevo.",
-  "saves.backup": "Copia de todas las partidas guardadas"
+  "saves.deleteFailed": "No se pudieron eliminar las partidas guardadas. Inténtalo de nuevo."
 }

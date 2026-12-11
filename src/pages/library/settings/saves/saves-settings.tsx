@@ -172,7 +172,7 @@ export function SavesSettings() {
       <section data-sn-section=''>
         <SettingsTitle className='mb-0'>
           <span className='icon-[mdi--archive]' />
-          {t('saves.backup')}
+          {t('emulator.backup')}
         </SettingsTitle>
         <SaveBackupSettings onRestored={() => mutate()} />
       </section>

@@ -214,6 +214,7 @@
   "emulator.inGameSaveAccepts": "Accetta {{types}}",
   "emulator.earlierVersions": "Versioni precedenti",
   "emulator.inUse": "In uso",
+  "emulator.backup": "Backup (salvataggi di gioco)",
   "emulator.backupNote": "Esegui il backup di tutti i tuoi salvataggi presenti sul server.",
   "emulator.downloadBackup": "Scarica backup",
   "emulator.prepareBackup": "Prepara backup",
@@ -825,6 +826,5 @@
   "saves.delete": "Elimina i salvataggi",
   "saves.deleteTitle": "Eliminare i tuoi salvataggi di {{game}}?",
   "saves.deleteDescription": "Verranno eliminati i salvataggi di gioco e le istantanee. L'operazione non può essere annullata.",
-  "saves.deleteFailed": "Impossibile eliminare i salvataggi. Riprova.",
-  "saves.backup": "Backup di tutti i salvataggi"
+  "saves.deleteFailed": "Impossibile eliminare i salvataggi. Riprova."
 }
