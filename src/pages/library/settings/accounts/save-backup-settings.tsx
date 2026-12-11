@@ -1,12 +1,62 @@
 import { Button, Flex, Switch, Text } from '@radix-ui/themes'
 import { fileOpen } from 'browser-fs-access'
-import { useState } from 'react'
+import { Fragment, type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import useSWRMutation from 'swr/mutation'
 import { client, parseResponse } from '#@/api/client.ts'
 import type { LibrarySaveBackupResult } from '#@/api/types.ts'
 import { formatBytes } from '#@/utils/client/format-bytes.ts'
 import { combineRestored } from './backup-parts.ts'
+
+interface SummaryRow {
+  /** Said under the value, smaller: the names behind a count, or what to do about it */
+  detail?: string
+  label: string
+  value: number | string
+  /** Something the player should act on */
+  warns?: boolean
+}
+
+interface SummaryProps {
+  rows: SummaryRow[]
+  title: string
+}
+
+/** What preparing or restoring a backup came to: a title, and each figure on its own line beside its name */
+function Summary({
+  children,
+  rows,
+  testId,
+  title,
+}: Readonly<SummaryProps & { children?: ReactNode; testId?: string }>) {
+  return (
+    <div className='rounded-(--radius-3) border border-(--gray-a5) p-3 text-sm' data-testid={testId}>
+      <div className='font-semibold'>{title}</div>
+      {rows.length > 0 ? (
+        <dl className='mt-2 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1'>
+          {rows.map(({ detail, label, value, warns }) => (
+            <Fragment key={label}>
+              <dt className={warns ? 'text-(--red-11)' : 'text-(--gray-11)'}>{label}</dt>
+              <dd className={`min-w-0 tabular-nums ${warns ? 'text-(--red-11)' : ''}`}>
+                {value}
+                {detail ? <span className='block text-xs break-words text-(--gray-11)'>{detail}</span> : null}
+              </dd>
+            </Fragment>
+          ))}
+        </dl>
+      ) : null}
+      {children}
+    </div>
+  )
+}
+
+function sum(values: number[]) {
+  let total = 0
+  for (const value of values) {
+    total += value
+  }
+  return total
+}
 
 /**
  * All the player's saves as one file, in their account's settings: every game's own save with every emulator, its
@@ -19,7 +69,7 @@ export function SaveBackupSettings() {
   const { i18n, t } = useTranslation()
   const [withSnapshots, setWithSnapshots] = useState(true)
   // What the last download or restore came to, said under the buttons
-  const [outcome, setOutcome] = useState<{ failed?: boolean; lines: string[]; warnings?: string[] }>()
+  const [outcome, setOutcome] = useState<{ failed?: boolean; lines: string[]; summary?: SummaryProps }>()
   // The files of the backup that was prepared, each to download: one, unless it's too large for one file
   const [games, setGames] = useState(0)
   const [parts, setParts] = useState<{ href: string; size: number }[]>()
@@ -73,28 +123,36 @@ export function SaveBackupSettings() {
       return
     }
     const result = combineRestored(results)
-    const lines = [
-      result.gameSaves + result.states > 0
-        ? t('emulator.backupRestored', { games: result.games, saves: result.gameSaves, states: result.states })
-        : t('emulator.backupNothingNew'),
-    ]
+    const restored = result.gameSaves + result.states > 0
+    const rows: SummaryRow[] = restored
+      ? [
+          { label: t('emulator.backupGames'), value: result.games },
+          { label: t('emulator.backupGameSaves'), value: result.gameSaves },
+          { label: t('emulator.backupStates'), value: result.states },
+        ]
+      : []
     if (result.notFound > 0) {
       const names = result.notFoundGames.slice(0, 20).map(({ fileName, title }) => title || fileName)
       const more = result.notFound - names.length
-      lines.push(
-        t('emulator.backupNotInLibrary', {
-          count: result.notFound,
-          names: [...names, ...(more > 0 ? [`+${more}`] : [])].join(', '),
-        }),
-      )
+      rows.push({
+        detail: [...names, ...(more > 0 ? [`+${more}`] : [])].join(', '),
+        label: t('emulator.backupSkipped'),
+        value: result.notFound,
+      })
     }
-    const warnings = [
-      ...result.missing.map(({ parts, total }) =>
-        t('emulator.backupPartsMissing', { count: total, parts: parts.join(', ') }),
-      ),
-      ...failures,
-    ]
-    setOutcome({ lines, warnings })
+    for (const { parts: missing, total } of result.missing) {
+      rows.push({
+        detail: t('emulator.backupMissingNote'),
+        label: t('emulator.backupMissing'),
+        value: `${missing.join(', ')} / ${total}`,
+        warns: true,
+      })
+    }
+    setOutcome({
+      failed: true,
+      lines: failures,
+      summary: { rows, title: restored ? t('emulator.backupRestoredTitle') : t('emulator.backupNothingNew') },
+    })
   })
 
   return (
@@ -139,34 +197,34 @@ export function SaveBackupSettings() {
         </Button>
       </div>
       {parts ? (
-        <div className='flex flex-col gap-2' data-testid='save-backup-parts'>
-          <div className='text-xs text-(--gray-11)'>
-            {parts.length > 1
-              ? t('emulator.backupParts', { count: parts.length })
-              : t('emulator.backupReady', { games })}
-          </div>
-          <div className='flex flex-wrap gap-2'>
+        <Summary
+          rows={[
+            { label: t('emulator.backupGames'), value: games },
+            { label: t('emulator.backupSize'), value: formatBytes(sum(parts.map(({ size }) => size)), i18n.language) },
+            ...(parts.length > 1 ? [{ label: t('emulator.backupFiles'), value: parts.length }] : []),
+          ]}
+          testId='save-backup-parts'
+          title={t('emulator.backupReadyTitle')}
+        >
+          <div className='mt-3 flex flex-wrap gap-2'>
             {parts.map(({ href, size }, index) => (
               <Button asChild key={href} size='1' variant='soft'>
                 <a download href={href}>
                   <span className='icon-[mdi--archive-arrow-down]' />
                   {parts.length > 1 ? t('emulator.backupPart', { part: index + 1 }) : t('emulator.downloadBackup')}
-                  <span className='opacity-70'>{formatBytes(size, i18n.language)}</span>
+                  {parts.length > 1 ? <span className='opacity-70'>{formatBytes(size, i18n.language)}</span> : null}
                 </a>
               </Button>
             ))}
           </div>
-        </div>
+          {parts.length > 1 ? <div className='mt-2 text-xs text-(--gray-11)'>{t('emulator.backupParts')}</div> : null}
+        </Summary>
       ) : null}
       {outcome ? (
-        <output className={`text-xs ${outcome.failed ? 'text-(--red-11)' : 'text-(--gray-11)'}`}>
+        <output className='flex flex-col gap-2'>
+          {outcome.summary ? <Summary {...outcome.summary} testId='save-backup-result' /> : null}
           {outcome.lines.map((line) => (
-            <span className='block' key={line}>
-              {line}
-            </span>
-          ))}
-          {outcome.warnings?.map((line) => (
-            <span className='block text-(--red-11)' key={line}>
+            <span className={`block text-xs ${outcome.failed ? 'text-(--red-11)' : 'text-(--gray-11)'}`} key={line}>
               {line}
             </span>
           ))}

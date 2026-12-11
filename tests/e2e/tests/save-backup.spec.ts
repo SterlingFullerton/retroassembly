@@ -36,7 +36,8 @@ test('download a backup of every save in the settings and restore it', async ({
   await page.goto('library/settings/account', { waitUntil: 'load' })
   // Preparing says what there is, and offers the file
   await backup.getByRole('button', { name: 'Prepare backup' }).click()
-  await expect(backup.getByText('Ready to download. Games: 1.')).toBeVisible()
+  await expect(backup.getByTestId('save-backup-parts')).toContainText('Backup ready')
+  await expect(backup.getByTestId('save-backup-parts').getByRole('definition').first()).toHaveText('1')
   const downloading = page.waitForEvent('download')
   await backup.getByRole('link', { name: /Download backup/u }).click()
   const download = await downloading
