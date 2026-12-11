@@ -199,7 +199,7 @@
   "emulator.earlierVersions": "Starší verze",
   "emulator.inUse": "Používá se",
   "emulator.backup": "Zálohy (uložené hry)",
-  "emulator.backupNote": "Uložené pozice všech her, k uschování nebo přenesení na jiný server. Obnovené uložení se začne používat; to vaše zůstane jako starší verze.",
+  "emulator.backupNote": "Zálohujte všechny své uložené hry ze serveru.",
   "emulator.downloadBackup": "Stáhnout zálohu",
   "emulator.prepareBackup": "Připravit zálohu",
   "emulator.restoreBackup": "Obnovit zálohu",

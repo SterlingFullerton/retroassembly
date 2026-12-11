@@ -194,7 +194,7 @@
   "emulator.earlierVersions": "Versiones anteriores",
   "emulator.inUse": "En uso",
   "emulator.backup": "Copias de seguridad (partidas guardadas)",
-  "emulator.backupNote": "Las partidas de todos los juegos, para guardarlas o llevarlas a otro servidor. Una partida restaurada pasa a ser la que se usa; la tuya se conserva como versión anterior.",
+  "emulator.backupNote": "Haz una copia de todas tus partidas guardadas en el servidor.",
   "emulator.downloadBackup": "Descargar copia de seguridad",
   "emulator.prepareBackup": "Preparar copia",
   "emulator.restoreBackup": "Restaurar copia de seguridad",

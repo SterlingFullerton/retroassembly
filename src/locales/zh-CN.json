@@ -193,7 +193,7 @@
   "emulator.earlierVersions": "早期版本",
   "emulator.inUse": "使用中",
   "emulator.backup": "备份（游戏存档）",
-  "emulator.backupNote": "所有游戏的存档，便于保存或迁移到其他服务器。恢复的存档会成为当前使用的存档；您原有的存档会保留为较早版本。",
+  "emulator.backupNote": "备份您存储在服务器上的所有游戏存档。",
   "emulator.downloadBackup": "下载备份",
   "emulator.prepareBackup": "准备备份",
   "emulator.restoreBackup": "恢复备份",

@@ -194,7 +194,7 @@
   "emulator.earlierVersions": "Frühere Versionen",
   "emulator.inUse": "In Verwendung",
   "emulator.backup": "Sicherungen (Spielstände)",
-  "emulator.backupNote": "Die Spielstände aller Spiele, zum Aufbewahren oder für den Umzug auf einen anderen Server. Ein wiederhergestellter Spielstand wird der aktive; deiner bleibt als frühere Version erhalten.",
+  "emulator.backupNote": "Sichere alle deine auf dem Server gespeicherten Spielstände.",
   "emulator.downloadBackup": "Backup herunterladen",
   "emulator.prepareBackup": "Sicherung vorbereiten",
   "emulator.restoreBackup": "Backup wiederherstellen",

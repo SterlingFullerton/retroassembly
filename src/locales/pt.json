@@ -194,7 +194,7 @@
   "emulator.earlierVersions": "Versões anteriores",
   "emulator.inUse": "Em uso",
   "emulator.backup": "Backups (jogos salvos)",
-  "emulator.backupNote": "Os saves de todos os jogos, para guardar ou levar para outro servidor. Um save restaurado passa a ser o que está em uso; o seu fica como versão anterior.",
+  "emulator.backupNote": "Faça backup de todos os seus saves armazenados no servidor.",
   "emulator.downloadBackup": "Baixar backup",
   "emulator.prepareBackup": "Preparar backup",
   "emulator.restoreBackup": "Restaurar backup",

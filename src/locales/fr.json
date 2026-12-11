@@ -194,7 +194,7 @@
   "emulator.earlierVersions": "Versions précédentes",
   "emulator.inUse": "Utilisée",
   "emulator.backup": "Sauvegardes de secours (sauvegardes de jeu)",
-  "emulator.backupNote": "Les sauvegardes de tous les jeux, à conserver ou à déplacer vers un autre serveur. Une sauvegarde restaurée devient celle utilisée ; la vôtre est conservée comme version antérieure.",
+  "emulator.backupNote": "Sauvegardez toutes vos sauvegardes de jeu stockées sur le serveur.",
   "emulator.downloadBackup": "Télécharger la copie",
   "emulator.prepareBackup": "Préparer la sauvegarde",
   "emulator.restoreBackup": "Restaurer la copie",

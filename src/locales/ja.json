@@ -193,7 +193,7 @@
   "emulator.earlierVersions": "以前のバージョン",
   "emulator.inUse": "使用中",
   "emulator.backup": "バックアップ（ゲームのセーブ）",
-  "emulator.backupNote": "すべてのゲームのセーブを、保管や別のサーバーへの移行用にまとめます。復元したセーブが使用中になり、元のセーブは以前のバージョンとして残ります。",
+  "emulator.backupNote": "サーバーに保存されているあなたのゲームセーブをすべてバックアップします。",
   "emulator.downloadBackup": "バックアップをダウンロード",
   "emulator.prepareBackup": "バックアップを準備",
   "emulator.restoreBackup": "バックアップを復元",
