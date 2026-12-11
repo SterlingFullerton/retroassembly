@@ -33,11 +33,14 @@ async function extractCore(core: string) {
   const zipFileReader = new BlobReader(new Blob([buffer]))
   const zipReader = new ZipReader(zipFileReader)
   const entries = await zipReader.getEntries()
-  const result: { js?: Blob; wasm?: Blob } = {}
+  const result: { audioWorklet?: Blob; js?: Blob; wasm?: Blob } = {}
   await Promise.all(
     entries.map(async (entry) => {
       if (entry && !entry.directory) {
-        if (entry.filename.endsWith('.js')) {
+        if (entry.filename.endsWith('.aw.js')) {
+          // The script a threaded RetroArch build's sound runs from (see LinkedKind.threadedFiles)
+          result.audioWorklet = await entry.getData?.(new BlobWriter('text/javascript'))
+        } else if (entry.filename.endsWith('.js')) {
           // Typed as JavaScript: an emulator that runs on several threads (the PSP's) starts each thread from this
           // file, and browsers only start a module worker from JavaScript
           result.js = await entry.getData?.(new BlobWriter('text/javascript'))
@@ -50,7 +53,7 @@ async function extractCore(core: string) {
   if (!result.js || !result.wasm) {
     throw new Error(`Failed to extract core files for ${core}`)
   }
-  return result as { js: Blob; wasm: Blob }
+  return result as { audioWorklet?: Blob; js: Blob; wasm: Blob }
 }
 
 /** An emulator's files, as the player is given them: a linked DS game sends them on to its other consoles */

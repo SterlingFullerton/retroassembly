@@ -18,7 +18,9 @@ import (
 var consoleFrameHTML []byte
 
 // consoleFrame answers the console's page. Origin-Agent-Cluster asks the browser for an agent cluster, and so a process,
-// of its own for each console's origin, though they're all one site
+// of its own for each console's origin, though they're all one site. A browser that gives a site one process whatever
+// its origins (Firefox) runs every console in the page's own, which is why each console's emulator runs on a thread of
+// its own where it can (see src/emulator/linked-ds/kinds.ts)
 func (s *Server) consoleFrame(w http.ResponseWriter, r *http.Request) {
 	if !s.isConsoleOrigin(publicOrigin(r)) {
 		http.NotFound(w, r)
@@ -28,6 +30,10 @@ func (s *Server) consoleFrame(w http.ResponseWriter, r *http.Request) {
 	header.Set("Cache-Control", "no-cache")
 	header.Set("Content-Type", "text/html; charset=UTF-8")
 	header.Set("Origin-Agent-Cluster", "?1")
+	// Shown by a game's page that's cross-origin isolated, the console is isolated too, and its emulator can run on a
+	// thread of its own: the page may only show a frame that says it's isolated, and that lets other origins show it
+	header.Set("Cross-Origin-Embedder-Policy", "require-corp")
+	header.Set("Cross-Origin-Resource-Policy", "cross-origin")
 	header.Set("Referrer-Policy", "no-referrer")
 	header.Set("Content-Security-Policy", "frame-ancestors "+consoleFrameAncestors(s.config.ConsoleFrameAncestors,
 		publicOrigin(r)))

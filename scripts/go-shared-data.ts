@@ -18,6 +18,7 @@ import { platforms } from '#@/constants/platform.ts'
 import { defaultPreference } from '#@/constants/preference.ts'
 import { locales } from '#@/locales/locales.ts'
 import { repositoryVersions } from '#@/utils/isomorphic/cdn.ts'
+import { getLinkedThreadedConsoles } from '#@/utils/isomorphic/cross-origin-isolation.ts'
 import { getShaderUrls, plainShaderUrl } from '#@/utils/isomorphic/emulator-files.ts'
 import { fonts, getFontUrl } from '#@/utils/isomorphic/fonts.ts'
 import { dateFormatMap, defaultLanguage } from '#@/utils/isomorphic/i18n.ts'
@@ -142,6 +143,8 @@ export function getGoSharedData() {
       code,
       messages: Object.fromEntries(Object.entries(translation).filter(([key]) => isServerMessage(key))),
     })),
+    // The consoles whose pages are sent cross-origin isolated too, where linked games are offered
+    linkedThreadedConsoles: getLinkedThreadedConsoles(),
     // The consoles whose games come on several discs, which are grouped into one game (src/utils/server/disc-groups.ts)
     multiDiscConsoles: Object.entries(consoles as Record<string, ConsoleDefinition>)
       .filter(([, { multiDisc }]) => multiDisc)

@@ -1202,8 +1202,11 @@ export function useEmulatorSessionController({
    * host's, now that the host's has started
    */
   async function startLinked(host: Nostalgist, { count, friends, kind, origins }: NonNullable<typeof linkedPlan>) {
-    const [coreFiles, game, ...biosFiles] = await Promise.all([
+    const [coreFiles, threadedCoreFiles, game, ...biosFiles] = await Promise.all([
       getCoreFiles(kind.files ?? kind.core),
+      // The build the other consoles run on threads of their own, where their frames can: only on a page that's
+      // isolated, as theirs can't be otherwise
+      kind.threadedFiles && globalThis.crossOriginIsolated ? getCoreFiles(kind.threadedFiles) : undefined,
       downloadGame(rom.fileId, romFileName)(),
       ...bioses.map(({ fileId, fileName }) => download(`bios:${fileName}`, 'files', getFileUrl(fileId))()),
     ])
@@ -1218,6 +1221,7 @@ export function useEmulatorSessionController({
         bios: bioses.map(({ fileName }, index) => ({ content: new Blob([biosFiles[index]]), fileName })),
         core: coreFiles,
         rom: { content: new Blob([game]), fileName: romFileName },
+        threadedCore: threadedCoreFiles,
       },
       host,
       kind,

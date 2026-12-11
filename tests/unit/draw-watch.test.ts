@@ -14,7 +14,7 @@ class FakeContext {
   }
 }
 Object.assign(globalThis, { WebGLRenderingContext: FakeContext })
-const { watchDraws } = await import('#@/emulator/draw-watch.ts')
+const { announceDraw, watchDraws } = await import('#@/emulator/draw-watch.ts')
 const original = FakeContext.prototype.drawArrays
 
 await describe('watching what a canvas draws', async () => {
@@ -42,5 +42,24 @@ await describe('watching what a canvas draws', async () => {
     assert.notEqual(FakeContext.prototype.drawArrays, original)
     stops[1]()
     assert.equal(FakeContext.prototype.drawArrays, original)
+  })
+
+  await it('tells a canvas’s watchers of a frame its emulator says it drew, as a draw that fills the canvas', () => {
+    const [canvas, other] = [
+      { height: 384, width: 256 },
+      { height: 1, width: 1 },
+    ] as unknown as HTMLCanvasElement[]
+    const seen: unknown[] = []
+    const stop = watchDraws(canvas, (context) => {
+      seen.push([context.getParameter(context.FRAMEBUFFER_BINDING), [...context.getParameter(context.VIEWPORT)]])
+    })
+    const stopOther = watchDraws(other, () => seen.push('other'))
+    announceDraw(canvas)
+    assert.deepEqual(seen, [[null, [0, 0, 256, 384]]])
+    stop()
+    stopOther()
+    // No one watching: nothing to tell
+    announceDraw(canvas)
+    assert.equal(seen.length, 1)
   })
 })

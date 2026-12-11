@@ -5,6 +5,7 @@ import gambattelink from '#@/assets/cores/gambattelink_libretro.zip?url'
 import melonds from '#@/assets/cores/melonds_libretro.zip?url'
 import melondsds from '#@/assets/cores/melondsds_libretro.zip?url'
 import melondsdsLinked from '#@/assets/cores/melondsds_linked_libretro.zip?url'
+import melondsdsLinkedThreads from '#@/assets/cores/melondsds_linked_threads_libretro.zip?url'
 import mupen64plusNext from '#@/assets/cores/mupen64plus_next_libretro.zip?url'
 import ppssppAssets from '#@/assets/cores/ppsspp_assets.zip?url'
 import ppsspp from '#@/assets/cores/ppsspp_libretro.zip?url'
@@ -22,6 +23,9 @@ export const bundledCoreUrls: Partial<Record<string, string>> = {
   melondsds,
   // melonDS DS for linked games (see LinkedKind.files)
   melondsds_linked: melondsdsLinked,
+  // And for the consoles a linked game's page runs beside its own, each on a thread of its own (see
+  // LinkedKind.threadedFiles)
+  melondsds_linked_threads: melondsdsLinkedThreads,
   mupen64plus_next: mupen64plusNext,
   ppsspp,
   prosystem,

@@ -71,7 +71,10 @@ type Data struct {
 	// The key of each console's name in the translations
 	PlatformNames map[string]string `json:"platformNames"`
 	// How many controllers each console takes, as many as play a game together
-	PlatformPlayers map[string]int `json:"platformPlayers"`
+	// The consoles whose pages are sent with cross-origin isolation headers too, where linked games are offered: their
+	// linked games run the other consoles on threads
+	LinkedThreadedConsoles []string       `json:"linkedThreadedConsoles"`
+	PlatformPlayers        map[string]int `json:"platformPlayers"`
 	// Every console, in the app's usual order
 	Platforms []string `json:"platforms"`
 	// The longest search, in UTF-16 code units

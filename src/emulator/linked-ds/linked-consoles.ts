@@ -18,6 +18,8 @@ interface LinkedGame {
   bios: { content: Blob; fileName: string }[]
   core: { js: Blob; wasm: Blob }
   rom: { content: Blob; fileName: string }
+  /** The emulator built to run on a thread of its own, for the consoles in frames (see LinkedKind.threadedFiles) */
+  threadedCore?: { audioWorklet?: Blob; js: Blob; wasm: Blob }
 }
 
 /** What a friend's console tells the page about their connection */
@@ -228,6 +230,7 @@ export function startLinkedConsoles({
         retroarchConfig: { ...retroarchConfig, ...getLinkedRetroarchConfig(id) },
         retroarchCoreConfig: kind.coreOptions,
         rom: game.rom,
+        threadedCore: game.threadedCore,
         type: 'console-frame:start',
       },
       [channel.port2],
@@ -263,7 +266,8 @@ export function startLinkedConsoles({
     const { origin } = new URL(origins[id - 1])
     element.src = `${origin}/console-frame`
     element.title = getConsoleNickname(id)
-    element.allow = 'autoplay'
+    // Isolated as this page is, when it is, so the console's emulator can run on a thread of its own
+    element.allow = 'autoplay; cross-origin-isolated'
     // Nothing in it is for this page's keyboard or pointer: its friend plays it over their connection
     element.inert = true
     element.tabIndex = -1

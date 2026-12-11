@@ -27,6 +27,11 @@ export type ConsoleFrameMessage =
       retroarchConfig: Record<string, unknown>
       retroarchCoreConfig: Record<string, string>
       rom: { content: Blob; fileName: string }
+      /**
+       * The emulator built to run on a thread of its own, with its sound's script, which the console runs instead
+       * where its frame is cross-origin isolated (see LinkedKind.threadedFiles)
+       */
+      threadedCore?: { audioWorklet?: Blob; js: Blob; wasm: Blob }
       type: 'console-frame:start'
     }
 
@@ -49,11 +54,17 @@ type ModuleOptions = NonNullable<Extract<Parameters<typeof Nostalgist.prepare>[0
 
 /** What the frontend gives a linked emulator's browser build, besides what Nostalgist knows of, as its Emscripten module's */
 export type LinkedModuleOptions = ModuleOptions & {
+  /** Where a threaded build's sound script is, as it's started from a copy of its own script */
+  audioWorkletScript?: string
   /** Free-running frames, for a console after the host's (see the Nostalgist patch) */
   framePacing?: 'free'
+  /** Where a threaded build's own script is, for its threads to start from */
+  mainScriptUrlOrBlob?: string
   /** A packet is handed to the emulator as it arrives, not at its next frame (see kinds.ts) */
   netpacketEager?: boolean
   netpacketQueue: { data: Uint8Array; from: number }[]
+  /** From a threaded build asked to (see tellFrames): a frame it drew has reached its canvas */
+  onFrameShown?: () => void
   onNetpacket: (bytes: Uint8Array, to: number) => void
 }
 
@@ -73,6 +84,20 @@ export function getNetpacket(module: object) {
     disconnected: (id: number) => call(module, '_netpacket_disconnected', id),
     /** Frames the emulator has run */
     frames: () => Number(call(module, '_netpacket_frame_count') ?? 0),
+    /**
+     * The queues a threaded emulator keeps its packets in, for a worker to pass them by (see relay.ts), which the
+     * emulator is told to count on from here. Nothing from an emulator that has none
+     */
+    queues() {
+      const inbox = Number(call(module, '_netpacket_inbox') ?? 0)
+      const outbox = Number(call(module, '_netpacket_outbox') ?? 0)
+      const memory: unknown = Reflect.get(Reflect.get(module, 'HEAPU8') ?? {}, 'buffer')
+      if (!inbox || !outbox || !(memory instanceof SharedArrayBuffer)) {
+        return
+      }
+      call(module, '_netpacket_relay', 1)
+      return { inbox, memory, outbox }
+    },
     receive(bytes: Uint8Array, from: number) {
       const receive: unknown = Reflect.get(module, 'netpacketReceive')
       if (typeof receive !== 'function') {
@@ -82,6 +107,8 @@ export function getNetpacket(module: object) {
       return true
     },
     start: (id: number) => call(module, '_netpacket_start', id),
+    /** Has a threaded emulator say when each frame it draws has reached its canvas (Module.onFrameShown), or stop */
+    tellFrames: (on: boolean) => call(module, '_netpacket_tell_frames', on ? 1 : 0),
     /** Milliseconds it has spent waiting for other consoles' packets */
     waitMs: () => Number(Reflect.get(Reflect.get(module, 'netpacketStats') ?? {}, 'waitMs') ?? 0),
   }

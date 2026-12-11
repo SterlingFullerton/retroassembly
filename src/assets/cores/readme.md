@@ -9,11 +9,17 @@ game service (`nas-games`) builds melonDS for the server from the same commit wi
 (`nas-games/patches/melonds.patch`); the same test checks that the two patches and commits match.
 
 melonDS DS is the DS's emulator by default, and the one linked DS games run: every player's DS runs on the host's
-computer, each in a frame of its own, and the page passes their wireless packets between them. Both are built by
-`scripts/build-melondsds-web.sh` in retroassembly-custom-cores from one compile, with C++ exceptions, against
-RetroArch's own libretro-common: `melondsds_libretro.zip` plainly, for playing alone, and
-`melondsds_linked_libretro.zip` with Asyncify, which the bridge needs (`netpacket_start`, `Module.onNetpacket`,
-`Module.netpacketReceive`, described in that repo's readme) and which makes every frame slower.
+computer, each in a frame of its own, and the page passes their wireless packets between them. All three are built by
+`scripts/build-melondsds-web.sh` in retroassembly-custom-cores, with C++ exceptions, against RetroArch's own
+libretro-common: `melondsds_libretro.zip` plainly, for playing alone; `melondsds_linked_libretro.zip` with Asyncify,
+which the bridge needs (`netpacket_start`, `Module.onNetpacket`, `Module.netpacketReceive`, described in that repo's
+readme) and which makes every frame slower; and `melondsds_linked_threads_libretro.zip`, the linked one on a thread of
+its own (RetroArch's `PROXY_TO_PTHREAD`, with its sound's script, `.aw.js`, in the zip), which the consoles in frames
+run where their frame is cross-origin isolated. A browser may run a frame on the thread of the page that shows it
+(Firefox does, for a frame on the page's site), and every console then shared that one thread; on a thread of its own a
+console leaves the page's alone, and its packets go by a worker and two queues in its memory, not by the frame's
+thread (see `src/emulator/linked-ds/relay.ts`). The bridge it was built with, which has those queues, is
+`melondsds_linked_threads_libretro.retroarch.patch`; the two other builds' bridge is the same on a page's own thread.
 
 Gambatte with a link cable (`gambattelink`) is for linked Game Boy and Game Boy Color games: both players' Game Boys
 run on the host's computer, the second in a frame of its own, and the page passes the cable's bytes between them. It's

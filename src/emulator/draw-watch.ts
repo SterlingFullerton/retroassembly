@@ -53,6 +53,28 @@ function unwrapDrawCalls() {
 }
 
 /**
+ * Says a frame was drawn on `canvas` by an emulator that draws on a thread of its own, where the drawing functions
+ * wrapped here aren't the ones it calls: whatever watches the canvas hears of it as of a draw to the screen that fills
+ * the canvas, as a console's picture does in its frame. The emulator says so itself (see LinkedModuleOptions)
+ */
+export function announceDraw(canvas: HTMLCanvasElement) {
+  if (watchers.size === 0) {
+    return
+  }
+  const framebuffer = 0
+  const viewport = 1
+  const whole = {
+    canvas,
+    FRAMEBUFFER_BINDING: framebuffer,
+    getParameter: (name: number) => (name === viewport ? new Int32Array([0, 0, canvas.width, canvas.height]) : null),
+    VIEWPORT: viewport,
+  }
+  for (const watcher of watchers) {
+    watcher(whole as unknown as DrawingContext)
+  }
+}
+
+/**
  * Has `onDraw` called just before anything is drawn on `canvas`, with what's drawing it, until the function it returns
  * is called
  */

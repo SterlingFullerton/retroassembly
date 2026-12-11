@@ -1,9 +1,11 @@
 import { useEffect, useRef } from 'react'
 import { type BlockerFunction, NavigationType, useBlocker, useLocation } from 'react-router'
-import { needsCrossOriginIsolation } from '#@/utils/isomorphic/cross-origin-isolation.ts'
+import { useConsoleOrigins } from '#@/pages/library/components/emulator-portal/hooks/use-linked-plan.ts'
+import { isSentCrossOriginIsolated } from '#@/utils/isomorphic/cross-origin-isolation.ts'
 
-// Whether this page was loaded with cross-origin isolation. It can't change without loading a page in full
-const documentIsolated = typeof location === 'undefined' ? false : needsCrossOriginIsolation(location.pathname)
+// Whether this page was loaded with cross-origin isolation, known once the page knows whether linked games are offered
+// (the hook's first run, on the page as loaded). It can't change without loading a page in full
+let documentIsolated: boolean | undefined
 
 // What Back does while a game runs, in place of leaving it (see EmulatorPortal). Kept here because a router has one
 // blocker and no more: a second one, on the game's page, took this one's place there, and a link away from a PSP game
@@ -28,6 +30,10 @@ export function useCrossOriginIsolatedNavigation() {
   const action = useRef<string>('')
   const reloadAfterPop = useRef(false)
   const location = useLocation()
+  // Where linked games are offered, the pages of consoles whose linked games use threads are isolated too
+  const linkedGames = useConsoleOrigins().length > 0
+  documentIsolated ??=
+    globalThis.location === undefined ? false : isSentCrossOriginIsolated(globalThis.location.pathname, linkedGames)
 
   function shouldBlock({ historyAction, nextLocation }: Parameters<BlockerFunction>[0]) {
     // A game that's running keeps Back for its menu, wherever Back would have gone
@@ -35,7 +41,7 @@ export function useCrossOriginIsolatedNavigation() {
       action.current = 'HELD'
       return true
     }
-    const crosses = needsCrossOriginIsolation(nextLocation.pathname) !== documentIsolated
+    const crosses = isSentCrossOriginIsolated(nextLocation.pathname, linkedGames) !== documentIsolated
     if (crosses) {
       action.current = historyAction
     }

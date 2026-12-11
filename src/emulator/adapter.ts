@@ -9,7 +9,14 @@ import { isWholePicture, isWholeState } from './state-file.ts'
 // The only module that reaches into the emulator's internals: Nostalgist's private emulator, the Emscripten file system
 // and Module, and JSEvents, the emulator's own input handlers. Everything else goes through these functions
 
-export { applyVolume, captureGameAudio, closeAudioContexts, getVolume, type Volume } from './audio.ts'
+export {
+  applyVolume,
+  captureGameAudio,
+  closeAudioContexts,
+  countAudioContexts,
+  getVolume,
+  type Volume,
+} from './audio.ts'
 
 // Nostalgist's emulator, with the private members used here
 interface InnerEmulator {
