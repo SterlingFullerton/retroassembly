@@ -204,3 +204,14 @@ export const standardSlotButtons: Record<PadSlot, number> = {
   x: 3,
   y: 2,
 }
+
+// The places that say what they are by where they are: the four buttons under the thumb, and the sticks
+const placesKnownByPosition = new Set<PadSlot>(['a', 'b', 'x', 'y', 'l3', 'r3'])
+
+/**
+ * Whether a place on the drawn controller needs nothing written in it: it's one known by where it is, and the button
+ * there is the one a standard controller has there. Given another button, it says which
+ */
+export function isPlainPlace(slot: PadSlot, button: number | string, standard: boolean) {
+  return standard && placesKnownByPosition.has(slot) && `${button}` === `${standardSlotButtons[slot]}`
+}

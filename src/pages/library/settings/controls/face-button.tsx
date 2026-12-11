@@ -11,9 +11,12 @@ const dots: Record<FacePosition, [number, number]> = {
  * One of the four buttons under the right thumb, by where it is: that one solid and the other three faint, so the
  * position reads at a glance. Its letter isn't used, as it differs between makers
  */
-export function FaceButton({ position, size = 24 }: Readonly<{ position: FacePosition; size?: number }>) {
+export function FaceButton({
+  className = 'size-6',
+  position,
+}: Readonly<{ className?: string; position: FacePosition }>) {
   return (
-    <svg aria-hidden data-face={position} fill='none' height={size} viewBox='0 0 24 24' width={size}>
+    <svg aria-hidden className={className} data-face={position} fill='none' viewBox='0 0 24 24'>
       {Object.entries(dots).map(([name, [x, y]]) =>
         name === position ? (
           <circle cx={x} cy={y} fill='currentColor' key={name} r='4.5' />

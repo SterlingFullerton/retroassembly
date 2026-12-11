@@ -7,6 +7,7 @@ import {
   getPersistentMapping,
   getShortcutOptions,
   getUnmappedButtons,
+  isPlainPlace,
   readPadLevels,
   setShortcut,
 } from '#@/input/gamepad-mapping.ts'
@@ -111,5 +112,19 @@ await describe('a controller’s buttons and sticks as tested', async () => {
       axes.map((axis) => axis + 0),
       [0, 0, 1, -0.5, 0],
     )
+  })
+})
+
+await describe('a place on the drawn controller', async () => {
+  await it('needs nothing written where its position says what it is', () => {
+    assert.equal(isPlainPlace('b', '0', true), true)
+    assert.equal(isPlainPlace('l3', 10, true), true)
+  })
+
+  await it('says its button once given another, on a controller the browser doesn’t know, or where position isn’t enough', () => {
+    assert.equal(isPlainPlace('b', '1', true), false)
+    assert.equal(isPlainPlace('b', '0', false), false)
+    assert.equal(isPlainPlace('l1', '4', true), false)
+    assert.equal(isPlainPlace('a', '', true), false)
   })
 })

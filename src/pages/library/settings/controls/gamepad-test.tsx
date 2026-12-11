@@ -1,5 +1,6 @@
 import {
   getPadButtonName,
+  isPlainPlace,
   type PadLevels,
   type PadSlot,
   padSlots,
@@ -31,7 +32,12 @@ export function GamepadTest({ gamepad, levels }: Readonly<{ gamepad: Gamepad; le
     padSlots.map((slot) => {
       const button = standardSlotButtons[slot]
       const shown = getPadButtonName(button, true)
-      const key: PadKeyState = { label: shown.name, level: levels.buttons[button] ?? 0, shown }
+      const key: PadKeyState = {
+        label: shown.name,
+        level: levels.buttons[button] ?? 0,
+        plain: isPlainPlace(slot, button, true),
+        shown,
+      }
       return [slot, key]
     }),
   ) as Record<PadSlot, PadKeyState>
@@ -43,7 +49,12 @@ export function GamepadTest({ gamepad, levels }: Readonly<{ gamepad: Gamepad; le
 
   return (
     <GamepadPad keys={keys} sticks={sticks}>
-      <GamepadLiveButtons buttons={all.filter((button) => !slotButtons.has(button))} levels={levels.buttons} standard />
+      <GamepadLiveButtons
+        buttons={all.filter((button) => !slotButtons.has(button))}
+        levels={levels.buttons}
+        small
+        standard
+      />
     </GamepadPad>
   )
 }

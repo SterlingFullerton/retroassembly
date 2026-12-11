@@ -1,68 +1,82 @@
 import type { ReactNode } from 'react'
 import type { PadSlot } from '#@/input/gamepad-mapping.ts'
-import { GamepadStick } from './gamepad-stick.tsx'
+import type { DpadDirection } from './dpad-arm.tsx'
+import { GamepadOutline } from './gamepad-outline.tsx'
 import { PadKey, type PadKeyState } from './pad-key.tsx'
 
-const cluster = 'grid w-28 shrink-0 sm:w-32 grid-cols-3 grid-rows-3 gap-1'
-const shoulders = 'flex w-28 shrink-0 sm:w-32 flex-col gap-1.5'
+// The outline's sheet, and where each button is on it: its middle, and its size
+const sheet = { height: 460, width: 640 }
+const places: Record<
+  PadSlot,
+  { arm?: DpadDirection; height: number; round?: boolean; width: number; x: number; y: number }
+> = {
+  a: { height: 44, round: true, width: 44, x: 546, y: 208 },
+  b: { height: 44, round: true, width: 44, x: 502, y: 252 },
+  // The D-pad's arms meet at 136, 208, a little apart
+  down: { arm: 'down', height: 52, width: 44, x: 136, y: 238 },
+  l1: { height: 30, width: 120, x: 146, y: 70 },
+  l2: { height: 36, width: 120, x: 146, y: 30 },
+  l3: { height: 76, round: true, width: 76, x: 240, y: 276 },
+  left: { arm: 'left', height: 44, width: 52, x: 106, y: 208 },
+  r1: { height: 30, width: 120, x: 494, y: 70 },
+  r2: { height: 36, width: 120, x: 494, y: 30 },
+  r3: { height: 76, round: true, width: 76, x: 400, y: 276 },
+  right: { arm: 'right', height: 44, width: 52, x: 166, y: 208 },
+  select: { height: 26, round: true, width: 70, x: 184, y: 118 },
+  start: { height: 26, round: true, width: 70, x: 456, y: 118 },
+  up: { arm: 'up', height: 52, width: 44, x: 136, y: 178 },
+  x: { height: 44, round: true, width: 44, x: 502, y: 164 },
+  y: { height: 44, round: true, width: 44, x: 458, y: 208 },
+}
+const slots = Object.keys(places) as PadSlot[]
+
+function placed({ height, width, x, y }: { height: number; width: number; x: number; y: number }) {
+  return {
+    height: `${(height / sheet.height) * 100}%`,
+    left: `${(x / sheet.width) * 100}%`,
+    top: `${(y / sheet.height) * 100}%`,
+    width: `${(width / sheet.width) * 100}%`,
+  }
+}
 
 /**
- * A controller, its buttons where the hands find them: the triggers over the shoulder buttons, the D-pad under the left
- * thumb, the four buttons under the right, Select and Start between, and the sticks below with the buttons they click.
- * Narrow enough for a phone
+ * A controller as a wireframe, its buttons where the hands find them: the triggers over the shoulder buttons, the D-pad
+ * under the left thumb, the four buttons under the right, Select and Start at the touchpad's corners, and the sticks
+ * below, each of which is also the button it clicks. It keeps its shape at any width, down to a phone's
  */
 export function GamepadPad({
   children,
   keys,
   sticks,
 }: Readonly<{
-  /** Between the sticks: the buttons with no place of their own, such as Home */
+  /** Under the touchpad: the buttons with no place of their own, such as Home */
   children?: ReactNode
   keys: Record<PadSlot, PadKeyState>
   /** Where each stick is, each axis from -1 to 1, on a controller whose sticks the browser can tell apart */
   sticks?: { left: [number, number]; right: [number, number] }
 }>) {
+  const stickOf: Partial<Record<PadSlot, [number, number]>> = sticks ? { l3: sticks.left, r3: sticks.right } : {}
   return (
-    <div className='mx-auto grid w-full max-w-xl grid-cols-[auto_1fr_auto] items-center gap-x-2 gap-y-4' data-pad=''>
-      <div className={shoulders}>
-        <PadKey pad={keys.l2} percent />
-        <PadKey pad={keys.l1} />
-      </div>
-      <div />
-      <div className={shoulders}>
-        <PadKey pad={keys.r2} percent />
-        <PadKey pad={keys.r1} />
-      </div>
-
-      <div className={cluster}>
-        <PadKey className='col-start-2 row-start-1' pad={keys.up} />
-        <PadKey className='col-start-1 row-start-2' pad={keys.left} />
-        <PadKey className='col-start-3 row-start-2' pad={keys.right} />
-        <PadKey className='col-start-2 row-start-3' pad={keys.down} />
-      </div>
-      <div className='flex flex-col items-center justify-center gap-1.5 sm:flex-row'>
-        <PadKey className='sm:w-20' pad={keys.select} />
-        <PadKey className='sm:w-20' pad={keys.start} />
-      </div>
-      <div className={cluster}>
-        <PadKey className='col-start-2 row-start-1' pad={keys.x} />
-        <PadKey className='col-start-1 row-start-2' pad={keys.y} />
-        <PadKey className='col-start-3 row-start-2' pad={keys.a} />
-        <PadKey className='col-start-2 row-start-3' pad={keys.b} />
-      </div>
-
-      <div className='flex w-28 items-center gap-2 sm:w-32'>
-        {sticks ? <GamepadStick x={sticks.left[0]} y={sticks.left[1]} /> : null}
-        <div className='min-w-0 flex-1'>
-          <PadKey pad={keys.l3} />
+    <div className='@container mx-auto w-full max-w-160 max-sm:-mx-2 max-sm:w-[calc(100%+1rem)]' data-pad=''>
+      <div className='relative aspect-[640/460] w-full'>
+        <GamepadOutline />
+        {slots.map((slot) => (
+          <div className='absolute -translate-1/2' key={slot} style={placed(places[slot])}>
+            <PadKey
+              arm={places[slot].arm}
+              pad={keys[slot]}
+              percent={slot === 'l2' || slot === 'r2'}
+              round={places[slot].round}
+              stick={stickOf[slot]}
+            />
+          </div>
+        ))}
+        <div
+          className='absolute flex -translate-1/2 justify-center'
+          style={{ left: '50%', top: `${(224 / sheet.height) * 100}%` }}
+        >
+          {children}
         </div>
-      </div>
-      <div className='flex justify-center'>{children}</div>
-      <div className='flex w-28 items-center gap-2 sm:w-32'>
-        <div className='min-w-0 flex-1'>
-          <PadKey pad={keys.r3} />
-        </div>
-        {sticks ? <GamepadStick x={sticks.right[0]} y={sticks.right[1]} /> : null}
       </div>
     </div>
   )

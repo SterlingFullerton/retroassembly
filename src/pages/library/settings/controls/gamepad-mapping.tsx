@@ -6,6 +6,7 @@ import {
   getPadButtonName,
   getPersistentMapping,
   getUnmappedButtons,
+  isPlainPlace,
   type PadLevels,
   type PadSlot,
   padSlots,
@@ -105,6 +106,7 @@ export function GamepadMapping({ gamepad, levels }: Readonly<{ gamepad: Gamepad;
         level: value === '' ? 0 : (levels.buttons[Number(value)] ?? 0),
         listening: listening === slot,
         onPick: () => setListening(listening === slot ? undefined : slot),
+        plain: isPlainPlace(slot, value, standard),
         shown: getPadButtonName(value, standard),
       }
       return [slot, key]
@@ -153,7 +155,7 @@ export function GamepadMapping({ gamepad, levels }: Readonly<{ gamepad: Gamepad;
     <div className='flex flex-col gap-4'>
       <div data-sn-section=''>
         <GamepadPad keys={keys} sticks={sticks}>
-          <GamepadLiveButtons buttons={unmapped} levels={levels.buttons} standard={standard} />
+          <GamepadLiveButtons buttons={unmapped} levels={levels.buttons} small standard={standard} />
         </GamepadPad>
         {listening ? (
           <BindingPrompt
