@@ -3,6 +3,7 @@ package library
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"net/http"
 	"os"
 	"sort"
@@ -18,19 +19,28 @@ import (
 // SavedGame is a game the player has saves of, as their settings list it: what it is, how many saves and snapshots
 // they have of it, what those take on disk, and when the newest was made
 type SavedGame struct {
-	FileName string `json:"fileName"`
+	// The pictures of the game the server has, when it knows: see withCovers
+	CoverCandidates []string `json:"coverCandidates,omitempty"`
+	FileName        string   `json:"fileName"`
+	// The cover the game was given by hand, if it was
+	GameBoxartFileIDs string `json:"gameBoxartFileIds"`
 	// The name the player gave the game, when they gave one: the browser names it from its file otherwise
 	GameTitle string `json:"gameTitle"`
 	// How many kept versions of the game's own save, over every emulator
 	GameSaves int    `json:"gameSaves"`
 	ID        string `json:"id"`
 	// Whether the game is in the library. A game that was removed keeps its saves, for it being added again
-	InLibrary bool        `json:"inLibrary"`
-	Platform  string      `json:"platform"`
-	Size      int64       `json:"size"`
-	Snapshots int         `json:"snapshots"`
-	Title     string      `json:"title"`
-	UpdatedAt auth.JSTime `json:"updatedAt"`
+	InLibrary bool `json:"inLibrary"`
+	// The automatic snapshots past the newest few, which a clean-up deletes, and what they take on disk
+	OlderSnapshots     int    `json:"olderSnapshots"`
+	OlderSnapshotsSize int64  `json:"olderSnapshotsSize"`
+	Platform           string `json:"platform"`
+	// What the game's pictures are found from
+	RawGameMetadata json.RawMessage `json:"rawGameMetadata,omitempty"`
+	Size            int64           `json:"size"`
+	Snapshots       int             `json:"snapshots"`
+	Title           string          `json:"title"`
+	UpdatedAt       auth.JSTime     `json:"updatedAt"`
 }
 
 // SavesOverview is all a player's saves by game, the newest first, with what their saves take on disk and what they
@@ -121,6 +131,17 @@ func ListSavedGames(ctx context.Context, scope Scope, quota int64) (*SavesOvervi
 		return nil, err
 	}
 
+	older, err := olderSnapshots(ctx, scope, "")
+	if err != nil {
+		return nil, err
+	}
+	for _, old := range older {
+		if game := games[old.romID]; game != nil {
+			game.OlderSnapshots++
+			game.OlderSnapshotsSize += fileSize(scope.Storage, old.fileID) + fileSize(scope.Storage, old.thumbnailFileID)
+		}
+	}
+
 	overview := &SavesOverview{Games: []*SavedGame{}, Used: savesSize(scope.Storage, scope.User.ID, nil)}
 	if !scope.User.IsAdmin() && quota > 0 {
 		overview.Quota = quota
@@ -132,9 +153,18 @@ func ListSavedGames(ctx context.Context, scope Scope, quota int64) (*SavesOvervi
 			continue
 		}
 		game.FileName, game.Platform, game.Title = rom.FileName, rom.Platform, rom.Title
-		var given sql.NullString
-		if err := scope.Database.QueryRowContext(ctx, `SELECT game_title FROM roms WHERE id = ?`, id).Scan(&given); err == nil {
+		var (
+			given, boxart sql.NullString
+			metadata      []byte
+		)
+		if err := scope.Database.QueryRowContext(ctx,
+			`SELECT game_title, game_boxart_file_ids, raw_game_metadata FROM roms WHERE id = ?`, id,
+		).Scan(&given, &boxart, &metadata); err == nil {
 			game.GameTitle = strings.TrimSpace(given.String)
+			game.GameBoxartFileIDs = boxart.String
+			if json.Valid(metadata) {
+				game.RawGameMetadata = metadata
+			}
 		}
 		game.InLibrary = status == db.StatusNormal
 		game.UpdatedAt = auth.JSTime(latest[id])
@@ -220,4 +250,60 @@ func DeleteSavesOfGame(ctx context.Context, scope Scope, romID string) (gameSave
 		return 0, 0, errNoSavesOfGame
 	}
 	return len(fileIDs), snapshots, nil
+}
+
+// KeptAutoSnapshots is how many of a game's newest automatic snapshots a clean-up leaves
+const KeptAutoSnapshots = 3
+
+type olderSnapshot struct{ id, romID, fileID, thumbnailFileID string }
+
+// olderSnapshots are the player's automatic snapshots past the newest few of each game: of one game, or of every
+// game for no game named. Snapshots made by hand are never among them
+func olderSnapshots(ctx context.Context, scope Scope, romID string) ([]olderSnapshot, error) {
+	query := `SELECT id, rom_id, file_id, thumbnail_file_id FROM states
+		WHERE user_id = ? AND status = ? AND type = 'auto'`
+	arguments := []any{scope.User.ID, db.StatusNormal}
+	if romID != "" {
+		query += ` AND rom_id = ?`
+		arguments = append(arguments, romID)
+	}
+	rows, err := scope.Database.QueryContext(ctx, query+` ORDER BY rom_id, created_at DESC, id DESC`, arguments...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var (
+		older []olderSnapshot
+		seen  = map[string]int{}
+	)
+	for rows.Next() {
+		var snapshot olderSnapshot
+		if err := rows.Scan(&snapshot.id, &snapshot.romID, &snapshot.fileID, &snapshot.thumbnailFileID); err != nil {
+			return nil, err
+		}
+		seen[snapshot.romID]++
+		if seen[snapshot.romID] > KeptAutoSnapshots {
+			older = append(older, snapshot)
+		}
+	}
+	return older, rows.Err()
+}
+
+// DeleteOlderSnapshots deletes the player's automatic snapshots past the newest few, of one game or of every game
+// for no game named, and their files. It's how many were deleted and what they took on disk
+func DeleteOlderSnapshots(ctx context.Context, scope Scope, romID string) (int, int64, error) {
+	older, err := olderSnapshots(ctx, scope, romID)
+	if err != nil {
+		return 0, 0, err
+	}
+	var (
+		ids  []string
+		size int64
+	)
+	for _, old := range older {
+		ids = append(ids, old.id)
+		size += fileSize(scope.Storage, old.fileID) + fileSize(scope.Storage, old.thumbnailFileID)
+	}
+	deleted, err := DeleteStates(ctx, scope, ids)
+	return deleted, size, err
 }

@@ -826,5 +826,10 @@
   "saves.delete": "Supprimer les sauvegardes",
   "saves.deleteTitle": "Supprimer vos sauvegardes de {{game}} ?",
   "saves.deleteDescription": "Ses sauvegardes de jeu et ses instantanés seront supprimés. Cette action est irréversible.",
-  "saves.deleteFailed": "Impossible de supprimer ces sauvegardes. Réessayez."
+  "saves.deleteFailed": "Impossible de supprimer ces sauvegardes. Réessayez.",
+  "saves.deleteOlder": "Supprimer les anciens instantanés",
+  "saves.deleteOlderTitle": "Supprimer les anciens instantanés de {{game}} ?",
+  "saves.deleteOlderAllTitle": "Supprimer les anciens instantanés de tous les jeux ?",
+  "saves.deleteOlderDescription_one": "{{count}} instantané automatique sera supprimé, ce qui libère {{size}}. Les {{kept}} instantanés automatiques les plus récents de chaque jeu et tous ceux que vous avez enregistrés vous-même sont conservés. Cette action est irréversible.",
+  "saves.deleteOlderDescription_other": "{{count}} instantanés automatiques seront supprimés, ce qui libère {{size}}. Les {{kept}} instantanés automatiques les plus récents de chaque jeu et tous ceux que vous avez enregistrés vous-même sont conservés. Cette action est irréversible."
 }

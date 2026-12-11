@@ -826,5 +826,10 @@
   "saves.delete": "Excluir jogos salvos",
   "saves.deleteTitle": "Excluir seus jogos salvos de {{game}}?",
   "saves.deleteDescription": "Os saves do jogo e os instantâneos serão excluídos. Não é possível desfazer.",
-  "saves.deleteFailed": "Não foi possível excluir os jogos salvos. Tente novamente."
+  "saves.deleteFailed": "Não foi possível excluir os jogos salvos. Tente novamente.",
+  "saves.deleteOlder": "Excluir instantâneos antigos",
+  "saves.deleteOlderTitle": "Excluir os instantâneos antigos de {{game}}?",
+  "saves.deleteOlderAllTitle": "Excluir os instantâneos antigos de todos os jogos?",
+  "saves.deleteOlderDescription_one": "{{count}} instantâneo automático será excluído, liberando {{size}}. Os {{kept}} instantâneos automáticos mais recentes de cada jogo e todos os que você mesmo salvou são mantidos. Não é possível desfazer.",
+  "saves.deleteOlderDescription_other": "{{count}} instantâneos automáticos serão excluídos, liberando {{size}}. Os {{kept}} instantâneos automáticos mais recentes de cada jogo e todos os que você mesmo salvou são mantidos. Não é possível desfazer."
 }

@@ -826,5 +826,10 @@
   "saves.delete": "Elimina i salvataggi",
   "saves.deleteTitle": "Eliminare i tuoi salvataggi di {{game}}?",
   "saves.deleteDescription": "Verranno eliminati i salvataggi di gioco e le istantanee. L'operazione non può essere annullata.",
-  "saves.deleteFailed": "Impossibile eliminare i salvataggi. Riprova."
+  "saves.deleteFailed": "Impossibile eliminare i salvataggi. Riprova.",
+  "saves.deleteOlder": "Elimina le istantanee meno recenti",
+  "saves.deleteOlderTitle": "Eliminare le istantanee meno recenti di {{game}}?",
+  "saves.deleteOlderAllTitle": "Eliminare le istantanee meno recenti di tutti i giochi?",
+  "saves.deleteOlderDescription_one": "Verrà eliminata {{count}} istantanea automatica e saranno liberati {{size}}. Le {{kept}} istantanee automatiche più recenti di ogni gioco e tutte quelle salvate da te vengono conservate. L'operazione non può essere annullata.",
+  "saves.deleteOlderDescription_other": "Verranno eliminate {{count}} istantanee automatiche e saranno liberati {{size}}. Le {{kept}} istantanee automatiche più recenti di ogni gioco e tutte quelle salvate da te vengono conservate. L'operazione non può essere annullata."
 }

@@ -284,6 +284,7 @@ func (s *Server) Handler() (http.Handler, error) {
 		"GET /api/v1/saves_backup":                             s.signedIn(s.downloadLibrarySaveBackup),
 		"GET /api/v1/saves":                                    s.signedIn(s.listSaves),
 		"DELETE /api/v1/saves/{rom}":                           s.signedIn(s.deleteSaves),
+		"DELETE /api/v1/older_snapshots":                       s.signedIn(s.deleteOlderSnapshots),
 		"PATCH /api/v1/roms/{id}":                              s.signedIn(s.updateRom),
 		"GET /api/v1/users":                                    s.signedIn(s.listAccounts),
 		"POST /api/v1/users":                                   s.signedIn(s.addAccount),

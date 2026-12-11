@@ -826,5 +826,10 @@
   "saves.delete": "Spielstände löschen",
   "saves.deleteTitle": "Deine Spielstände von {{game}} löschen?",
   "saves.deleteDescription": "Dabei werden die Spielstände und Schnappschüsse dieses Spiels gelöscht. Das lässt sich nicht rückgängig machen.",
-  "saves.deleteFailed": "Die Spielstände konnten nicht gelöscht werden. Versuch es noch einmal."
+  "saves.deleteFailed": "Die Spielstände konnten nicht gelöscht werden. Versuch es noch einmal.",
+  "saves.deleteOlder": "Ältere Snapshots löschen",
+  "saves.deleteOlderTitle": "Ältere Snapshots von {{game}} löschen?",
+  "saves.deleteOlderAllTitle": "Ältere Snapshots aller Spiele löschen?",
+  "saves.deleteOlderDescription_one": "Dabei wird {{count}} automatischer Snapshot gelöscht und {{size}} freigegeben. Die {{kept}} neuesten automatischen Snapshots jedes Spiels und alle selbst gespeicherten Snapshots bleiben erhalten. Das lässt sich nicht rückgängig machen.",
+  "saves.deleteOlderDescription_other": "Dabei werden {{count}} automatische Snapshots gelöscht und {{size}} freigegeben. Die {{kept}} neuesten automatischen Snapshots jedes Spiels und alle selbst gespeicherten Snapshots bleiben erhalten. Das lässt sich nicht rückgängig machen."
 }

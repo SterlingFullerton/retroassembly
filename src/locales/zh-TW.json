@@ -813,5 +813,9 @@
   "saves.delete": "刪除存檔",
   "saves.deleteTitle": "刪除你在 {{game}} 的存檔？",
   "saves.deleteDescription": "將刪除該遊戲的遊戲存檔和快照，無法復原。",
-  "saves.deleteFailed": "無法刪除這些存檔，請再試一次。"
+  "saves.deleteFailed": "無法刪除這些存檔，請再試一次。",
+  "saves.deleteOlder": "刪除較舊的快照",
+  "saves.deleteOlderTitle": "刪除{{game}}的較舊快照？",
+  "saves.deleteOlderAllTitle": "刪除所有遊戲的較舊快照？",
+  "saves.deleteOlderDescription_other": "將刪除 {{count}} 個自動快照，釋放 {{size}}。每個遊戲最新的 {{kept}} 個自動快照和你自己儲存的所有快照都會保留。無法復原。"
 }

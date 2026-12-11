@@ -103,3 +103,76 @@ func TestSavedGames(t *testing.T) {
 		t.Fatalf("another player's saves: %+v", saves)
 	}
 }
+
+// Cleaning up snapshots deletes a game's automatic ones past the newest three, a game at a time or all at once, and
+// leaves those made by hand, the game's own saves, and everyone else's
+func TestOlderSnapshots(t *testing.T) {
+	api := newAPI(t)
+	player := api.register(t, "player")
+	other := api.register(t, "other")
+	quest := player.addGame("Quest (USA).nes")
+	racer := player.addGame("Racer (USA).nes")
+
+	for range 5 {
+		player.expect(http.StatusOK, player.saveState(quest.ID, "auto", ""))
+		player.expect(http.StatusOK, player.saveState(racer.ID, "auto", ""))
+		other.expect(http.StatusOK, other.saveState(quest.ID, "auto", ""))
+	}
+	for range 4 {
+		player.expect(http.StatusOK, player.saveState(quest.ID, "manual", ""))
+	}
+	player.expect(http.StatusOK, player.sendGameSave(quest.ID, "fceumm", "quest save"))
+
+	type older struct {
+		Games []struct {
+			ID                 string `json:"id"`
+			OlderSnapshots     int    `json:"olderSnapshots"`
+			OlderSnapshotsSize int64  `json:"olderSnapshotsSize"`
+			Snapshots          int    `json:"snapshots"`
+			GameSaves          int    `json:"gameSaves"`
+		} `json:"games"`
+		Used int64 `json:"used"`
+	}
+	list := func(user *apiUser) map[string][3]int {
+		var saves older
+		user.expectJSON(http.StatusOK, &saves, user.get("/api/v1/saves"))
+		byGame := map[string][3]int{}
+		for _, game := range saves.Games {
+			byGame[game.ID] = [3]int{game.Snapshots, game.OlderSnapshots, game.GameSaves}
+			if want := int64(game.OlderSnapshots * len("state of "+game.ID+"thumbnail")); game.OlderSnapshotsSize != want {
+				t.Fatalf("older size %d, want %d", game.OlderSnapshotsSize, want)
+			}
+		}
+		return byGame
+	}
+	if got := list(player); got[quest.ID] != [3]int{9, 2, 1} || got[racer.ID] != [3]int{5, 2, 0} {
+		t.Fatalf("before: %+v", got)
+	}
+
+	var deleted struct {
+		Size      int64 `json:"size"`
+		Snapshots int   `json:"snapshots"`
+	}
+	player.expectJSON(http.StatusOK, &deleted, player.send(http.MethodDelete, "/api/v1/older_snapshots?rom="+quest.ID, "", nil))
+	if deleted.Snapshots != 2 || deleted.Size != int64(2*len("state of "+quest.ID+"thumbnail")) {
+		t.Fatalf("deleted of one game: %+v", deleted)
+	}
+	if got := list(player); got[quest.ID] != [3]int{7, 0, 1} || got[racer.ID] != [3]int{5, 2, 0} {
+		t.Fatalf("after one game: %+v", got)
+	}
+
+	player.expectJSON(http.StatusOK, &deleted, player.send(http.MethodDelete, "/api/v1/older_snapshots", "", nil))
+	if deleted.Snapshots != 2 {
+		t.Fatalf("deleted of every game: %+v", deleted)
+	}
+	if got := list(player); got[quest.ID] != [3]int{7, 0, 1} || got[racer.ID] != [3]int{3, 0, 0} {
+		t.Fatalf("after every game: %+v", got)
+	}
+	player.expectJSON(http.StatusOK, &deleted, player.send(http.MethodDelete, "/api/v1/older_snapshots", "", nil))
+	if deleted.Snapshots != 0 {
+		t.Fatalf("nothing left to delete: %+v", deleted)
+	}
+	if got := list(other); got[quest.ID] != [3]int{5, 2, 0} {
+		t.Fatalf("another player's snapshots: %+v", got)
+	}
+}

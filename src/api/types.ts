@@ -35,14 +35,21 @@ export interface SaveBackupResult {
 }
 /** A game the player has saves of: see ListSavedGames in the Go server */
 export interface SavedGame {
+  /** The pictures of the game the server has, when it knows */
+  coverCandidates?: string[]
   fileName: string
+  gameBoxartFileIds: string
   /** The name the player gave the game, or none */
   gameTitle: string
   gameSaves: number
   id: string
   /** False for a game that was removed from the library: its saves are kept */
   inLibrary: boolean
+  /** The automatic snapshots past the newest few, which a clean-up deletes, and what they take */
+  olderSnapshots: number
+  olderSnapshotsSize: number
   platform: PlatformName
+  rawGameMetadata?: { libretro?: { name?: null | string; platform?: null | string } | null } | null
   size: number
   snapshots: number
   title: string

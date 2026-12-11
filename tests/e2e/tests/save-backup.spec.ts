@@ -67,6 +67,34 @@ test('download a backup of every save in the settings and restore it', async ({
   await again.setFiles({ buffer: Buffer.from('not a zip'), mimeType: 'application/zip', name: 'other.zip' })
   await expect(backup.getByText("This file isn't a saves backup")).toBeVisible()
 
+  // The game has its cover beside its name
+  await expect(game.locator('img')).toBeVisible()
+
+  // Automatic snapshots past the newest three are cleaned up once that's confirmed; the rest of the saves stay
+  await expect(game.getByRole('button', { name: 'Delete older snapshots' })).toHaveCount(0)
+  await page.evaluate(async () => {
+    const saves = await (await fetch('/api/v1/saves')).json()
+    for (let index = 0; index < 5; index += 1) {
+      const form = new FormData()
+      form.set('core', 'fceumm')
+      form.set('rom', saves.games[0].id)
+      form.set('type', 'auto')
+      form.set('state', new Blob(['state']), 'blob')
+      form.set('thumbnail', new Blob(['thumbnail']), 'blob')
+      await fetch('/api/v1/states', { body: form, method: 'POST' })
+    }
+  })
+  await page.reload({ waitUntil: 'load' })
+  await expect(page.getByTestId('saves-delete-older')).toBeVisible()
+  await game.getByRole('button', { name: 'Delete older snapshots' }).click()
+  const cleaning = page.getByRole('alertdialog')
+  await expect(cleaning).toContainText('Delete older snapshots of babelblox?')
+  await expect(cleaning).toContainText(/This deletes \d+ automatic snapshots? and frees/u)
+  await cleaning.getByRole('button', { name: 'Delete' }).click()
+  await expect(list.getByRole('button', { name: 'Delete older snapshots' })).toHaveCount(0)
+  await expect(page.getByTestId('saves-delete-older')).toHaveCount(0)
+  await expect(game).toHaveCount(1)
+
   // A game's saves are downloaded on their own, and deleted once that's confirmed
   const downloadingOne = page.waitForEvent('download')
   await game.getByRole('link', { name: 'Download saves' }).click()

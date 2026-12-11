@@ -813,5 +813,9 @@
   "saves.delete": "セーブデータを削除",
   "saves.deleteTitle": "{{game}} のセーブデータを削除しますか？",
   "saves.deleteDescription": "このゲームのゲームセーブとスナップショットを削除します。元に戻せません。",
-  "saves.deleteFailed": "セーブデータを削除できませんでした。もう一度お試しください。"
+  "saves.deleteFailed": "セーブデータを削除できませんでした。もう一度お試しください。",
+  "saves.deleteOlder": "古いスナップショットを削除",
+  "saves.deleteOlderTitle": "{{game}}の古いスナップショットを削除しますか？",
+  "saves.deleteOlderAllTitle": "すべてのゲームの古いスナップショットを削除しますか？",
+  "saves.deleteOlderDescription_other": "自動スナップショット{{count}}件を削除し、{{size}}を空けます。各ゲームの最新の自動スナップショット{{kept}}件と、自分で保存したスナップショットはすべて残ります。元に戻せません。"
 }

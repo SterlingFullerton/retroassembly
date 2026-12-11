@@ -856,5 +856,12 @@
   "saves.delete": "Smazat uložené pozice",
   "saves.deleteTitle": "Smazat vaše uložené pozice hry {{game}}?",
   "saves.deleteDescription": "Smažou se její uložené hry i snímky. Nelze to vrátit zpět.",
-  "saves.deleteFailed": "Uložené pozice se nepodařilo smazat. Zkuste to znovu."
+  "saves.deleteFailed": "Uložené pozice se nepodařilo smazat. Zkuste to znovu.",
+  "saves.deleteOlder": "Smazat starší snímky",
+  "saves.deleteOlderTitle": "Smazat starší snímky hry {{game}}?",
+  "saves.deleteOlderAllTitle": "Smazat starší snímky všech her?",
+  "saves.deleteOlderDescription_one": "Smaže se {{count}} automatický snímek a uvolní se {{size}}. Nejnovější automatické snímky každé hry ({{kept}}) i všechny snímky, které jste uložili sami, zůstanou. Nelze to vrátit zpět.",
+  "saves.deleteOlderDescription_few": "Smažou se {{count}} automatické snímky a uvolní se {{size}}. Nejnovější automatické snímky každé hry ({{kept}}) i všechny snímky, které jste uložili sami, zůstanou. Nelze to vrátit zpět.",
+  "saves.deleteOlderDescription_many": "Smaže se {{count}} automatického snímku a uvolní se {{size}}. Nejnovější automatické snímky každé hry ({{kept}}) i všechny snímky, které jste uložili sami, zůstanou. Nelze to vrátit zpět.",
+  "saves.deleteOlderDescription_other": "Smaže se {{count}} automatických snímků a uvolní se {{size}}. Nejnovější automatické snímky každé hry ({{kept}}) i všechny snímky, které jste uložili sami, zůstanou. Nelze to vrátit zpět."
 }

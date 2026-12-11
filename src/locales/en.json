@@ -826,5 +826,10 @@
   "saves.delete": "Delete saves",
   "saves.deleteTitle": "Delete your saves of {{game}}?",
   "saves.deleteDescription": "This deletes its game saves and snapshots. It can't be undone.",
-  "saves.deleteFailed": "Couldn't delete these saves. Try again."
+  "saves.deleteFailed": "Couldn't delete these saves. Try again.",
+  "saves.deleteOlder": "Delete older snapshots",
+  "saves.deleteOlderTitle": "Delete older snapshots of {{game}}?",
+  "saves.deleteOlderAllTitle": "Delete older snapshots of every game?",
+  "saves.deleteOlderDescription_one": "This deletes {{count}} automatic snapshot and frees {{size}}. The newest {{kept}} automatic snapshots of each game are kept, and so is every snapshot you saved yourself. It can't be undone.",
+  "saves.deleteOlderDescription_other": "This deletes {{count}} automatic snapshots and frees {{size}}. The newest {{kept}} automatic snapshots of each game are kept, and so is every snapshot you saved yourself. It can't be undone."
 }

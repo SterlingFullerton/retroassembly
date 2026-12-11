@@ -826,5 +826,10 @@
   "saves.delete": "Eliminar partidas guardadas",
   "saves.deleteTitle": "¿Eliminar tus partidas guardadas de {{game}}?",
   "saves.deleteDescription": "Se eliminarán sus partidas guardadas y sus instantáneas. No se puede deshacer.",
-  "saves.deleteFailed": "No se pudieron eliminar las partidas guardadas. Inténtalo de nuevo."
+  "saves.deleteFailed": "No se pudieron eliminar las partidas guardadas. Inténtalo de nuevo.",
+  "saves.deleteOlder": "Eliminar instantáneas antiguas",
+  "saves.deleteOlderTitle": "¿Eliminar las instantáneas antiguas de {{game}}?",
+  "saves.deleteOlderAllTitle": "¿Eliminar las instantáneas antiguas de todos los juegos?",
+  "saves.deleteOlderDescription_one": "Se eliminará {{count}} instantánea automática y se liberarán {{size}}. Se conservan las {{kept}} instantáneas automáticas más recientes de cada juego y todas las que guardaste tú. No se puede deshacer.",
+  "saves.deleteOlderDescription_other": "Se eliminarán {{count}} instantáneas automáticas y se liberarán {{size}}. Se conservan las {{kept}} instantáneas automáticas más recientes de cada juego y todas las que guardaste tú. No se puede deshacer."
 }
