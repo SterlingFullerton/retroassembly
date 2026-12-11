@@ -11,19 +11,12 @@ import { useAgo } from '#@/pages/library/platform/rom/components/use-ago.ts'
 import { SettingsTitle } from '../settings-title.tsx'
 import { AccountAdminControls } from './account-admin-controls.tsx'
 import { AccountStatsSummary } from './account-stats-summary.tsx'
+import { DangerZone } from './danger-zone.tsx'
 import { DeleteOwnAccount } from './delete-own-account.tsx'
 import { SaveBackupSettings } from './save-backup-settings.tsx'
 import { SignedInDevices } from './signed-in-devices.tsx'
 
 const { $patch } = client.auth.password
-
-/** What deleting an account takes with it, said above the button that does it */
-const deletionTakes = [
-  'auth.deletesSaveStates',
-  'auth.deletesGameSaves',
-  'auth.deletesFavoritesAndHistory',
-  'auth.deletesSettings',
-] as const
 
 interface UserTabContentProps {
   /** The account as the admins' list has it, for an admin: its name and role can then be changed */
@@ -203,32 +196,12 @@ export function UserTabContent({
 
           {/* Deleting, with exactly what goes with it and what stays. Not the signed-in account: that's under Account */}
           {isCurrentUser ? null : (
-            <div className='flex flex-col gap-2 lg:max-w-xl'>
-              <Flex align='center' className='text-(--red-11)' gap='2'>
-                <span className='icon-[mdi--alert-outline]' />
-                <Text size='3' weight='bold'>
-                  {t('accounts.dangerZone')}
-                </Text>
-              </Flex>
-              <div className='flex flex-col gap-3 rounded-(--radius-3) border border-(--red-a6) p-4'>
-                <ul className='flex flex-col gap-1 text-sm'>
-                  {deletionTakes.map((key) => (
-                    <li className='flex items-center gap-2' key={key}>
-                      <span className='icon-[mdi--close] shrink-0 text-(--red-11)' />
-                      {t(key)}
-                    </li>
-                  ))}
-                  <li className='flex items-center gap-2 text-(--gray-11)'>
-                    <span className='icon-[mdi--check] shrink-0' />
-                    {t('auth.deletesKeepsLibrary')}
-                  </li>
-                </ul>
-                <Button className='w-full!' color='red' onClick={onDelete} type='button' variant='soft'>
-                  <span className='icon-[mdi--delete]' />
-                  {t('auth.deleteUser')}
-                </Button>
-              </div>
-            </div>
+            <DangerZone>
+              <Button className='w-full!' color='red' onClick={onDelete} type='button' variant='soft'>
+                <span className='icon-[mdi--delete]' />
+                {t('auth.deleteUser')}
+              </Button>
+            </DangerZone>
           )}
         </>
       ) : null}
@@ -300,7 +273,11 @@ export function UserTabContent({
       ) : null}
       {showOwn ? <SignedInDevices /> : null}
       {showOwn ? <SaveBackupSettings /> : null}
-      {showOwn && canDeleteOwn ? <DeleteOwnAccount /> : null}
+      {showOwn && canDeleteOwn ? (
+        <DangerZone>
+          <DeleteOwnAccount />
+        </DangerZone>
+      ) : null}
     </Flex>
   )
 }
