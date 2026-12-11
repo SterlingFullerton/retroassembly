@@ -307,3 +307,12 @@ func DeleteOlderSnapshots(ctx context.Context, scope Scope, romID string) (int, 
 	deleted, err := DeleteStates(ctx, scope, ids)
 	return deleted, size, err
 }
+
+// SnapshotsOfGame are the player's own snapshots of a game, taken by hand and automatic, newest first, whether or not
+// the game is still in the library
+func SnapshotsOfGame(ctx context.Context, scope Scope, romID string) ([]*State, error) {
+	if _, _, err := findKeptRom(ctx, scope, romID); err != nil {
+		return nil, err
+	}
+	return statesOf(ctx, scope, StatesQuery{Rom: romID, Type: "any"})
+}

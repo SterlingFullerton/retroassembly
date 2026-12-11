@@ -49,3 +49,14 @@ func (s *Server) deleteOlderSnapshots(w http.ResponseWriter, r *http.Request, sc
 	}
 	writeJSON(w, http.StatusOK, map[string]int64{"size": size, "snapshots": int64(snapshots)})
 }
+
+// GET /api/v1/saves/{rom}/snapshots: the player's own snapshots of a game, in the library or removed from it
+func (s *Server) listSavesSnapshots(w http.ResponseWriter, r *http.Request, scope library.Scope) {
+	snapshots, err := library.SnapshotsOfGame(r.Context(), scope, r.PathValue("rom"))
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, snapshots)
+}

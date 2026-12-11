@@ -99,6 +99,22 @@ test('download a backup of every save in the settings and restore it', async ({
   await expect(page.getByTestId('saves-delete-older')).toHaveCount(0)
   await expect(game).toHaveCount(1)
 
+  // A game's snapshots are managed one at a time: listed, and deleted once that's confirmed
+  await game.getByRole('button', { name: 'Manage snapshots' }).click()
+  const managing = page.getByRole('dialog')
+  await expect(managing).toContainText('Snapshots of babelblox')
+  const snapshots = managing.getByTestId('saves-snapshots').getByRole('listitem')
+  await expect(snapshots.first()).toBeVisible()
+  const before = await snapshots.count()
+  expect(before).toBeGreaterThanOrEqual(3)
+  await expect(managing.getByText('Automatic').first()).toBeVisible()
+  await snapshots.first().getByRole('button', { name: 'Delete' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click()
+  await expect(snapshots).toHaveCount(before - 1)
+  await page.keyboard.press('Escape')
+  await expect(managing).toHaveCount(0)
+  await expect(game.getByRole('button', { name: 'Manage snapshots' })).toBeFocused()
+
   // A game's saves are downloaded on their own, and deleted once that's confirmed
   const downloadingOne = page.waitForEvent('download')
   await game.getByRole('link', { name: 'Download saves' }).click()

@@ -82,6 +82,20 @@ func TestSavedGames(t *testing.T) {
 		}
 	}
 	player.expect(http.StatusOK, player.get("/api/v1/roms/"+quest.ID+"/saves_backup"))
+	// So are its snapshots, one at a time; a game there never was has none
+	var snapshots []struct {
+		ID   string `json:"id"`
+		Type string `json:"type"`
+	}
+	player.expectJSON(http.StatusOK, &snapshots, player.get("/api/v1/saves/"+quest.ID+"/snapshots"))
+	if len(snapshots) != 1 || snapshots[0].Type != "manual" {
+		t.Fatalf("the removed game's snapshots: %+v", snapshots)
+	}
+	other.expectJSON(http.StatusOK, &snapshots, other.get("/api/v1/saves/"+quest.ID+"/snapshots"))
+	if len(snapshots) != 0 {
+		t.Fatalf("another player's view of them: %+v", snapshots)
+	}
+	player.expect(http.StatusNotFound, player.get("/api/v1/saves/nothing/snapshots"))
 
 	// Deleting a game's saves deletes the player's own, and only those
 	other.expect(http.StatusNotFound, other.send(http.MethodDelete, "/api/v1/saves/"+racer.ID, "", nil))

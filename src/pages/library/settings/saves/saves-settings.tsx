@@ -12,6 +12,7 @@ import { useAgo } from '#@/pages/library/platform/rom/components/use-ago.ts'
 import { routes } from '#@/pages/routes.ts'
 import { formatBytes } from '#@/utils/client/format-bytes.ts'
 import { SettingsTitle } from '../settings-title.tsx'
+import { GameSnapshots } from './game-snapshots.tsx'
 import { SaveBackupSettings } from './save-backup-settings.tsx'
 import { nameOf } from './saved-game-name.ts'
 
@@ -19,7 +20,7 @@ import { nameOf } from './saved-game-name.ts'
 export const savesKey = { endpoint: 'saves', method: 'get' }
 
 // A game, its three figures, when it was last saved, and what can be done with its saves
-const columns = 'lg:grid lg:grid-cols-[minmax(0,1fr)_6rem_6rem_6rem_8rem_7.5rem] lg:items-center lg:gap-x-4'
+const columns = 'lg:grid lg:grid-cols-[minmax(0,1fr)_6rem_6rem_6rem_8rem_10rem] lg:items-center lg:gap-x-4'
 
 /** A figure of a game's saves. On a phone it's named beside it; on a computer the column's heading names it */
 function Figure({ label, value }: Readonly<{ label: string; value: number | string }>) {
@@ -64,6 +65,7 @@ export function SavesSettings() {
   const { data, mutate } = useSWR(savesKey, () => parseResponse(client.saves.$get()))
   const [asking, setAsking] = useState<Asking>()
   const [failed, setFailed] = useState(false)
+  const [managing, setManaging] = useState<SavedGame>()
   // The button that asked to delete: the focus goes back to it when the question is closed
   const asker = useRef<HTMLButtonElement>(null)
 
@@ -219,6 +221,20 @@ export function SavesSettings() {
                           <span className='icon-[mdi--download]' />
                         </a>
                       </IconButton>
+                      {game.snapshots > 0 ? (
+                        <IconButton
+                          aria-label={t('saves.manageSnapshots')}
+                          onClick={(event) => {
+                            asker.current = event.currentTarget
+                            setManaging(game)
+                          }}
+                          title={t('saves.manageSnapshots')}
+                          type='button'
+                          variant='soft'
+                        >
+                          <span className='icon-[mdi--image-multiple]' />
+                        </IconButton>
+                      ) : null}
                       {game.olderSnapshots > 0 ? (
                         <IconButton
                           aria-label={t('saves.deleteOlder')}
@@ -268,6 +284,18 @@ export function SavesSettings() {
         </SettingsTitle>
         <SaveBackupSettings onRestored={() => mutate()} />
       </section>
+
+      <GameSnapshots
+        game={managing}
+        onChanged={() => mutate()}
+        onClose={() => setManaging(undefined)}
+        onCloseAutoFocus={(event) => {
+          if (asker.current?.isConnected) {
+            event.preventDefault()
+            asker.current.focus()
+          }
+        }}
+      />
 
       <ConfirmDialog
         description={
