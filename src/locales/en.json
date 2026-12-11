@@ -202,6 +202,8 @@
   "emulator.backupNotInLibrary": "Not in the library, so left out ({{count}}): {{names}}",
   "emulator.backupNoSaves": "You have no saves to back up yet.",
   "emulator.backupNothingNew": "Everything in this backup is already here.",
+  "emulator.backupPart": "Part {{part}}",
+  "emulator.backupParts": "This backup is in {{count}} files. Download each one; they can be restored in any order.",
   "emulator.insertCoin": "Insert coin",
   "emulator.loadExternalState": "Load a snapshot file",
   "emulator.externalStateLoaded": "Loaded from the file.",

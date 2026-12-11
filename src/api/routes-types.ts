@@ -62,7 +62,7 @@ export interface ApiRoutes {
   }
   /** All the player's saves as one zip. Its GET is a link's address, but for asking whether there are any to back up */
   saves_backup: {
-    $get: Endpoint<{ query: { check: '1'; states?: '0' } }, { games: number }>
+    $get: Endpoint<{ query: { check: '1'; states?: '0' } }, { games: number; parts: { games: number; size: number }[] }>
     $post: Endpoint<{ form: { file: File } }, LibrarySaveBackupResult>
   }
   game_saves: {

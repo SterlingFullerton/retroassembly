@@ -631,11 +631,90 @@ type LibrarySaveBackup struct {
 	Name string
 
 	games []*SaveBackup
+	// The games of each file it's downloaded as: one, unless it's larger than a file may be
+	parts [][]*SaveBackup
+}
+
+// LibrarySaveBackupPart is one of the files a backup is downloaded as
+type LibrarySaveBackupPart struct {
+	Games int `json:"games"`
+	// The bytes of its saves, before they're compressed
+	Size int64 `json:"size"`
+}
+
+// size is the bytes of the game's saves on the disk, before they're compressed
+func (b *SaveBackup) size() int64 {
+	var size int64
+	ids := []string{}
+	for _, save := range b.gameSaves {
+		ids = append(ids, save.FileID)
+	}
+	for _, state := range b.states {
+		ids = append(ids, state.FileID, state.ThumbnailFileID)
+	}
+	for _, id := range ids {
+		if filePath, ok := b.storage.Path(id); ok && id != "" {
+			if info, err := os.Stat(filePath); err == nil {
+				size += info.Size()
+			}
+		}
+	}
+	return size
+}
+
+// split puts the games, in their order, into files of at most limit bytes of saves: 0 for one file. A game's saves
+// are never split, so a game with more than the limit has a file to itself
+func (b *LibrarySaveBackup) split(limit int64) {
+	b.parts = [][]*SaveBackup{{}}
+	var held int64
+	for _, game := range b.games {
+		size := game.size()
+		last := len(b.parts) - 1
+		if limit > 0 && len(b.parts[last]) > 0 && held+size > limit {
+			b.parts = append(b.parts, nil)
+			last++
+			held = 0
+		}
+		b.parts[last] = append(b.parts[last], game)
+		held += size
+	}
+}
+
+// Parts is the files the backup is downloaded as
+func (b *LibrarySaveBackup) Parts() []LibrarySaveBackupPart {
+	parts := []LibrarySaveBackupPart{}
+	for _, games := range b.parts {
+		part := LibrarySaveBackupPart{Games: len(games)}
+		for _, game := range games {
+			part.Size += game.size()
+		}
+		parts = append(parts, part)
+	}
+	return parts
+}
+
+var errNoSuchBackupPart = failure.New(http.StatusNotFound, "This backup has no such part")
+
+// Part is one of the backup's files, counted from 1: a backup of its own, which is restored like any other, in any
+// order with the rest
+func (b *LibrarySaveBackup) Part(number int) (*LibrarySaveBackup, error) {
+	if number < 1 || number > len(b.parts) {
+		return nil, errNoSuchBackupPart
+	}
+	part := &LibrarySaveBackup{Name: b.Name, games: b.parts[number-1]}
+	part.parts = [][]*SaveBackup{part.games}
+	if len(b.parts) > 1 {
+		part.Name = strings.TrimSuffix(b.Name, ".zip") + " (" + strconv.Itoa(number) + " of " + strconv.Itoa(len(b.parts)) + ").zip"
+	}
+	for index, game := range part.games {
+		game.folder = path.Join("games", strconv.Itoa(index+1))
+	}
+	return part, nil
 }
 
 // FindLibrarySaveBackup is the player's own saves of every game, to back up, with their snapshots unless they're left
-// out. A player with none has nothing to back up
-func FindLibrarySaveBackup(ctx context.Context, scope Scope, withStates bool) (*LibrarySaveBackup, error) {
+// out, in files of at most partLimit bytes of saves (see split). A player with none has nothing to back up
+func FindLibrarySaveBackup(ctx context.Context, scope Scope, withStates bool, partLimit int64) (*LibrarySaveBackup, error) {
 	query := `SELECT DISTINCT rom_id FROM game_saves WHERE user_id = ? AND status = ?`
 	args := []any{scope.User.ID, db.StatusNormal}
 	if withStates {
@@ -684,6 +763,7 @@ func FindLibrarySaveBackup(ctx context.Context, scope Scope, withStates bool) (*
 	for index, game := range backup.games {
 		game.folder = path.Join("games", strconv.Itoa(index+1))
 	}
+	backup.split(partLimit)
 	return backup, nil
 }
 

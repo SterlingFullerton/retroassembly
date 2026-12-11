@@ -143,6 +143,14 @@ func TestTrustedProxies(t *testing.T) {
 	}
 }
 
+func TestSavesBackupPart(t *testing.T) {
+	for value, want := range map[string]int64{"": 1 << 30, "2": 2 << 30, "0": 0, "0.5": 1 << 29, "-1": 1 << 30, "lots": 1 << 30} {
+		if got := savesBackupPart(value); got != want {
+			t.Errorf("%q: %d, want %d", value, got, want)
+		}
+	}
+}
+
 func TestSavesQuota(t *testing.T) {
 	for value, want := range map[string]int64{"": 10 << 30, "2": 2 << 30, "0": 0, "0.5": 1 << 29, "-1": 10 << 30, "lots": 10 << 30} {
 		if got := savesQuota(value); got != want {

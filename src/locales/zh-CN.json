@@ -201,6 +201,8 @@
   "emulator.backupNotInLibrary": "不在游戏库中，已跳过（{{count}}）：{{names}}",
   "emulator.backupNoSaves": "您还没有可备份的存档。",
   "emulator.backupNothingNew": "此备份中的内容已全部存在。",
+  "emulator.backupPart": "第 {{part}} 部分",
+  "emulator.backupParts": "此备份分为 {{count}} 个文件。请逐个下载；恢复时顺序不限。",
   "emulator.insertCoin": "投币",
   "emulator.loadExternalState": "加载外部状态",
   "emulator.externalStateLoaded": "已从文件加载。",

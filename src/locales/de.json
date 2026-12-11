@@ -202,6 +202,8 @@
   "emulator.backupNotInLibrary": "Nicht in der Bibliothek, daher ausgelassen ({{count}}): {{names}}",
   "emulator.backupNoSaves": "Du hast noch keine Spielstände zum Sichern.",
   "emulator.backupNothingNew": "Alles aus diesem Backup ist bereits vorhanden.",
+  "emulator.backupPart": "Teil {{part}}",
+  "emulator.backupParts": "Diese Sicherung besteht aus {{count}} Dateien. Lade jede herunter; die Reihenfolge beim Wiederherstellen ist beliebig.",
   "emulator.insertCoin": "Münze einwerfen",
   "emulator.loadExternalState": "Externen Zustand laden",
   "emulator.externalStateLoaded": "Aus der Datei geladen.",

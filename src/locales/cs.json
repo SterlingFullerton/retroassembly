@@ -207,6 +207,8 @@
   "emulator.backupNotInLibrary": "Nejsou v knihovně, proto vynecháno ({{count}}): {{names}}",
   "emulator.backupNoSaves": "Zatím nemáte žádné uložené pozice k zálohování.",
   "emulator.backupNothingNew": "Vše z této zálohy už tu je.",
+  "emulator.backupPart": "Část {{part}}",
+  "emulator.backupParts": "Tato záloha je rozdělena do {{count}} souborů. Stáhněte každý z nich; obnovit je lze v libovolném pořadí.",
   "emulator.insertCoin": "Vhodit minci",
   "emulator.loadExternalState": "Načíst externí stav",
   "emulator.externalStateLoaded": "Načteno ze souboru.",

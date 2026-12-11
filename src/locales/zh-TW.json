@@ -201,6 +201,8 @@
   "emulator.backupNotInLibrary": "不在遊戲庫中，已略過（{{count}}）：{{names}}",
   "emulator.backupNoSaves": "您還沒有可備份的存檔。",
   "emulator.backupNothingNew": "此備份中的內容已全部存在。",
+  "emulator.backupPart": "第 {{part}} 部分",
+  "emulator.backupParts": "此備份分為 {{count}} 個檔案。請逐一下載；還原時順序不限。",
   "emulator.insertCoin": "投幣",
   "emulator.loadExternalState": "載入外部狀態",
   "emulator.externalStateLoaded": "已從檔案載入。",

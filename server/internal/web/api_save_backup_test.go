@@ -455,7 +455,7 @@ func TestLibrarySaveBackup(t *testing.T) {
 		}
 	}
 
-	if body := player.expect(http.StatusOK, player.get("/api/v1/saves_backup?check=1")); strings.TrimSpace(string(body)) != `{"games":2}` {
+	if body := player.expect(http.StatusOK, player.get("/api/v1/saves_backup?check=1")); strings.TrimSpace(string(body)) != `{"games":2,"parts":[{"games":2,"size":`+strconv.Itoa(len("quest save")+len("state of "+racer.ID)+len("thumbnail"))+`}]}` {
 		t.Fatalf("asked how many: %s", body)
 	}
 	other.expect(http.StatusNotFound, other.get("/api/v1/saves_backup?check=1"))
@@ -553,4 +553,54 @@ func TestLibrarySaveBackup(t *testing.T) {
 	third.expect(http.StatusBadRequest, third.restoreLibraryBackup(zipOf(t, map[string]string{"readme.txt": "hello"})))
 	api.browser(t).expect(http.StatusUnauthorized, api.browser(t).restoreLibraryBackup(backup))
 	api.browser(t).expect(http.StatusUnauthorized, api.browser(t).get("/api/v1/saves_backup"))
+}
+
+func TestLibrarySaveBackupParts(t *testing.T) {
+	// About 30 bytes of saves to a file
+	t.Setenv("SAVES_BACKUP_PART_GB", "0.00000003")
+	api := newAPI(t)
+	player := api.register(t, "player")
+	other := api.register(t, "other")
+	games := []game{player.addGame("A (USA).nes"), player.addGame("B (USA).nes"), player.addGame("C (USA).nes")}
+	// Twenty bytes each, but the last, which alone is more than a file holds
+	player.expect(http.StatusOK, player.sendGameSave(games[0].ID, "fceumm", strings.Repeat("a", 20)))
+	player.expect(http.StatusOK, player.sendGameSave(games[1].ID, "fceumm", strings.Repeat("b", 20)))
+	player.expect(http.StatusOK, player.sendGameSave(games[2].ID, "fceumm", strings.Repeat("c", 50)))
+
+	var check struct {
+		Games int `json:"games"`
+		Parts []struct {
+			Games int   `json:"games"`
+			Size  int64 `json:"size"`
+		} `json:"parts"`
+	}
+	player.expectJSON(http.StatusOK, &check, player.get("/api/v1/saves_backup?check=1"))
+	if check.Games != 3 || len(check.Parts) != 3 || check.Parts[0].Size != 20 || check.Parts[2].Size != 50 {
+		t.Fatalf("the files: %+v", check)
+	}
+
+	// Each file is a backup of its own, named for its place, and restored in any order
+	var result libraryBackupResult
+	for _, number := range []int{3, 1, 2} {
+		answer := player.get("/api/v1/saves_backup?part=" + strconv.Itoa(number))
+		part := player.expect(http.StatusOK, answer)
+		if disposition := answer.header.Get("Content-Disposition"); !strings.Contains(disposition, "("+strconv.Itoa(number)+" of 3).zip") {
+			t.Fatalf("named %q", disposition)
+		}
+		files := unzipped(t, part)
+		if files["games/1/manifest.json"] == "" || files["games/2/manifest.json"] != "" {
+			t.Fatalf("part %d holds %d files", number, len(files))
+		}
+		other.expectJSON(http.StatusOK, &result, other.restoreLibraryBackup(part))
+		if result.Games != 1 || result.GameSaves != 1 {
+			t.Fatalf("part %d put back: %+v", number, result)
+		}
+	}
+	for _, added := range games {
+		if len(other.listSaves(added.ID, "fceumm")) != 1 {
+			t.Fatalf("no save of %s", added.ID)
+		}
+	}
+	player.expect(http.StatusNotFound, player.get("/api/v1/saves_backup?part=4"))
+	player.expect(http.StatusNotFound, player.get("/api/v1/saves_backup?part=x"))
 }

@@ -201,6 +201,8 @@
   "emulator.backupNotInLibrary": "라이브러리에 없어 제외됨 ({{count}}): {{names}}",
   "emulator.backupNoSaves": "아직 백업할 저장 데이터가 없습니다.",
   "emulator.backupNothingNew": "이 백업의 내용은 이미 모두 있습니다.",
+  "emulator.backupPart": "파트 {{part}}",
+  "emulator.backupParts": "이 백업은 파일 {{count}}개로 나뉘어 있습니다. 모두 다운로드하세요. 복원 순서는 상관없습니다.",
   "emulator.insertCoin": "코인 넣기",
   "emulator.loadExternalState": "외부 상태 불러오기",
   "emulator.externalStateLoaded": "파일에서 불러왔습니다.",

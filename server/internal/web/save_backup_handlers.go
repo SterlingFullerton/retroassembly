@@ -5,6 +5,7 @@ import (
 	"log"
 	"mime"
 	"net/http"
+	"strconv"
 
 	"retroassembly/server/internal/library"
 )
@@ -68,16 +69,28 @@ func (s *Server) restoreSaveBackup(w http.ResponseWriter, r *http.Request, scope
 const libraryBackupBodyLimit = 4 << 30
 
 // GET /api/v1/saves_backup: all the player's saves as one zip (see library.LibrarySaveBackup), with their snapshots
-// unless states=0. With check=1, only how many games it would hold
+// unless states=0. A backup larger than a file may be (SAVES_BACKUP_PART_GB) is in several, each asked for by its
+// number as part. With check=1, only how many games it would hold and the files it's in
 func (s *Server) downloadLibrarySaveBackup(w http.ResponseWriter, r *http.Request, scope library.Scope) {
-	backup, err := library.FindLibrarySaveBackup(r.Context(), scope, r.URL.Query().Get("states") != "0")
+	backup, err := library.FindLibrarySaveBackup(r.Context(), scope, r.URL.Query().Get("states") != "0", s.config.SavesBackupPart)
 	if err != nil {
 		writeError(w, err)
 		return
 	}
-	// Asked before the download is begun, which can't say there's nothing to back up
+	// Asked before the download is begun, which can't say there's nothing to back up, or that it's in several files
 	if r.URL.Query().Get("check") == "1" {
-		writeJSON(w, http.StatusOK, map[string]int{"games": backup.Games()})
+		writeJSON(w, http.StatusOK, map[string]any{"games": backup.Games(), "parts": backup.Parts()})
+		return
+	}
+	// One of its files, counted from 1: the only one when none is asked for
+	number := 1
+	if part := r.URL.Query().Get("part"); part != "" {
+		if number, err = strconv.Atoi(part); err != nil {
+			number = 0
+		}
+	}
+	if backup, err = backup.Part(number); err != nil {
+		writeError(w, err)
 		return
 	}
 	header := w.Header()

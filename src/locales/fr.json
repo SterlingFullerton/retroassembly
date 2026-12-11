@@ -202,6 +202,8 @@
   "emulator.backupNotInLibrary": "Absents de la bibliothèque, donc ignorés ({{count}}) : {{names}}",
   "emulator.backupNoSaves": "Vous n'avez encore aucune sauvegarde à exporter.",
   "emulator.backupNothingNew": "Tout le contenu de cette copie est déjà présent.",
+  "emulator.backupPart": "Partie {{part}}",
+  "emulator.backupParts": "Cette sauvegarde est en {{count}} fichiers. Téléchargez chacun d'eux ; ils peuvent être restaurés dans n'importe quel ordre.",
   "emulator.insertCoin": "Insérer une pièce",
   "emulator.loadExternalState": "Charger un état externe",
   "emulator.externalStateLoaded": "Chargé depuis le fichier.",

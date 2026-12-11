@@ -210,6 +210,8 @@
   "emulator.backupNotInLibrary": "Нет в библиотеке, пропущено ({{count}}): {{names}}",
   "emulator.backupNoSaves": "У вас пока нет сохранений для резервной копии.",
   "emulator.backupNothingNew": "Всё из этой копии уже есть.",
+  "emulator.backupPart": "Часть {{part}}",
+  "emulator.backupParts": "Эта копия состоит из файлов: {{count}}. Скачайте каждый; восстанавливать можно в любом порядке.",
   "emulator.insertCoin": "Вставить монету",
   "emulator.loadExternalState": "Загрузить внешнее состояние",
   "emulator.externalStateLoaded": "Загружено из файла.",
