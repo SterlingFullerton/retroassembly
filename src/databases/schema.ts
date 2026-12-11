@@ -61,6 +61,8 @@ export const userTable = sqliteTable(
     role: text({ enum: [roleEnum.admin, roleEnum.contributor, roleEnum.player, roleEnum.user] })
       .notNull()
       .default(roleEnum.user),
+    /** Whether switching to the account on a shared browser asks for its password: nothing is yes for an admin only */
+    switchLock: integer(),
     username: text().notNull(),
     ...baseSchema,
   },
@@ -78,6 +80,8 @@ export const sessionTable = sqliteTable(
     lastActivityAt: integer({ mode: 'timestamp_ms' })
       .notNull()
       .$defaultFn(() => new Date()),
+    /** Set aside while another account is in use on its browser: it signs in to nothing until it's switched back to */
+    parked: integer().notNull().default(0),
     token: text().notNull().unique(),
     userAgent: text(),
     userId: text().notNull(),

@@ -118,7 +118,8 @@ func hashToken(token string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// CurrentUser is whoever the token belongs to, or nil. A session still in use is kept going: its last activity is
+// CurrentUser is whoever the token belongs to, or nil. A session set aside for another account on its browser (see
+// SwitchSession) belongs to no one until it's switched back to. A session still in use is kept going: its last activity is
 // noted every 5 minutes, and a password session within a day of expiring is given another 30 days, up to 90 days after
 // it started. renewedUntil is when a session given more time now expires, for the browser's cookie to last as long;
 // zero otherwise
@@ -140,6 +141,7 @@ func CurrentUser(ctx context.Context, database *sql.DB, token, authMode string) 
 		SELECT s.id, s.created_at, s.expires_at, s.last_activity_at, u.avatar_file_id, u.id, u.role, u.username
 		FROM sessions s INNER JOIN users u ON s.user_id = u.id
 		WHERE s.token = ? AND s.status = ? AND u.status = ? AND s.authentication_method = ? AND s.expires_at > ?
+			AND s.parked = 0
 		LIMIT 1`,
 		hashToken(token), db.StatusNormal, db.StatusNormal, method, db.Millis(now),
 	).Scan(&sessionID, &createdAt, &expiresAt, &lastActivity, &found.AvatarFileID, &found.ID, &found.Role, &found.Username)

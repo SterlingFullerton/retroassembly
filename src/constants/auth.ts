@@ -12,3 +12,6 @@ export const minPasswordLength = 8
  * typed to log in isn't checked, as accounts made before the rule keep their names
  */
 export const usernameRule = { maxLength: 32, minLength: 2, pattern: String.raw`[A-Za-z0-9._\-]+` }
+
+/** How many accounts one browser keeps signed in at once: MaxDeviceAccounts on the server */
+export const maxDeviceAccounts = 5
