@@ -60,7 +60,7 @@ test('filters that leave no games are named, and can be cleared', async ({
 
   await filtersButton(page).click()
   const dialog = page.getByRole('dialog', { name: 'Filters' })
-  const together = dialog.getByRole('button', { name: 'Only what can be played together here' })
+  const together = dialog.getByRole('button', { name: 'Playable here' })
   await expect(together).toBeDisabled()
   // Homebrew games, which the game info database has no players for
   await dialog.getByRole('button', { name: '4+ players' }).click()
@@ -70,7 +70,7 @@ test('filters that leave no games are named, and can be cleared', async ({
 
   await expect(page.locator('.game-entry')).toHaveCount(0)
   const empty = page.getByTestId('no-filter-matches')
-  await expect(empty).toContainText('No games match these filters: 4+ players and Playable together here')
+  await expect(empty).toContainText('No games match these filters: 4+ players and Playable here')
   await expect(chips(page).getByRole('link')).toHaveCount(3)
 
   await empty.getByRole('link', { name: 'Clear all' }).click()

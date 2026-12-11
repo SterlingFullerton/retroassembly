@@ -56,7 +56,7 @@ export function FiltersDialog() {
             ))}
           </div>
           {/* It counts each console's controllers against the players chosen, so it waits for a choice */}
-          <div className='flex flex-wrap gap-2'>
+          <div className='flex flex-wrap items-center gap-x-3 gap-y-1'>
             <FilterOption
               disabled={!filters.players}
               pressed={filters.together}
@@ -65,6 +65,7 @@ export function FiltersDialog() {
               <span className={filters.together ? 'icon-[mdi--check]' : 'icon-[mdi--account-multiple]'} />
               {t('gameList.playersTogether')}
             </FilterOption>
+            <span className='text-xs text-(--gray-10)'>{t('gameList.playersTogetherHint')}</span>
           </div>
         </FilterSection>
 

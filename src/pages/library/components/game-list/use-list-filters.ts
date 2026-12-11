@@ -45,7 +45,7 @@ export function useListFilters() {
     })
   }
   if (filters.together) {
-    active.push({ key: 'together', label: t('gameList.playersTogetherShort'), to: linkWith({ together: false }) })
+    active.push({ key: 'together', label: t('gameList.playersTogether'), to: linkWith({ together: false }) })
   }
 
   for (const genre of filters.genres) {

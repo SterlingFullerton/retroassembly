@@ -1,4 +1,4 @@
-import { TextField } from '@radix-ui/themes'
+import { Button, TextField } from '@radix-ui/themes'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { FacetValue } from '#@/api/types.ts'
@@ -15,17 +15,19 @@ interface FacetPickerProps {
   values: FacetValue[] | undefined
 }
 
-/** Past this many, a filter's values get a search box */
+/** Past this many, a filter's values get a search box, and only the first of them show until the rest are asked for */
 const searchFrom = 10
+const shownAtFirst = 12
 
 /**
- * A filter with many values, any number of which can be chosen: each with how many of the list's games have it, and a
- * search box over them when there are many. A value chosen from an old link that the list no longer has is still
+ * A filter with many values, any number of which can be chosen: each with how many of the list's games have it. When
+ * there are many, a search box over them, and the most common ones with the chosen ones until the rest are asked for. A value chosen from an old link that the list no longer has is still
  * shown, to take off
  */
 export function FacetPicker({ chosen, linkWith, name, testId, unknownLabel, values }: Readonly<FacetPickerProps>) {
   const { t } = useTranslation()
   const [search, setSearch] = useState('')
+  const [showsAll, setShowsAll] = useState(false)
 
   if (!values) {
     return <div className='text-sm text-(--gray-10)'>{t('emulator.loading')}</div>
@@ -37,7 +39,14 @@ export function FacetPicker({ chosen, linkWith, name, testId, unknownLabel, valu
     return value === unknownValue ? unknownLabel : value
   }
   const wanted = search.trim().toLowerCase()
-  const shown = wanted ? all.filter(({ value }) => labelOf(value).toLowerCase().includes(wanted)) : all
+  const folds = !wanted && all.length > shownAtFirst
+  function isShown({ value }: FacetValue, index: number) {
+    if (wanted) {
+      return labelOf(value).toLowerCase().includes(wanted)
+    }
+    return !folds || showsAll || index < shownAtFirst || chosen.includes(value)
+  }
+  const shown = all.filter((each, index) => isShown(each, index))
 
   return (
     <div className='flex flex-col gap-2' data-testid={testId}>
@@ -54,7 +63,7 @@ export function FacetPicker({ chosen, linkWith, name, testId, unknownLabel, valu
           </TextField.Slot>
         </TextField.Root>
       ) : null}
-      <div className='flex max-h-44 flex-wrap gap-2 overflow-y-auto p-0.5'>
+      <div className='flex flex-wrap gap-2'>
         {shown.map(({ count, value }) => (
           <FilterOption key={value} pressed={chosen.includes(value)} to={linkWith(toggleValue(chosen, value))}>
             {labelOf(value)}
@@ -62,6 +71,11 @@ export function FacetPicker({ chosen, linkWith, name, testId, unknownLabel, valu
           </FilterOption>
         ))}
         {shown.length === 0 ? <div className='text-sm text-(--gray-10)'>{t('gameList.noFilterValues')}</div> : null}
+        {folds ? (
+          <Button color='gray' onClick={() => setShowsAll(!showsAll)} type='button' variant='ghost'>
+            {showsAll ? t('gameList.showFewerValues') : t('gameList.showAllValues', { count: all.length })}
+          </Button>
+        ) : null}
       </div>
     </div>
   )
