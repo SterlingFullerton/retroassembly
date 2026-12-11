@@ -10,20 +10,15 @@ import { ConfirmDialog } from '#@/pages/library/components/confirm-dialog.tsx'
 import { useAgo } from '#@/pages/library/platform/rom/components/use-ago.ts'
 import { routes } from '#@/pages/routes.ts'
 import { formatBytes } from '#@/utils/client/format-bytes.ts'
-import { getRomGoodcodes } from '#@/utils/client/library.ts'
 import { SettingsTitle } from '../settings-title.tsx'
 import { SaveBackupSettings } from './save-backup-settings.tsx'
+import { nameOf } from './saved-game-name.ts'
 
 /** What lists the player's saves: asked again after a restore or a delete */
 export const savesKey = { endpoint: 'saves', method: 'get' }
 
 // A game, its three figures, when it was last saved, and what can be done with its saves
 const columns = 'lg:grid lg:grid-cols-[minmax(0,1fr)_6rem_6rem_6rem_8rem_5rem] lg:items-center lg:gap-x-4'
-
-/** A game's name as the library shows it: the one the player gave it, or its file's without the codes */
-function nameOf({ fileName, gameTitle, platform }: SavedGame) {
-  return getRomGoodcodes({ fileName, gameTitle, platform }).rom
-}
 
 /** A figure of a game's saves. On a phone it's named beside it; on a computer the column's heading names it */
 function Figure({ label, value }: Readonly<{ label: string; value: number | string }>) {
