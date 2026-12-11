@@ -42,6 +42,10 @@ type SaveBackupManifest struct {
 
 // SaveBackupGame is the game a backup's saves are of: how one put back elsewhere is checked to be the same game's
 type SaveBackupGame struct {
+	// The game's file as the server keeps it, which is named by its content: the same on any server that has the same
+	// file, whatever the file is called there. Empty for a game read from the server's games folder, and in a backup
+	// made before this was written
+	File     string `json:"file,omitempty"`
 	FileName string `json:"fileName"`
 	Platform string `json:"platform"`
 	Title    string `json:"title"`
@@ -172,7 +176,7 @@ func (b *SaveBackup) Write(w io.Writer) error {
 func (b *SaveBackup) writeInto(archive *zip.Writer) error {
 	manifest := SaveBackupManifest{
 		Format: saveBackupFormat, Version: saveBackupVersion, ExportedAt: time.Now().UTC().Truncate(time.Millisecond),
-		Game:      SaveBackupGame{FileName: b.rom.FileName, Platform: b.rom.Platform, Title: b.rom.Title},
+		Game:      backupGameOf(b.rom),
 		GameSaves: []SaveBackupGameSave{}, States: []SaveBackupState{},
 	}
 
@@ -506,7 +510,9 @@ func RestoreSaveBackup(ctx context.Context, scope Scope, input SaveBackupRestore
 	if manifest.Game.Platform != rom.Platform {
 		return nil, errBackupOtherConsole
 	}
-	if manifest.Game.FileName != rom.FileName && !input.Confirmed {
+	// The same file under another name is the same game
+	sameFile := manifest.Game.File != "" && manifest.Game.File == backupGameOf(rom).File
+	if manifest.Game.FileName != rom.FileName && !sameFile && !input.Confirmed {
 		return &SaveBackupResult{OtherGame: &manifest.Game}, nil
 	}
 	return restoreBackupFiles(ctx, scope, input, rom, manifest, files)
@@ -698,7 +704,7 @@ func (b *LibrarySaveBackup) Write(w io.Writer) error {
 			return err
 		}
 		manifest.Games = append(manifest.Games, LibrarySaveBackupEntry{
-			Game: SaveBackupGame{FileName: game.rom.FileName, Platform: game.rom.Platform, Title: game.rom.Title},
+			Game: backupGameOf(game.rom),
 			Path: game.folder,
 		})
 	}
@@ -734,7 +740,7 @@ func (r *LibrarySaveBackupResult) restoreGameOf(ctx context.Context, scope Scope
 	if err != nil {
 		return err
 	}
-	id, err := FindRomByFile(ctx, scope, manifest.Game.Platform, manifest.Game.FileName)
+	id, err := findBackupGame(ctx, scope, manifest.Game)
 	if err != nil {
 		return err
 	}
@@ -758,9 +764,53 @@ func (r *LibrarySaveBackupResult) restoreGameOf(ctx context.Context, scope Scope
 	return nil
 }
 
+// backupGameOf is a game as a backup names it. Its file is given only when it's named by its content: an uploaded or
+// scanned game's, under roms/
+func backupGameOf(rom Rom) SaveBackupGame {
+	game := SaveBackupGame{FileName: rom.FileName, Platform: rom.Platform, Title: rom.Title}
+	if strings.HasPrefix(rom.FileID, "roms/") {
+		game.File = rom.FileID
+	}
+	return game
+}
+
+// findBackupGame is the id of the game in the library that a backup's saves are of, or empty when it isn't there.
+// The game with the same file is it, whatever it's called here: a save belongs to the exact game it was made in. When
+// no game has that file, or several do, it's the one with the same console and file name. Nothing looser is tried:
+// another version of the game, with a like title, often can't read the save
+func findBackupGame(ctx context.Context, scope Scope, game SaveBackupGame) (string, error) {
+	if strings.HasPrefix(game.File, "roms/") {
+		rows, err := scope.Database.QueryContext(ctx, `SELECT id, file_name FROM roms
+			WHERE file_id = ? AND platform = ? AND user_id = ? AND status = ? LIMIT 50`,
+			game.File, game.Platform, scope.LibraryOwnerID, db.StatusNormal)
+		if err != nil {
+			return "", err
+		}
+		defer rows.Close()
+		var ids []string
+		for rows.Next() {
+			var id, fileName string
+			if err := rows.Scan(&id, &fileName); err != nil {
+				return "", err
+			}
+			if fileName == game.FileName {
+				return id, nil
+			}
+			ids = append(ids, id)
+		}
+		if err := rows.Err(); err != nil {
+			return "", err
+		}
+		if len(ids) == 1 {
+			return ids[0], nil
+		}
+	}
+	return FindRomByFile(ctx, scope, game.Platform, game.FileName)
+}
+
 // RestoreLibrarySaveBackup puts a backup's saves back on the games of the player's library, as the player's own:
-// whoever made the backup, and on whichever server. Each game's saves go to the game with the same console and file
-// name, and nothing the player has is replaced or lost (see RestoreSaveBackup). The saves of a game that isn't in the
+// whoever made the backup, and on whichever server. Each game's saves go to the game with the same file, or the same console and
+// file name (see findBackupGame), and nothing the player has is replaced or lost (see RestoreSaveBackup). The saves of a game that isn't in the
 // library are left, and counted. A backup of one game's saves is put back the same way
 func RestoreLibrarySaveBackup(ctx context.Context, scope Scope, input SaveBackupRestore) (*LibrarySaveBackupResult, error) {
 	files := map[string]*zip.File{}

@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -357,6 +358,53 @@ func zipOf(t *testing.T, files map[string]string) []byte {
 	return content.Bytes()
 }
 
+// unzipped is a zip's files by their names
+func unzipped(t *testing.T, content []byte) map[string]string {
+	t.Helper()
+	archive, err := zip.NewReader(bytes.NewReader(content), int64(len(content)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := map[string]string{}
+	for _, entry := range archive.File {
+		reader, err := entry.Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, err := io.ReadAll(reader)
+		reader.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		files[entry.Name] = string(body)
+	}
+	return files
+}
+
+// backupOf is a game's backup with the game named otherwise: by another file name and, when one is given, another file
+func backupOf(t *testing.T, backup []byte, fileName string, file *string) []byte {
+	t.Helper()
+	files := unzipped(t, backup)
+	var manifest map[string]any
+	if err := json.Unmarshal([]byte(files["manifest.json"]), &manifest); err != nil {
+		t.Fatal(err)
+	}
+	game := manifest["game"].(map[string]any)
+	if game["file"] == nil || game["file"] == "" {
+		t.Fatalf("the backup names no file: %v", game)
+	}
+	game["fileName"] = fileName
+	if file != nil {
+		game["file"] = *file
+	}
+	body, err := json.Marshal(manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files["manifest.json"] = string(body)
+	return zipOf(t, files)
+}
+
 func TestLibrarySaveBackup(t *testing.T) {
 	api := newAPI(t)
 	player := api.register(t, "player")
@@ -465,6 +513,38 @@ func TestLibrarySaveBackup(t *testing.T) {
 	third.expectJSON(http.StatusOK, &result, third.restoreLibraryBackup(gone))
 	if result.Games != 0 || result.NotFound != 1 || len(result.NotFoundGames) != 1 || result.NotFoundGames[0].Title != "Gone" {
 		t.Fatalf("a game that isn't here: %+v", result)
+	}
+
+	// A backup names each game's file, which is named by its content
+	if file := manifest.Games[0].Game.File; !strings.HasPrefix(file, "roms/nes/") {
+		t.Fatalf("the game's file: %q", file)
+	}
+	// The game under another name where the backup was made is found by its file
+	fourth := api.register(t, "fourth")
+	fourth.expectJSON(http.StatusOK, &result, fourth.restoreLibraryBackup(backupOf(t, single, "quest-renamed.nes", nil)))
+	if result.Games != 1 || result.NotFound != 0 || len(fourth.listSaves(quest.ID, "fceumm")) != 1 {
+		t.Fatalf("a renamed game: %+v", result)
+	}
+	// On its own page, the same file under another name isn't another game
+	var one backupResult
+	fifth := api.register(t, "fifth")
+	fifth.expectJSON(http.StatusOK, &one, fifth.restoreBackup(quest.ID, backupOf(t, single, "quest-renamed.nes", nil), false))
+	if one.OtherGame != nil || one.GameSaves != 1 {
+		t.Fatalf("a renamed game on its page: %+v", one)
+	}
+	// Another file with the game's name is found by the name, and a backup that names no file (an older one) likewise
+	for index, file := range []string{"roms/nes/0000000000000000.nes", ""} {
+		player := api.register(t, "byname"+strconv.Itoa(index))
+		player.expectJSON(http.StatusOK, &result, player.restoreLibraryBackup(backupOf(t, single, "Quest (USA).nes", &file)))
+		if result.Games != 1 || result.NotFound != 0 {
+			t.Fatalf("found by name with %q: %+v", file, result)
+		}
+	}
+	// Neither its file nor its name: left out
+	elsewhere := "roms/nes/ffffffffffffffff.nes"
+	fourth.expectJSON(http.StatusOK, &result, fourth.restoreLibraryBackup(backupOf(t, single, "elsewhere.nes", &elsewhere)))
+	if result.Games != 0 || result.NotFound != 1 {
+		t.Fatalf("neither file nor name: %+v", result)
 	}
 
 	// Files that aren't a backup
