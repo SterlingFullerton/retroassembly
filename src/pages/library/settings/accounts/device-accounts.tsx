@@ -3,18 +3,21 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { client } from '#@/api/client.ts'
 import type { DeviceAccount } from '#@/api/types.ts'
+import { maxDeviceAccounts } from '#@/constants/auth.ts'
 import { useDeviceAccounts } from '#@/pages/hooks/use-device-accounts.ts'
+import { AddAccountDialog } from '#@/pages/library/components/library-layout/layout-menu/add-account-dialog.tsx'
 import { UserAvatar } from '#@/pages/library/components/user-avatar.tsx'
 
 /**
  * Switching accounts on this browser, as the signed-in user sets it: whether switching to their account asks for its
- * password, and the other accounts signed in here, each of which can be logged out
+ * password, the other accounts signed in here, each of which can be logged out, and signing in to one more
  */
 export function DeviceAccounts() {
   const { t } = useTranslation()
   const { data: accounts, mutate } = useDeviceAccounts()
   const [busy, setBusy] = useState<string>()
   const [error, setError] = useState<string>()
+  const [adding, setAdding] = useState(false)
 
   async function change(what: string, request: () => Promise<unknown>) {
     setBusy(what)
@@ -92,6 +95,15 @@ export function DeviceAccounts() {
           ))}
         </ul>
       ) : null}
+      {accounts.length < maxDeviceAccounts ? (
+        <div className='mt-1'>
+          <Button onClick={() => setAdding(true)} type='button' variant='soft'>
+            <span className='icon-[mdi--account-plus]' />
+            {t('auth.addAnotherAccount')}
+          </Button>
+        </div>
+      ) : null}
+      <AddAccountDialog onOpenChange={setAdding} open={adding} />
       {error ? (
         <Text as='p' color='red' role='alert' size='2'>
           {error}
