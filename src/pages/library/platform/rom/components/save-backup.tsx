@@ -59,7 +59,10 @@ export function SaveBackup() {
   )
 
   return (
-    <div className='mt-3 flex items-center gap-2 border-t border-(--gray-5) pt-3' data-sn-section=''>
+    <div
+      className='mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-(--gray-5) pt-3'
+      data-sn-section=''
+    >
       <ConfirmDialog
         confirm={{ icon: 'icon-[mdi--archive-arrow-up]', label: t('emulator.restore') }}
         description={t('dialog.restoreOtherGameBackupDescription', { name: asking?.name })}
@@ -68,8 +71,7 @@ export function SaveBackup() {
         open={Boolean(asking)}
         title={t('dialog.restoreOtherGameBackup')}
       />
-      <h2 className='text-base font-semibold'>{t('emulator.backup')}</h2>
-      <span className='mr-auto truncate text-(--gray-11)'>{t('emulator.backupNote')}</span>
+      <h2 className='mr-auto text-base font-semibold'>{t('emulator.backup')}</h2>
       {gameSave || states.length > 0 ? (
         <IconButton asChild variant='soft'>
           {/* The server names the file */}
@@ -92,6 +94,8 @@ export function SaveBackup() {
       >
         <span className='icon-[mdi--archive-arrow-up] size-5' />
       </IconButton>
+      {/* On its own line under the row, as the game save's is, so it's read whole on a phone */}
+      <p className='w-full text-xs text-(--gray-10)'>{t('emulator.backupNote')}</p>
     </div>
   )
 }
