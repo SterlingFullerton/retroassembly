@@ -23,7 +23,7 @@ test('download a backup of every save in the settings and restore it', async ({
   // With no saves yet, there's nothing to download, and the page says so
   await page.goto('library/settings/account', { waitUntil: 'load' })
   const backup = page.getByTestId('save-backup')
-  await backup.getByRole('button', { name: 'Download backup' }).click()
+  await backup.getByRole('button', { name: 'Prepare export' }).click()
   await expect(backup.getByText('You have no saves to back up yet.')).toBeVisible()
 
   await page.goBack()
@@ -34,8 +34,11 @@ test('download a backup of every save in the settings and restore it', async ({
   await page.locator('#canvas').waitFor({ state: 'detached' })
 
   await page.goto('library/settings/account', { waitUntil: 'load' })
+  // Preparing says what there is, and offers the file
+  await backup.getByRole('button', { name: 'Prepare export' }).click()
+  await expect(backup.getByText('Ready to download. Games: 1.')).toBeVisible()
   const downloading = page.waitForEvent('download')
-  await backup.getByRole('button', { name: 'Download backup' }).click()
+  await backup.getByRole('link', { name: /Download backup/u }).click()
   const download = await downloading
   expect(download.suggestedFilename()).toMatch(/^RetroAssembly saves \d{4}-\d{2}-\d{2}\.zip$/u)
   const file = path.join(testInfo.outputDir, 'backup.zip')

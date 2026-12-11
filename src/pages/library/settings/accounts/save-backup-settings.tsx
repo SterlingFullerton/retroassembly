@@ -19,30 +19,24 @@ export function SaveBackupSettings() {
   const [withSnapshots, setWithSnapshots] = useState(true)
   // What the last download or restore came to, said under the buttons
   const [outcome, setOutcome] = useState<{ failed?: boolean; lines: string[] }>()
-  // The files of a backup that's too large for one, each to download
+  // The files of the backup that was prepared, each to download: one, unless it's too large for one file
+  const [games, setGames] = useState(0)
   const [parts, setParts] = useState<{ href: string; size: number }[]>()
 
-  const { isMutating: isChecking, trigger: download } = useSWRMutation('saves_backup/download', async () => {
+  const { isMutating: isChecking, trigger: prepare } = useSWRMutation('saves_backup/prepare', async () => {
     setOutcome(undefined)
     const states = withSnapshots ? {} : ({ states: '0' } as const)
     setParts(undefined)
-    let files: { games: number; size: number }[]
     try {
-      // The download itself can't say there's nothing to back up, or that it's in several files, so that's asked first
+      // Whether there's anything to back up, and whether it's one file or several, isn't known until it's asked
       const found = await parseResponse(client.saves_backup.$get({ query: { check: '1', ...states } }))
-      files = found.parts
+      const query = withSnapshots ? '' : '&states=0'
+      setGames(found.games)
+      // Each file is offered, for the player to download: the server names it, and sends it as one to keep
+      setParts(found.parts.map(({ size }, index) => ({ href: `/api/v1/saves_backup?part=${index + 1}${query}`, size })))
     } catch {
       setOutcome({ lines: [t('emulator.backupNoSaves')] })
-      return
     }
-    const query = withSnapshots ? '' : '&states=0'
-    if (files.length > 1) {
-      // A backup too large for one file: each is offered, for the player to download in turn
-      setParts(files.map(({ size }, index) => ({ href: `/api/v1/saves_backup?part=${index + 1}${query}`, size })))
-      return
-    }
-    // The server names the file, and sends it as one to keep: the page stays
-    location.assign(`/api/v1/saves_backup?part=1${query}`)
   })
 
   const { isMutating: isRestoring, trigger: restore } = useSWRMutation('saves_backup/restore', async () => {
@@ -102,12 +96,12 @@ export function SaveBackupSettings() {
         <Button
           className='max-sm:flex-auto!'
           loading={isChecking}
-          onClick={() => download()}
+          onClick={() => prepare()}
           type='button'
           variant='soft'
         >
-          <span className='icon-[mdi--archive-arrow-down]' />
-          {t('emulator.downloadBackup')}
+          <span className='icon-[mdi--archive-cog]' />
+          {t('emulator.prepareBackup')}
         </Button>
         <Button
           className='max-sm:flex-auto!'
@@ -122,13 +116,17 @@ export function SaveBackupSettings() {
       </div>
       {parts ? (
         <div className='flex flex-col gap-2' data-testid='save-backup-parts'>
-          <div className='text-xs text-(--gray-11)'>{t('emulator.backupParts', { count: parts.length })}</div>
+          <div className='text-xs text-(--gray-11)'>
+            {parts.length > 1
+              ? t('emulator.backupParts', { count: parts.length })
+              : t('emulator.backupReady', { games })}
+          </div>
           <div className='flex flex-wrap gap-2'>
             {parts.map(({ href, size }, index) => (
               <Button asChild key={href} size='1' variant='soft'>
                 <a download href={href}>
                   <span className='icon-[mdi--archive-arrow-down]' />
-                  {t('emulator.backupPart', { part: index + 1 })}
+                  {parts.length > 1 ? t('emulator.backupPart', { part: index + 1 }) : t('emulator.downloadBackup')}
                   <span className='opacity-70'>{formatBytes(size, i18n.language)}</span>
                 </a>
               </Button>
