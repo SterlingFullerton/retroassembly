@@ -193,7 +193,7 @@
   "emulator.inGameSaveAccepts": "Acepta {{types}}",
   "emulator.earlierVersions": "Versiones anteriores",
   "emulator.inUse": "En uso",
-  "emulator.backup": "Copia de seguridad de partidas",
+  "emulator.backup": "Copias de seguridad (partidas guardadas)",
   "emulator.backupNote": "Las partidas de todos los juegos en un solo archivo, para guardarlas o llevarlas a otro servidor. Al restaurar no se reemplaza nada de lo que tienes.",
   "emulator.downloadBackup": "Descargar copia de seguridad",
   "emulator.prepareBackup": "Preparar exportación",

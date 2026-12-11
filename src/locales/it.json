@@ -193,7 +193,7 @@
   "emulator.inGameSaveAccepts": "Accetta {{types}}",
   "emulator.earlierVersions": "Versioni precedenti",
   "emulator.inUse": "In uso",
-  "emulator.backup": "Backup dei salvataggi",
+  "emulator.backup": "Backup (salvataggi di gioco)",
   "emulator.backupNote": "I salvataggi di tutti i giochi in un unico file, da conservare o spostare su un altro server. Il ripristino non sostituisce nulla di ciò che hai.",
   "emulator.downloadBackup": "Scarica backup",
   "emulator.prepareBackup": "Prepara esportazione",

@@ -192,7 +192,7 @@
   "emulator.inGameSaveAccepts": "지원 형식: {{types}}",
   "emulator.earlierVersions": "이전 버전",
   "emulator.inUse": "사용 중",
-  "emulator.backup": "저장 데이터 백업",
+  "emulator.backup": "백업 (게임 저장)",
   "emulator.backupNote": "모든 게임의 저장 데이터를 하나의 파일로 받아 보관하거나 다른 서버로 옮길 수 있습니다. 복원해도 기존 데이터는 바뀌지 않습니다.",
   "emulator.downloadBackup": "백업 다운로드",
   "emulator.prepareBackup": "내보내기 준비",

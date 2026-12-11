@@ -193,7 +193,7 @@
   "emulator.inGameSaveAccepts": "Akzeptiert {{types}}",
   "emulator.earlierVersions": "Frühere Versionen",
   "emulator.inUse": "In Verwendung",
-  "emulator.backup": "Spielstände sichern",
+  "emulator.backup": "Sicherungen (Spielstände)",
   "emulator.backupNote": "Die Spielstände aller Spiele in einer Datei, zum Aufbewahren oder für den Umzug auf einen anderen Server. Beim Wiederherstellen wird nichts ersetzt.",
   "emulator.downloadBackup": "Backup herunterladen",
   "emulator.prepareBackup": "Export vorbereiten",

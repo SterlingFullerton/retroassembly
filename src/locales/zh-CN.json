@@ -192,7 +192,7 @@
   "emulator.inGameSaveAccepts": "支持 {{types}}",
   "emulator.earlierVersions": "早期版本",
   "emulator.inUse": "使用中",
-  "emulator.backup": "备份存档",
+  "emulator.backup": "备份（游戏存档）",
   "emulator.backupNote": "将所有游戏的存档打包为一个文件，便于保存或迁移到其他服务器。恢复时不会替换您已有的任何内容。",
   "emulator.downloadBackup": "下载备份",
   "emulator.prepareBackup": "准备导出",

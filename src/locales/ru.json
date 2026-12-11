@@ -201,7 +201,7 @@
   "emulator.inGameSaveAccepts": "Принимает {{types}}",
   "emulator.earlierVersions": "Предыдущие версии",
   "emulator.inUse": "Используется",
-  "emulator.backup": "Резервная копия сохранений",
+  "emulator.backup": "Резервные копии (сохранения игр)",
   "emulator.backupNote": "Сохранения всех игр в одном файле: чтобы сберечь или перенести на другой сервер. Восстановление ничего не заменяет.",
   "emulator.downloadBackup": "Скачать резервную копию",
   "emulator.prepareBackup": "Подготовить экспорт",
