@@ -39,7 +39,8 @@ export function FacetPicker({ chosen, linkWith, name, testId, unknownLabel, valu
     return value === unknownValue ? unknownLabel : value
   }
   const wanted = search.trim().toLowerCase()
-  const folds = !wanted && all.length > shownAtFirst
+  // Not for the sake of hiding two or three
+  const folds = !wanted && all.length > shownAtFirst + 3
   function isShown({ value }: FacetValue, index: number) {
     if (wanted) {
       return labelOf(value).toLowerCase().includes(wanted)
