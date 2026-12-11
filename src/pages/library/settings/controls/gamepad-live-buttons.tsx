@@ -1,5 +1,6 @@
 import { clsx } from 'clsx'
 import { getPadButtonName } from '#@/input/gamepad-mapping.ts'
+import { FaceButton } from './face-button.tsx'
 import { LevelFill } from './level-fill.tsx'
 
 /**
@@ -21,7 +22,7 @@ export function GamepadLiveButtons({
   return (
     <div className='flex flex-wrap gap-1.5'>
       {buttons.map((button) => {
-        const { icon, name } = getPadButtonName(button, standard)
+        const { face, name } = getPadButtonName(button, standard)
         const level = levels[button] ?? 0
         return (
           <span
@@ -35,7 +36,7 @@ export function GamepadLiveButtons({
           >
             <LevelFill level={level} />
             <span className='relative grid place-items-center'>
-              {icon ? <span className={clsx('size-4', icon)} /> : name}
+              {face ? <FaceButton position={face} size={20} /> : name}
             </span>
           </span>
         )

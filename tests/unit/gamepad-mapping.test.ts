@@ -33,8 +33,8 @@ await describe('a controller’s buttons in Settings', async () => {
   await it('are named as on a standard controller, the four under the thumb by where they are', () => {
     assert.deepEqual(getPadButtonName('4', true), { name: 'L1' })
     assert.deepEqual(getPadButtonName(13, true), { name: '↓' })
-    assert.equal(getPadButtonName('0', true).icon, 'icon-[mdi--gamepad-circle-down]')
-    assert.equal(getPadButtonName('1', true).icon, 'icon-[mdi--gamepad-circle-right]')
+    assert.equal(getPadButtonName('0', true).face, 'bottom')
+    assert.equal(getPadButtonName('1', true).face, 'right')
   })
 
   await it('are shown by number on a controller the browser doesn’t know, or past the standard ones', () => {

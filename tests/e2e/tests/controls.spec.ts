@@ -117,7 +117,7 @@ test('a key row takes its key once pressed, and Escape gives up', async ({ page,
   await expect(page.getByRole('button', { name: 'Up: –' })).toBeVisible()
 })
 
-test('a controller moves over its button rows without changing one, and a pressed row takes a button', async ({
+test('a controller moves over its drawn buttons without changing one, and a pressed one takes a button', async ({
   page,
   pages: { login },
   user,
@@ -132,7 +132,8 @@ test('a controller moves over its button rows without changing one, and a presse
   await expect(page.getByText('Player 1', { exact: true })).toBeVisible()
 
   await gamepadTab.focus()
-  for (const row of ['Up', 'Down', 'Left', 'Right']) {
+  // Down the left of the drawn controller: the trigger, the shoulder button, then the D-pad
+  for (const row of ['L2', 'L1', 'Up', 'Left']) {
     await press(page, 0, 13)
     await expect(page.getByRole('button', { name: new RegExp(`^${row}:`, 'u') })).toBeFocused()
   }

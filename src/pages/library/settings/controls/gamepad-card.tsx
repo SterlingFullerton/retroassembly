@@ -2,9 +2,8 @@ import { Badge, Button } from '@radix-ui/themes'
 import { clsx } from 'clsx'
 import { useTranslation } from 'react-i18next'
 import { isValveController } from '#@/pages/library/hooks/use-confirm-button-style.ts'
-import { GamepadLiveButtons } from './gamepad-live-buttons.tsx'
 import { GamepadMapping } from './gamepad-mapping.tsx'
-import { GamepadSticks } from './gamepad-sticks.tsx'
+import { GamepadTest } from './gamepad-test.tsx'
 import { GamepadTitle } from './gamepad-title.tsx'
 import { usePadLevels } from './use-pad-levels.ts'
 
@@ -29,7 +28,6 @@ export function GamepadCard({
 }>) {
   const { t } = useTranslation()
   const levels = usePadLevels(gamepad.index)
-  const standard = gamepad.mapping === 'standard'
 
   return (
     <section
@@ -63,13 +61,8 @@ export function GamepadCard({
           <GamepadMapping gamepad={gamepad} levels={levels} />
         </>
       ) : (
-        <div className='mt-3 flex flex-wrap items-center gap-x-6 gap-y-3'>
-          <GamepadLiveButtons
-            buttons={gamepad.buttons.map((_, button) => button)}
-            levels={levels.buttons}
-            standard={standard}
-          />
-          {levels.axes.length > 1 ? <GamepadSticks axes={levels.axes} standard={standard} /> : null}
+        <div className='mt-3'>
+          <GamepadTest gamepad={gamepad} levels={levels} />
         </div>
       )}
     </section>

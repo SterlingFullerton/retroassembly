@@ -8,19 +8,22 @@ export interface GamepadShortcutMapping {
   [key: string]: unknown
 }
 
-/** How a controller's button is shown: a picture, or its name */
+/** Where one of the four buttons under the right thumb is */
+export type FacePosition = 'bottom' | 'left' | 'right' | 'top'
+
+/** How a controller's button is shown: by where it is under the thumb, or by its name */
 export interface PadButtonName {
-  icon?: string
+  face?: FacePosition
   name: string
 }
 
 // The buttons of a standard controller, in the order browsers number them. The four under the right thumb are shown by
 // where they are, as their letters differ between makers
 const standardButtons: PadButtonName[] = [
-  { icon: 'icon-[mdi--gamepad-circle-down]', name: '0' },
-  { icon: 'icon-[mdi--gamepad-circle-right]', name: '1' },
-  { icon: 'icon-[mdi--gamepad-circle-left]', name: '2' },
-  { icon: 'icon-[mdi--gamepad-circle-up]', name: '3' },
+  { face: 'bottom', name: '0' },
+  { face: 'right', name: '1' },
+  { face: 'left', name: '2' },
+  { face: 'top', name: '3' },
   { name: 'L1' },
   { name: 'R1' },
   { name: 'L2' },
@@ -159,4 +162,45 @@ export function readPadLevels(gamepad: {
       return pressed && level === 0 ? 1 : level
     }),
   }
+}
+
+/** The places on the controller as it's drawn in Settings: player 1's buttons, by RetroArch's names for them */
+export const padSlots = [
+  'up',
+  'down',
+  'left',
+  'right',
+  'a',
+  'b',
+  'x',
+  'y',
+  'l1',
+  'l2',
+  'l3',
+  'r1',
+  'r2',
+  'r3',
+  'select',
+  'start',
+] as const
+export type PadSlot = (typeof padSlots)[number]
+
+/** The browser's number for the button at each place on a standard controller: A is the right one, B the bottom one */
+export const standardSlotButtons: Record<PadSlot, number> = {
+  a: 1,
+  b: 0,
+  down: 13,
+  l1: 4,
+  l2: 6,
+  l3: 10,
+  left: 14,
+  r1: 5,
+  r2: 7,
+  r3: 11,
+  right: 15,
+  select: 8,
+  start: 9,
+  up: 12,
+  x: 3,
+  y: 2,
 }
