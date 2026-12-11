@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useLoaderData } from 'react-router'
 import { metadata } from '#@/constants/metadata.ts'
 import type { clientLoader as loader } from '../routes/login.tsx'
+import { DeviceAccountList } from './components/device-account-list.tsx'
 import { LoginForm } from './components/log-in-form.tsx'
 import { LogInWithOidcButton } from './components/log-in-with-oidc-button.tsx'
 import { PageContainer } from './components/page-container.tsx'
@@ -30,6 +31,7 @@ export function LoginPage() {
   return (
     <PageContainer description={description} title={title}>
       {formType === 'register' ? <RegisterForm redirectTo={redirectTo} /> : null}
+      {formType === 'login' ? <DeviceAccountList redirectTo={redirectTo} /> : null}
       {formType === 'login' ? <LoginForm redirectTo={redirectTo} /> : null}
       {formType === 'oidc' ? <LogInWithOidcButton redirectTo={redirectTo} /> : null}
       {signupOpen && data.formType === 'login' ? (

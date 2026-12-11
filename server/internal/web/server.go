@@ -123,6 +123,9 @@ type state struct {
 
 type stateKey struct{}
 
+// The header the browser app names the account it was loaded for in, with what it asks of the API
+const accountHeader = "X-Account"
+
 func stateOf(r *http.Request) *state {
 	value, _ := r.Context().Value(stateKey{}).(*state)
 	return value
@@ -142,6 +145,12 @@ func (s *Server) globals(next http.Handler) http.Handler {
 			if cookie, err := r.Cookie("token"); err == nil && cookie.Value == current.token {
 				setSessionCookie(w, r, current.token, renewedUntil)
 			}
+		}
+		// A page loaded as one account, still open after its browser switched to another, says who it was loaded for:
+		// what it sends, such as a save of the game it's running, isn't taken into the other account
+		if expected := r.Header.Get(accountHeader); user != nil && expected != "" && expected != user.ID {
+			writeMessage(w, http.StatusConflict, "This browser switched to another account. Reload the page")
+			return
 		}
 		if user != nil {
 			current.user = user
@@ -250,6 +259,11 @@ func (s *Server) Handler() (http.Handler, error) {
 		"POST /api/v1/auth/login":                              s.login,
 		"POST /api/v1/auth/register":                           s.register,
 		"PATCH /api/v1/auth/password":                          s.updatePassword,
+		"GET /api/v1/auth/accounts":                            s.deviceAccounts,
+		"DELETE /api/v1/auth/accounts":                         s.removeDeviceAccounts,
+		"DELETE /api/v1/auth/accounts/{id}":                    s.removeDeviceAccount,
+		"POST /api/v1/auth/switch":                             s.switchAccount,
+		"PUT /api/v1/auth/switch_lock":                         s.signedIn(s.setSwitchLock),
 		"GET /api/v1/users/current":                            s.currentUser,
 		"POST /api/v1/favorites":                               s.signedIn(s.addFavorite),
 		"DELETE /api/v1/favorites/{romId}":                     s.signedIn(s.removeFavorite),

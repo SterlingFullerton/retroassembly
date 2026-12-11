@@ -101,6 +101,17 @@ export interface AccountStats {
   saveStates: number
 }
 
+/** An account signed in on this browser: the one in use, or one that can be switched to */
+export interface DeviceAccount {
+  avatarFileId: null | string
+  /** The one in use */
+  current: boolean
+  id: string
+  /** Switching to it asks for its password */
+  locked: boolean
+  username: string
+}
+
 /** A device the user is signed in on */
 export interface SignedInDevice {
   createdAt: string

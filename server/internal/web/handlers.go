@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"retroassembly/server/internal/auth"
+	"retroassembly/server/internal/failure"
 	"retroassembly/server/internal/files"
 )
 
@@ -40,6 +41,8 @@ func setSessionCookie(w http.ResponseWriter, r *http.Request, token string, expi
 	})
 }
 
+var errTooManyAccounts = failure.New(http.StatusConflict, "This device has as many accounts as it can keep. Sign out of one first")
+
 type loginAnswer struct {
 	Session *auth.Session `json:"session"`
 	User    *auth.User    `json:"user"`
@@ -54,6 +57,16 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		writeMessage(w, http.StatusForbidden, "Password login is disabled")
 		return
 	}
+	others, err := s.otherSessions(r)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	adding, err := s.addingAccount(r, values["username"], others)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
 	end, err := s.signIns.begin(clientAddress(r), values["username"])
 	if err != nil {
 		writeError(w, err)
@@ -65,7 +78,10 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	s.endReplacedSession(r, session)
+	if err := s.keepSignedIn(w, r, session, adding, others); err != nil {
+		writeError(w, err)
+		return
+	}
 	setSessionCookie(w, r, session.Token, time.Time(session.ExpiresAt))
 	writeJSON(w, http.StatusOK, loginAnswer{Session: session, User: user})
 }

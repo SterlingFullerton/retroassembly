@@ -3,13 +3,18 @@ import { clsx } from 'clsx'
 import { lazy, Suspense, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
+import { defaultRedirectTo } from '#@/constants/auth.ts'
+import { SwitchAccountDialog } from '#@/pages/components/switch-account-dialog.tsx'
 import { useGlobalLoaderData } from '#@/pages/hooks/use-global-loader-data.ts'
+import { useSwitchAccount } from '#@/pages/hooks/use-switch-account.ts'
 import { UserAvatar } from '#@/pages/library/components/user-avatar.tsx'
 import { routes } from '#@/pages/routes.ts'
 import { useViewport } from '../../../hooks/use-viewport.ts'
 import { getSettingsPath, useSettingsOrigin } from '../../../settings/sections.ts'
 import { focus } from '../../../utils/spatial-navigation.ts'
 import { AboutDialog } from './about-dialog.tsx'
+import { AccountMenuItems } from './account-menu-items.tsx'
+import { AddAccountDialog } from './add-account-dialog.tsx'
 import { LogoutDialog } from './logout-dialog.tsx'
 import { ThemeMenuItem } from './theme-menu-item.tsx'
 
@@ -20,8 +25,8 @@ const DeviceStorageDialog = lazy(async () => {
 })
 
 /**
- * The account's menu, opened from the user's initial: their profile, joining a game, settings, device storage, about,
- * theme and log out. `large` is a large initial: in the phone's red bar, like search beside it, and in the sidebar
+ * The account's menu, opened from the user's initial: their profile, the other accounts signed in on this browser,
+ * joining a game, settings, device storage, about, theme and log out. `large` is a large initial: in the phone's red bar, like search beside it, and in the sidebar
  */
 export function LayoutMenu({ large = false }: Readonly<{ large?: boolean }>) {
   const { t } = useTranslation()
@@ -34,6 +39,8 @@ export function LayoutMenu({ large = false }: Readonly<{ large?: boolean }>) {
 
   const [logoutDialogOpen, setLogoutDialogOpen] = useState(false)
   const [aboutDialogOpen, setAboutDialogOpen] = useState(false)
+  const [addAccountDialogOpen, setAddAccountDialogOpen] = useState(false)
+  const { asked, close: closeSwitchDialog, switchTo } = useSwitchAccount(defaultRedirectTo)
   const [storageDialogOpen, setStorageDialogOpen] = useState(false)
   const [storageDialogOpened, setStorageDialogOpened] = useState(false)
   if (storageDialogOpen && !storageDialogOpened) {
@@ -112,6 +119,8 @@ export function LayoutMenu({ large = false }: Readonly<{ large?: boolean }>) {
           </DropdownMenu.Item>
           <DropdownMenu.Separator />
 
+          <AccountMenuItems onAdd={() => setAddAccountDialogOpen(true)} onSwitch={switchTo} />
+
           <DropdownMenu.Item onClick={handleClickJoin}>
             <span className='icon-[mdi--account-multiple-plus]' />
             {t('nav.joinGame')}
@@ -144,6 +153,18 @@ export function LayoutMenu({ large = false }: Readonly<{ large?: boolean }>) {
       </DropdownMenu.Root>
 
       <LogoutDialog onCloseAutoFocus={focusAccountButton} onOpenChange={setLogoutDialogOpen} open={logoutDialogOpen} />
+      <AddAccountDialog
+        onCloseAutoFocus={focusAccountButton}
+        onOpenChange={setAddAccountDialogOpen}
+        open={addAccountDialogOpen}
+      />
+      <SwitchAccountDialog
+        account={asked?.account}
+        failure={asked?.failure}
+        onClose={closeSwitchDialog}
+        onCloseAutoFocus={focusAccountButton}
+        redirectTo={defaultRedirectTo}
+      />
       <AboutDialog onCloseAutoFocus={focusAccountButton} onOpenChange={setAboutDialogOpen} open={aboutDialogOpen} />
       {/* Fetched when first opened, then kept, so closing still animates */}
       {storageDialogOpened ? (

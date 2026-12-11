@@ -9,6 +9,7 @@ import type {
   AccountStats,
   CommonPageData,
   ConsolesPageData,
+  DeviceAccount,
   Favorite,
   FavoritesPageData,
   GamesPageData,
@@ -52,9 +53,18 @@ interface ListQuery {
 
 export interface ApiRoutes {
   auth: {
-    login: { $post: Endpoint<{ form: { password: string; username: string } }, { session: Session; user: User }> }
+    accounts: {
+      ':id': { $delete: Endpoint<Id, { success: boolean }> }
+      $delete: Endpoint<NoInput, { success: boolean }>
+      $get: Endpoint<NoInput, DeviceAccount[]>
+    }
+    login: {
+      $post: Endpoint<{ form: { add?: string; password: string; username: string } }, { session: Session; user: User }>
+    }
     password: { $patch: Endpoint<{ form: { new_password: string; password: string } }, true> }
     register: { $post: Endpoint<{ form: { password: string; username: string } }, { session: Session; user: User }> }
+    switch: { $post: Endpoint<{ form: { password?: string; userId: string } }, { success: boolean }> }
+    switch_lock: { $put: Endpoint<{ form: { locked: string } }, { locked: boolean }> }
   }
   favorites: {
     ':romId': { $delete: Endpoint<{ param: { romId: string } }, null> }
