@@ -331,6 +331,11 @@ const pictureBitrate = 6_000_000
 // which showed a guest a blurred picture for its first 15 seconds. The guest is on the same network, or a VPN, where
 // this is little; if it's too much the browser comes down from it within a second or two
 const startingBitrate = 3000
+// How often the host looks at whether its guest is asking for parts of frames again, in ms; how many times running
+// they must have before a whole frame's sent; and the shortest time between whole frames sent that way
+const resendsCheckEvery = 250
+const resendsInARow = 2
+const wholeFrameEvery = 3000
 // What the game's sound is sent at, at most, in bits a second: enough for stereo music to come through clean
 const soundBitrate = 128_000
 
@@ -636,6 +641,56 @@ export function hostGame(options: HostOptions) {
     detachGamepad = undefined
     onGuest?.(false)
   }
+  /**
+   * Has the next frame sent whole, one the guest can show without any before it, whenever the guest has asked again and
+   * again for parts of frames that never came: they're back from being out of reach, the frames sent meanwhile lost.
+   * Left to itself the guest's browser asks for each missing part for a second (Firefox) or three (Chrome) before it
+   * asks for a whole frame, and the picture stands still that long once they're back. Their connection may not even
+   * say they were gone. A guest asking now and then, on a network that loses the odd packet, is sent the parts as usual
+   */
+  let resendsAsked = 0
+  let askingFor = 0
+  let lastWholeFrame = 0
+  async function watchResends() {
+    let count = 0
+    try {
+      const reports = await connection.getStats()
+      for (const report of reports.values() as IterableIterator<Record<string, unknown>>) {
+        if (report.type === 'outbound-rtp' && report.kind === 'video' && typeof report.nackCount === 'number') {
+          count += report.nackCount
+        }
+      }
+    } catch {
+      return
+    }
+    askingFor = count > resendsAsked ? askingFor + 1 : 0
+    resendsAsked = count
+    const now = performance.now()
+    if (askingFor >= resendsInARow && now - lastWholeFrame > wholeFrameEvery) {
+      lastWholeFrame = now
+      askingFor = 0
+      await sendWholeFrame()
+    }
+  }
+  let watchResend: ReturnType<typeof setInterval> | undefined
+  /** A picture that's stopped and started again starts with a whole frame */
+  async function sendWholeFrame() {
+    await Promise.all(
+      senders.map(async (sender) => {
+        try {
+          for (const active of [false, true]) {
+            const parameters = sender.getParameters()
+            for (const encoding of parameters.encodings) {
+              encoding.active = active
+            }
+            await sender.setParameters(parameters)
+          }
+        } catch {
+          // A browser that won't take it sends the whole frame when the guest asks
+        }
+      }),
+    )
+  }
   async function handleState() {
     const state = connection.connectionState
     if (state === 'connected' && !joined) {
@@ -645,6 +700,9 @@ export function hostGame(options: HostOptions) {
       tellPlayer()
       clearInterval(checkCopy)
       checkCopy = setInterval(checkCopying, checkEvery)
+      clearInterval(watchResend)
+      // oxlint-disable-next-line typescript/no-misused-promises -- it answers for its own failures
+      watchResend = setInterval(watchResends, resendsCheckEvery)
       await tune()
     } else if (state === 'disconnected') {
       // A guest whose network changes is out of reach for a moment and usually back within seconds, so the game goes
@@ -670,6 +728,7 @@ export function hostGame(options: HostOptions) {
       connection.removeEventListener('connectionstatechange', handleState)
       clearInterval(checkCopy)
       clearInterval(watchPad)
+      clearInterval(watchResend)
       detachGamepad?.()
       detachGamepad = undefined
       stopWatchingPicture()
