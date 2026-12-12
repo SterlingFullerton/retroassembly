@@ -1,7 +1,7 @@
 import type { Nostalgist } from 'nostalgist'
 import { attachPlayerGamepad, captureGameAudio, type EmulatorGamepad } from './adapter.ts'
 import { type PictureArea, watchGamePicture } from './game-picture.ts'
-import { copyGamePicture } from './picture-copy.ts'
+import { copyGamePicture, copyThreadPicture } from './picture-copy.ts'
 
 // Playing a game together across a network, as if on one couch. One player's browser, the host's, runs the game and
 // sends its picture and sound to the other's, the guest's, which sends back what its controller is doing. The host
@@ -424,6 +424,11 @@ export interface HostOptions {
   playerShown?: number
   /** The address this browser reaches the server from, where the guest can probably reach it too */
   reachableAt?: string
+  /**
+   * Whether the emulator draws on a thread of its own: its picture is copied from the frames that thread hands over,
+   * not off its canvas, which from here is only a stand-in (see copyThreadPicture)
+   */
+  offThread?: boolean
 }
 
 /**
@@ -432,13 +437,16 @@ export interface HostOptions {
  * the guest's controller away
  */
 export function hostGame(options: HostOptions) {
-  const { iceServers = [], onAsk, onGuest, onStylus, places, playerShown, reachableAt } = options
+  const { iceServers = [], offThread = false, onAsk, onGuest, onStylus, places, playerShown, reachableAt } = options
   // The game's emulator and canvas: another pair after the game restarts where it is (see rebind)
   let { canvas, emulator } = options
   const connection = new RTCPeerConnection({ iceServers })
   // The picture alone, copied off the canvas. Should the emulator draw where that can't be seen, the whole canvas is
   // sent instead, with where the picture is in it
-  let copy = copyGamePicture(canvas, tallestPicture)
+  function takePicture() {
+    return offThread ? copyThreadPicture(canvas, tallestPicture) : copyGamePicture(canvas, tallestPicture)
+  }
+  let copy = takePicture()
   let whole: MediaStream | undefined
   let sound = captureGameAudio()
   const senders: RTCRtpSender[] = []
@@ -549,7 +557,8 @@ export function hostGame(options: HostOptions) {
   let runningFor = 0
   let checkCopy: ReturnType<typeof setInterval> | undefined
   async function checkCopying() {
-    if (whole || copy.copies > 0) {
+    // A thread's stand-in canvas is never sent whole: asked for its picture, the browser may stop this thread for it
+    if (whole || offThread || copy.copies > 0) {
       clearInterval(checkCopy)
       return
     }
@@ -653,7 +662,7 @@ export function hostGame(options: HostOptions) {
         track.stop()
       }
       whole = undefined
-      copy = copyGamePicture(canvas, tallestPicture)
+      copy = takePicture()
       const [track] = copy.stream.getVideoTracks()
       if (track) {
         track.contentHint = 'motion'

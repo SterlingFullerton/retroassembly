@@ -3,6 +3,7 @@ import { Nostalgist } from 'nostalgist'
 import { applyVolume, countAudioContexts, pauseOutright, readLinkedGameSave, setHostSeat } from '../adapter.ts'
 import { announceDraw } from '../draw-watch.ts'
 import { hostGame } from '../play-together.ts'
+import { giveThreadsPicturePorts, threadPictureScript } from '../thread-picture.ts'
 import { getLinkedKindOfCore } from './kinds.ts'
 import { type ConsoleFrameMessage, type FrameReply, getNetpacket, type LinkedModuleOptions } from './protocol.ts'
 import { canRelay, type PacketRelay, startPacketRelay } from './relay.ts'
@@ -79,8 +80,9 @@ async function launch(save?: Uint8Array) {
     framePacing: 'free',
     netpacketEager: getLinkedKindOfCore(message.coreName)?.eager,
     netpacketQueue: queue,
-    // A threaded emulator draws where this page can't see it draw: it says when it has, for the picture a friend is
-    // sent to be copied then (see picture-copy.ts)
+    // A threaded emulator draws where this page can't see it draw: it says when it has, for where its picture is on
+    // the canvas to be told to a friend (see game-picture.ts). The picture itself its thread hands over (see
+    // thread-picture.ts)
     onFrameShown: () => announceDraw(canvas),
     onNetpacket(bytes, to) {
       // Not with a worker passing the packets: the port is its
@@ -148,8 +150,10 @@ async function start(message: StartMessage, port: MessagePort) {
     const { audioWorklet, js } = message.threadedCore
     threaded = {
       audioWorklet: audioWorklet && URL.createObjectURL(audioWorklet),
-      script: URL.createObjectURL(js),
+      // With what has a thread hand its picture over, for a friend, put before it
+      script: URL.createObjectURL(new Blob([threadPictureScript, js], { type: 'text/javascript' })),
     }
+    giveThreadsPicturePorts(threaded.script)
   }
   // Heard by the friend playing it, not here: what they're sent is taken before the volume
   applyVolume({ level: 0, muted: true })
@@ -285,6 +289,7 @@ async function hostGuest(message: Extract<ConsoleFrameMessage, { type: 'console-
     canvas: nostalgist.getCanvas(),
     emulator: nostalgist,
     iceServers: message.iceServers,
+    offThread: Boolean(threaded && game?.message.threadedCore),
     onAsk: (ask) => reply({ ask, type: 'console-frame:ask' }),
     onGuest(connected) {
       if (connected) {

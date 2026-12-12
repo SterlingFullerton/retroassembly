@@ -1,5 +1,6 @@
 import { watchDraws } from './draw-watch.ts'
 import type { PictureArea } from './game-picture.ts'
+import { watchThreadPicture } from './thread-picture.ts'
 
 // The game's picture alone, copied off its canvas each time the emulator draws, for sending to a guest. The canvas
 // fills the host's window, with black around the picture, and on a phone it's tall, with room for the on-screen
@@ -53,14 +54,22 @@ interface CapturedTrack extends MediaStreamTrack {
   requestFrame?: () => void
 }
 
+/** What a copy is taken from: the game's canvas, or a frame of it handed over by the thread that drew it */
+type PictureSource = HTMLCanvasElement | ImageBitmap
+
 /**
- * Starts copying the game on `canvas`. `stream` has the copy as its picture; `setArea()` says where the picture is, as it
- * becomes known or moves. `copies` counts the copies made, none meaning the emulator draws somewhere this can't see
+ * Copies the pictures `start` hands to the function it's given, until the function it returns is called. `stream` has
+ * the copy as its picture; `setArea()` says where the picture is in what's handed over, as it becomes known or moves.
+ * `copies` counts the copies made
  */
-export function copyGamePicture(canvas: HTMLCanvasElement, tallest: number) {
+function copyPictures(
+  tallest: number,
+  size: { height: number; width: number },
+  start: (take: (source: PictureSource) => void) => () => void,
+) {
   const copy = document.createElement('canvas')
-  copy.width = canvas.width
-  copy.height = canvas.height
+  copy.width = size.width
+  copy.height = size.height
   const context = copy.getContext('2d', { alpha: false })
   // Asked for a frame each copy, where the browser can, so each frame of the game is sent once, and only then
   const stream = copy.captureStream(0)
@@ -74,31 +83,29 @@ export function copyGamePicture(canvas: HTMLCanvasElement, tallest: number) {
   const sent = exact ? stream : copy.captureStream(60)
 
   let area: PictureArea | undefined
-  let pending = false
   let copies = 0
   let stopped = false
 
-  function take() {
-    pending = false
+  function take(source: PictureSource) {
     if (stopped || !context) {
       return
     }
-    const size = getCopySize(area, canvas, tallest)
-    if (copy.width !== size.width || copy.height !== size.height) {
-      copy.width = size.width
-      copy.height = size.height
+    const copySize = getCopySize(area, source, tallest)
+    if (copy.width !== copySize.width || copy.height !== copySize.height) {
+      copy.width = copySize.width
+      copy.height = copySize.height
     }
     try {
       context.drawImage(
-        canvas,
-        size.sourceLeft,
-        size.sourceTop,
-        size.sourceWidth,
-        size.sourceHeight,
+        source,
+        copySize.sourceLeft,
+        copySize.sourceTop,
+        copySize.sourceWidth,
+        copySize.sourceHeight,
         0,
         0,
-        size.width,
-        size.height,
+        copySize.width,
+        copySize.height,
       )
     } catch {
       return
@@ -109,13 +116,7 @@ export function copyGamePicture(canvas: HTMLCanvasElement, tallest: number) {
     }
   }
 
-  const stopWatching = watchDraws(canvas, () => {
-    // Taken once the emulator's done drawing this frame: after its code has run, before the browser shows the picture
-    if (!pending && !stopped) {
-      pending = true
-      queueMicrotask(take)
-    }
-  })
+  const stopTaking = start(take)
 
   return {
     get copies() {
@@ -126,11 +127,46 @@ export function copyGamePicture(canvas: HTMLCanvasElement, tallest: number) {
     },
     stop() {
       stopped = true
-      stopWatching()
+      stopTaking()
       for (const each of [...stream.getTracks(), ...sent.getTracks()]) {
         each.stop()
       }
     },
     stream: sent,
   }
+}
+
+/**
+ * Starts copying the game on `canvas`, each time the emulator draws on it. `copies` staying at none means the emulator
+ * draws somewhere this can't see
+ */
+export function copyGamePicture(canvas: HTMLCanvasElement, tallest: number) {
+  return copyPictures(tallest, canvas, (take) => {
+    let pending = false
+    return watchDraws(canvas, () => {
+      // Taken once the emulator's done drawing this frame: after its code has run, before the browser shows the picture
+      if (!pending) {
+        pending = true
+        queueMicrotask(() => {
+          pending = false
+          take(canvas)
+        })
+      }
+    })
+  })
+}
+
+/**
+ * Starts copying the game an emulator draws on a thread of its own, whose canvas is that thread's: a copy taken off it
+ * from here has the browser wait for the thread to hand the picture over (Firefox stops this thread for it every time,
+ * and a linked console's thread is itself waiting for this one's packets). The thread hands over each frame it has
+ * drawn instead (see thread-picture.ts), and those are copied
+ */
+export function copyThreadPicture(canvas: HTMLCanvasElement, tallest: number) {
+  return copyPictures(tallest, canvas, (take) =>
+    watchThreadPicture((frame) => {
+      take(frame)
+      frame.close()
+    }),
+  )
 }
