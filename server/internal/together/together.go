@@ -1,7 +1,7 @@
 // Package together introduces two browsers that are to play a game together: the host's, which runs it, and a
 // guest's. The host leaves an invitation, listed for anyone signed in under a short code it's given; the guest picks it
 // and leaves an answer, which the host collects. After that the two talk straight to each other, and the server has no
-// further part. Nothing is kept: an invitation lives in memory while its host waits for a guest, and is gone when the
+// further part, unless their connection is lost and they make it again (see restart.go). Nothing is kept: an invitation lives in memory while its host waits for a guest, and is gone when the
 // server restarts.
 package together
 
@@ -97,7 +97,9 @@ type waiting struct {
 	hostID string
 	answer string
 	// Who answered, or, before the answer, who found the invitation and has it to themselves until reservedUntil
-	guest         Guest
+	guest Guest
+	// The token of the pair's mailbox for making their connection again, once the guest has answered (see restart.go)
+	restart       string
 	reservedUntil time.Time
 	// Closed when the answer arrives
 	answered chan struct{}
@@ -111,11 +113,21 @@ type waiting struct {
 type Invitations struct {
 	mu      sync.Mutex
 	waiting map[string]*waiting
-	now     func() time.Time
+	// The mailboxes of the pairs playing together, by token (see restart.go)
+	restarts map[string]*restart
+	now      func() time.Time
 }
 
 func New() *Invitations {
-	return &Invitations{waiting: map[string]*waiting{}, now: time.Now}
+	return &Invitations{waiting: map[string]*waiting{}, restarts: map[string]*restart{}, now: time.Now}
+}
+
+// Answered is a guest's answer as the host collects it: the text, who sent it, and the token of the pair's mailbox for
+// making their connection again, "" if there's none (see restart.go)
+type Answered struct {
+	Answer  string
+	Guest   Guest
+	Restart string
 }
 
 func newCode() string {
@@ -234,33 +246,35 @@ func (i *Invitations) Find(code string, guest Guest) (Invitation, error) {
 }
 
 // Answer leaves a guest's answer for the host: the guest who found the invitation, or anyone once their time to answer
-// has passed. Only one guest joins
-func (i *Invitations) Answer(code string, guest Guest, answer string) error {
+// has passed. Only one guest joins. It returns the token of the pair's mailbox for making their connection again, ""
+// if there's none (see restart.go)
+func (i *Invitations) Answer(code string, guest Guest, answer string) (string, error) {
 	if len(answer) > maxTextLength {
-		return ErrTooLong
+		return "", ErrTooLong
 	}
 	i.mu.Lock()
 	defer i.mu.Unlock()
 	found, err := i.claim(code, guest)
 	if err != nil {
-		return err
+		return "", err
 	}
 	found.answer, found.guest = answer, guest
+	found.restart = i.openRestart(found.hostID, guest.ID)
 	close(found.answered)
-	return nil
+	return found.restart, nil
 }
 
-// WaitForAnswer gives the host the guest's answer and who the guest is, waiting up to the given time for one. With
-// none by then it returns "", for the host to ask again. Only the host who left the invitation may collect its answer;
+// WaitForAnswer gives the host the guest's answer, waiting up to the given time for one. With none by then its answer
+// is "", for the host to ask again. Only the host who left the invitation may collect its answer;
 // once collected, the invitation is gone. A host waiting keeps the invitation open: it lasts while they ask
-func (i *Invitations) WaitForAnswer(ctx context.Context, code, hostID string, wait time.Duration) (string, Guest, error) {
+func (i *Invitations) WaitForAnswer(ctx context.Context, code, hostID string, wait time.Duration) (Answered, error) {
 	code = Normalize(code)
 	i.mu.Lock()
 	i.forget()
 	found := i.waiting[code]
 	if found == nil || found.hostID != hostID {
 		i.mu.Unlock()
-		return "", Guest{}, ErrNotFound
+		return Answered{}, ErrNotFound
 	}
 	found.expires = i.now().Add(wait + lifetime)
 	found.asking++
@@ -279,16 +293,16 @@ func (i *Invitations) WaitForAnswer(ctx context.Context, code, hostID string, wa
 		i.mu.Lock()
 		found.expires = i.now().Add(lifetime)
 		i.mu.Unlock()
-		return "", Guest{}, nil
+		return Answered{}, nil
 	case <-ctx.Done():
-		return "", Guest{}, ctx.Err()
+		return Answered{}, ctx.Err()
 	}
 	i.mu.Lock()
 	defer i.mu.Unlock()
 	if i.waiting[code] == found {
 		delete(i.waiting, code)
 	}
-	return found.answer, found.guest, nil
+	return Answered{Answer: found.answer, Guest: found.guest, Restart: found.restart}, nil
 }
 
 // Close withdraws a host's invitation, or gives back a guest's hold on one they found and didn't answer

@@ -4,7 +4,8 @@ import { DetailedError } from '#@/api/request.ts'
 
 // How a host and a guest swap the two pieces of text that let their browsers find each other: through the server. The
 // host leaves an invitation, which is listed in Join a game under a short code the server gives it; the guest picks it
-// there and leaves their answer, which the host collects. After that the server has no part
+// there and leaves their answer, which the host collects. After that the server has no part, unless the two lose
+// their connection: then they swap the same two pieces again to make it anew, through a mailbox only they can use
 
 /** What a host hands a guest: how to reach the game, and what it is */
 export interface Invitation {
@@ -62,10 +63,14 @@ export function listOpenGames() {
   return parseResponse(client.play_together.invitations.$get())
 }
 
-/** A guest's answer to an invitation, and the username of whoever sent it, when the server says */
+/**
+ * A guest's answer to an invitation, the username of whoever sent it, when the server says, and the token the two of
+ * them make their connection again by, should it be lost (see offerRestart), when there's one
+ */
 export interface Answer {
   answer: string
   guest?: string
+  restart?: string
 }
 
 // How long to wait before asking for the answer again after asking failed, longer each time it fails in a row
@@ -169,15 +174,132 @@ export async function findInvitation(code: string) {
   const param = { code }
   const invitation: Invitation = await parseResponse(client.play_together.invitations[':code'].$get({ param }))
   return {
+    /** Leaves the guest's answer; returns the token the two make their connection again by, if there's one */
     async answer(text: string) {
       const { place } = invitation
-      await parseResponse(
+      const answered = await parseResponse(
         client.play_together.invitations[':code'].answer.$post({ json: { answer: text, place }, param }),
       )
+      return typeof answered === 'object' && answered && typeof answered.restart === 'string'
+        ? answered.restart
+        : undefined
     },
     async giveBack() {
       await attemptAsync(() => parseResponse(client.play_together.invitations[':code'].$delete({ param })))
     },
     invitation,
   }
+}
+
+/**
+ * The host's side of making a lost connection again, through the mailbox under `token`: leaves `offer` for the guest,
+ * and returns their answer, or nothing if none comes within `within` ms: the guest may have gone, or still be out of
+ * reach. A failed request is made again meanwhile, as one does while the network comes back
+ */
+export async function offerRestart({
+  offer,
+  signal,
+  token,
+  within,
+}: {
+  offer: string
+  signal?: AbortSignal
+  token: string
+  within: number
+}) {
+  const param = { token }
+  const stop = AbortSignal.any([AbortSignal.timeout(within), ...(signal ? [signal] : [])])
+  let round: number | undefined
+  async function ask() {
+    if (round === undefined) {
+      const offered = await parseResponse(
+        client.play_together.restarts[':token'].offer.$post({ json: { offer }, param }, { init: { signal: stop } }),
+      )
+      round = offered.round
+    }
+    const query = { round: String(round) }
+    return await parseResponse(
+      client.play_together.restarts[':token'].answer.$get({ param, query }, { init: { signal: stop } }),
+    )
+  }
+  let failures = 0
+  while (!stop.aborted) {
+    const [error, value] = await attemptAsync(ask)
+    if (value) {
+      return value.answer
+    }
+    if (!error) {
+      failures = 0
+      continue
+    }
+    if (stop.aborted || !isPassing(error)) {
+      return
+    }
+    await pause(retryDelays[Math.min(failures, retryDelays.length - 1)], stop)
+    failures += 1
+  }
+}
+
+/**
+ * The guest's side of making a lost connection again, through the mailbox under `token`: waits for each new offer the
+ * host leaves and answers it with what `answer` makes of it, until `signal` is aborted. Offers up to `after` (counting
+ * from 1) were answered already. Returns the last offer answered, for the next wait to start after
+ */
+export async function answerRestarts({
+  after = 0,
+  answer,
+  signal,
+  token,
+}: {
+  after?: number
+  answer: (offer: string) => Promise<string>
+  signal: AbortSignal
+  token: string
+}) {
+  const param = { token }
+  let last = after
+  async function answerNext() {
+    const offered = await parseResponse(
+      client.play_together.restarts[':token'].offer.$get(
+        { param, query: { after: String(last) } },
+        { init: { signal } },
+      ),
+    )
+    if (offered) {
+      const text = await answer(offered.offer)
+      last = offered.round
+      await parseResponse(
+        client.play_together.restarts[':token'].answer.$post(
+          { json: { answer: text }, param, query: { round: String(offered.round) } },
+          { init: { signal } },
+        ),
+      )
+    }
+  }
+  let failures = 0
+  while (!signal.aborted) {
+    const [error] = await attemptAsync(answerNext)
+    // An answer to an offer the host has replaced since is let go: the next is waited for
+    if (!error || isOldOffer(error)) {
+      failures = 0
+      continue
+    }
+    if (signal.aborted || !isPassing(error)) {
+      break
+    }
+    await pause(retryDelays[Math.min(failures, retryDelays.length - 1)], signal)
+    failures += 1
+  }
+  return last
+}
+
+function isOldOffer(error: unknown) {
+  return (
+    (error instanceof Response && error.status === 409) || (error instanceof DetailedError && error.statusCode === 409)
+  )
+}
+
+/** Forgets the mailbox under `token`, once the two stop playing together */
+export async function closeRestart(token: string) {
+  await attemptAsync(() => parseResponse(client.play_together.restarts[':token'].$delete({ param: { token } })))
 }

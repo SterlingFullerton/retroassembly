@@ -31,6 +31,7 @@ function fakeParts() {
     onAsk: NonNullable<HostOptions['onAsk']>
     onGuest: NonNullable<HostOptions['onGuest']>
     places?: number
+    restart?: HostOptions['restart']
     /** The player its guest's controller is, as the host last moved it */
     player?: number
   }[] = []
@@ -43,6 +44,7 @@ function fakeParts() {
         onAsk: options.onAsk ?? noop,
         onGuest: options.onGuest ?? noop,
         places: options.places,
+        restart: options.restart,
       } as (typeof hosts)[number]
       hosts.push(host)
       return {
@@ -127,6 +129,41 @@ async function join(fake: Awaited<ReturnType<typeof share>>, index: number, { gu
 }
 
 await describe('sharing a game', async () => {
+  await it("passes a guest's lost connection to the server to make again, by their token, and forgets it as they go", async () => {
+    const fake = fakeParts()
+    const offered: [string, string][] = []
+    const closedTokens: string[] = []
+    fake.parts.restart = {
+      close(token) {
+        closedTokens.push(token)
+        return Promise.resolve()
+      },
+      offer(token, offer) {
+        offered.push([token, offer])
+        return Promise.resolve(`answer to ${offer}`)
+      },
+    }
+    const sharing = createSharing(fake.parts)
+    // oxlint-disable-next-line typescript/no-floating-promises -- sharing goes on in the background
+    sharing.startSharing(game)
+    fake.address.resolve('')
+    fake.invited.resolve(undefined)
+    await flush()
+    // Before the guest answers there's no token, so nothing to make again with
+    assert.equal(await fake.hosts[0].restart?.('too soon'), undefined)
+    fake.invitations[0].answer.resolve({ answer: 'answer 0', guest: 'sam', restart: 'token-sam' })
+    await flush()
+    fake.hosts[0].onGuest(true, 2)
+    await flush()
+    assert.equal(await fake.hosts[0].restart?.('new offer'), 'answer to new offer')
+    assert.deepEqual(offered, [['token-sam', 'new offer']])
+    fake.hosts[0].onGuest(false)
+    await flush()
+    assert.deepEqual(closedTokens, ['token-sam'])
+    assert.equal(await fake.hosts[0].restart?.('after leaving'), undefined)
+    sharing.stopSharing()
+  })
+
   await it('waits for a guest, then shows who joined and as which player', async () => {
     const fake = await share()
     assert.deepEqual(fake.sharing.getSharing(), {

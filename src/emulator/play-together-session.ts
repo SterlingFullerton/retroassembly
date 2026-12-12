@@ -1,7 +1,15 @@
 import { attemptAsync } from 'es-toolkit'
 import type { Nostalgist } from 'nostalgist'
 import { setHostSeat } from './adapter.ts'
-import { type Answer, getWaysIn, type Invitation, invite, type WaysIn } from './play-together-signal.ts'
+import {
+  type Answer,
+  closeRestart,
+  getWaysIn,
+  type Invitation,
+  invite,
+  offerRestart,
+  type WaysIn,
+} from './play-together-signal.ts'
 import { hostGame, type HostOptions, type SharedPause } from './play-together.ts'
 
 // The game this device is sharing, if it is: one at a time, from the moment the host shares it until they stop
@@ -61,6 +69,14 @@ export interface SharingParts {
   getWaysIn: () => Promise<WaysIn>
   hostGame: (options: HostOptions) => Host
   invite: (invitation: Invitation) => Promise<{ answer: Promise<Answer>; withdraw: () => Promise<void> }>
+  /**
+   * Hands a guest whose connection was lost a new offer, through the mailbox under the token their answer came with,
+   * and gives back their answer, if one comes; and forgets the mailbox once they've gone (see offerRestart)
+   */
+  restart?: {
+    close: (token: string) => Promise<void>
+    offer: (token: string, offer: string) => Promise<string | undefined>
+  }
 }
 
 /** One device's sharing: what it is now, and the ways to start and stop it */
@@ -160,6 +176,16 @@ export function createSharing(parts: SharingParts) {
     // The invitation listed now, and whether one is being made or listed, so there's never more than one
     let listing: Awaited<ReturnType<SharingParts['invite']>> | undefined
     let inviting = false
+    // The token each guest makes a lost connection again by, where there's one (see SharingParts.restart)
+    const restartTokens = new Map<Host, string>()
+    function forgetRestart(host: Host) {
+      const token = restartTokens.get(host)
+      restartTokens.delete(host)
+      if (token) {
+        // oxlint-disable-next-line typescript/no-floating-promises -- it answers for its own failures
+        parts.restart?.close(token)
+      }
+    }
 
     stop = () => {
       stopped = true
@@ -168,6 +194,7 @@ export function createSharing(parts: SharingParts) {
         seatHost(emulator, 0)
       }
       for (const host of hosts) {
+        forgetRestart(host)
         // oxlint-disable-next-line typescript/no-floating-promises -- stopping can't wait for a seat to be freed
         host.close()
       }
@@ -382,6 +409,7 @@ export function createSharing(parts: SharingParts) {
               inviteAnother()
               return
             }
+            forgetRestart(host)
             letGo(host)
             const index = joined.findIndex((each) => each.host === host)
             if (index === -1) {
@@ -412,6 +440,10 @@ export function createSharing(parts: SharingParts) {
           },
           places: room,
           reachableAt: waysIn.address,
+          async restart(offer) {
+            const token = restartTokens.get(host)
+            return token && !stopped ? await parts.restart?.offer(token, offer) : undefined
+          },
         })
       } catch {
         // No guest can be hosted now, as in a linked game with no console left: nothing is listed
@@ -444,6 +476,9 @@ export function createSharing(parts: SharingParts) {
           return
         }
         guest = answered.guest || undefined
+        if (answered.restart) {
+          restartTokens.set(host, answered.restart)
+        }
         await host.accept(answered.answer)
       } catch {
         // Taken back by the host closing the last open seat, it's already let go of
@@ -535,4 +570,9 @@ export const {
   getWaysIn,
   hostGame,
   invite,
+  restart: {
+    close: closeRestart,
+    // Waited for no longer than the host waits before making the connection again once more (see hostGame)
+    offer: (token, offer) => offerRestart({ offer, token, within: 20_000 }),
+  },
 })

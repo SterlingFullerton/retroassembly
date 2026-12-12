@@ -11,7 +11,14 @@ import { guestLookStyle, isOwnSize } from '#@/emulator/guest-look.ts'
 import { bringOwnSave } from '#@/emulator/linked-ds/own-save.ts'
 import { failureWordsFor, isGameGone, isNASCode, stopNASGame } from '#@/emulator/nas-games.ts'
 import { connectGuestOnScreenGamepad } from '#@/emulator/on-screen-gamepad.ts'
-import { findInvitation, getWaysIn, listOpenGames, type OpenGame } from '#@/emulator/play-together-signal.ts'
+import {
+  answerRestarts,
+  closeRestart,
+  findInvitation,
+  getWaysIn,
+  listOpenGames,
+  type OpenGame,
+} from '#@/emulator/play-together-signal.ts'
 import {
   encodePadState,
   joinGame,
@@ -78,6 +85,9 @@ const listEvery = 3000
 const connectWithin = 20_000
 // A game on the NAS sends its numbers every second: this long without them, the connection is in trouble
 const quietFor = 4000
+// How long a person's game whose connection was lost is waited for, while its host makes it again, before it's given up
+// on: a little longer than the host waits for this end (see hostGame)
+const comeBackWithin = 65_000
 
 // Choosing a game, reaching its host, playing, or one of the ways it stops: the game ended, it was never reached, or
 // the connection to a game on the NAS was lost while the game may still be running
@@ -462,6 +472,13 @@ export default function JoinPage() {
     }
     let closed = false
     let answered = false
+    // The token a lost connection to a person's game is made again by, when there's one. The host's new offers are
+    // answered whenever they come, for as long as the game's played: the host may find the connection lost before
+    // this end does, or this end find it back first (see answerRestarts)
+    let restartToken: string | undefined
+    const restarts = new AbortController()
+    // A lost connection's given up on if it isn't back in time
+    let comeBack: ReturnType<typeof setTimeout> | undefined
     const element = video.current
     let timer: ReturnType<typeof setInterval> | undefined
     let session: Awaited<ReturnType<typeof joinGame>> | undefined
@@ -526,10 +543,16 @@ export default function JoinPage() {
         const state = connection.connectionState
         if (state === 'connected') {
           reached = true
+          clearTimeout(comeBack)
+          comeBack = undefined
           lastNumbers.current = performance.now()
           setTrouble(false)
           setConnection(connection)
           setStage('playing')
+        } else if (reached && restartToken && (state === 'disconnected' || state === 'failed')) {
+          // Lost, for now: the host makes the connection again, with a new offer to answer, unless no one comes back
+          setTrouble(true)
+          comeBack ??= setTimeout(stopped, comeBackWithin)
         } else if (state === 'disconnected') {
           setTrouble(reached)
         } else if (state === 'failed') {
@@ -542,11 +565,16 @@ export default function JoinPage() {
           setStage(reached ? 'ended' : 'unreachable')
         }
       })
-      await joining.answer(session.answer)
+      restartToken = await joining.answer(session.answer)
       answered = true
       // Left while the answer was on its way
       if (closed) {
         return
+      }
+      if (restartToken) {
+        const { answerRestart } = session
+        // oxlint-disable-next-line typescript/no-floating-promises -- it answers for its own failures
+        answerRestarts({ answer: answerRestart, signal: restarts.signal, token: restartToken })
       }
 
       let lastSent = ''
@@ -596,6 +624,12 @@ export default function JoinPage() {
       closed = true
       clearTimeout(giveUp)
       clearInterval(timer)
+      restarts.abort()
+      clearTimeout(comeBack)
+      if (restartToken) {
+        // oxlint-disable-next-line typescript/no-floating-promises -- it answers for its own failures
+        closeRestart(restartToken)
+      }
       // A player who goes with the menu open leaves the game running for the others
       if (onNAS && latest.current.menuOpen) {
         session?.sendCommand('resume')

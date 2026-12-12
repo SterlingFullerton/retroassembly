@@ -12,6 +12,8 @@ export type ConsoleFrameMessage =
   | { type: 'console-frame:guest-close' }
   /** Makes a connection for a friend to play this console over: its offer comes back (see console-frame:offer) */
   | { iceServers: RTCIceServer[]; reachableAt: string; type: 'console-frame:guest' }
+  /** The friend's answer to the console's new offer, made as their connection was lost; none if none came */
+  | { answer?: string; type: 'console-frame:restart-answer' }
   /** Whether the shared game is paused, for the friend playing this console */
   | { pause: SharedPause; type: 'console-frame:shared-pause' }
   | { script: string; type: 'console-frame:load' }
@@ -45,6 +47,8 @@ export type FrameReply =
   /** The friend was let go (see console-frame:guest-close) */
   | { type: 'console-frame:guest-closed' }
   | { offer: string; type: 'console-frame:offer' }
+  /** A new offer for the friend, whose connection was lost, to make it again (see console-frame:restart-answer) */
+  | { offer: string; type: 'console-frame:restart-offer' }
   | { message: string; type: 'console-frame:failed' }
   | { type: 'console-frame:loaded' }
   | { type: 'console-frame:ready' }

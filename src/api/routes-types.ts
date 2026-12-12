@@ -163,8 +163,12 @@ export interface ApiRoutes {
           }
         >
         answer: {
-          $get: Endpoint<{ param: { code: string } }, { answer: string; guest?: string } | null>
-          $post: Endpoint<{ json: { answer: string; place?: string }; param: { code: string } }, true>
+          $get: Endpoint<{ param: { code: string } }, { answer: string; guest?: string; restart?: string } | null>
+          /** The token the two make their connection again by, should it be lost, when there's one */
+          $post: Endpoint<
+            { json: { answer: string; place?: string }; param: { code: string } },
+            true | { restart: string }
+          >
         }
       }
       $get: Endpoint<
@@ -190,6 +194,23 @@ export interface ApiRoutes {
         NoInput,
         { address: string; iceServers?: { credential: string; urls: string[]; username: string }[] }
       >
+    }
+    /** A host and guest's mailbox for making their lost connection again, by the token each was given */
+    restarts: {
+      ':token': {
+        $delete: Endpoint<{ param: { token: string } }, null>
+        answer: {
+          $get: Endpoint<{ param: { token: string }; query: { round: string } }, { answer: string } | null>
+          $post: Endpoint<{ json: { answer: string }; param: { token: string }; query: { round: string } }, true>
+        }
+        offer: {
+          $get: Endpoint<
+            { param: { token: string }; query: { after: string } },
+            { offer: string; round: number } | null
+          >
+          $post: Endpoint<{ json: { offer: string }; param: { token: string } }, { round: number }>
+        }
+      }
     }
   }
   preference: {

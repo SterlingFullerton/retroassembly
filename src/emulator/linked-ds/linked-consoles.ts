@@ -27,6 +27,8 @@ interface GuestListener {
   onAsk?: (ask: 'pause' | 'resume') => void
   onGuest: (connected: boolean) => void
   onOffer: (offer: string) => void
+  /** Hands the friend a new offer, as their connection was lost, and gives back their answer, if one comes */
+  onRestart?: (offer: string) => Promise<string | undefined>
 }
 
 interface ConsoleFrame {
@@ -358,6 +360,10 @@ export function startLinkedConsoles({
         case 'console-frame:offer':
           frame.guest?.onOffer(data.offer)
           break
+        case 'console-frame:restart-offer':
+          // oxlint-disable-next-line typescript/no-floating-promises -- it answers for its own failures
+          passRestart(frame, data.offer, (answer) => post(id, { answer, type: 'console-frame:restart-answer' }))
+          break
         case 'console-frame:ready':
           post(id, { script: scriptPath, type: 'console-frame:load' })
           break
@@ -521,6 +527,20 @@ async function letGoAndStop(linked: LinkedSession, id: number) {
   linked.stopConsole(id)
 }
 
+/** Hands a console's friend its new offer, and the console their answer: none if none comes, or they've gone */
+async function passRestart(frame: ConsoleFrame, offer: string, reply: (answer?: string) => void) {
+  const { guest } = frame
+  let answer: string | undefined
+  try {
+    answer = await guest?.onRestart?.(offer)
+  } catch {
+    // None: the console tries again while the friend's still out of reach
+  }
+  if (frame.guest === guest) {
+    reply(answer)
+  }
+}
+
 /**
  * A friend's place in the linked game being played, for Play together to list and connect them to (see
  * play-together-session.ts): the next free console, started for them, whose frame makes the connection their picture,
@@ -563,6 +583,7 @@ export function hostLinkedGuest(options: HostOptions) {
           onAsk: options.onAsk,
           onGuest: (connected) => options.onGuest?.(connected, connected ? id + 1 : undefined),
           onOffer: resolve,
+          onRestart: options.restart,
         })
         linked.post(id, {
           iceServers: options.iceServers ?? [],

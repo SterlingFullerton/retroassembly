@@ -308,6 +308,35 @@ async function describe(connection: RTCPeerConnection, address = '') {
   return JSON.stringify(description && { sdp: withReachableAddress(description.sdp, address), type: description.type })
 }
 
+/**
+ * The connection's description once `describeWith` has set it, as describe() gives it, for a connection that's being
+ * made anew: the browser lists the ways it can be reached again, and only that new list is waited for. The browser
+ * says it's listing them only after the description is set, by which time it may still say it finished the last list
+ */
+async function describeAnew(connection: RTCPeerConnection, describeWith: () => Promise<void>, address = '') {
+  const gathered = new Promise<void>((resolve) => {
+    const timer = setTimeout(done, gatheringTimeout)
+    function done() {
+      clearTimeout(timer)
+      connection.removeEventListener('icegatheringstatechange', check)
+      resolve()
+    }
+    let started = false
+    function check() {
+      if (connection.iceGatheringState === 'gathering') {
+        started = true
+      } else if (connection.iceGatheringState === 'complete' && started) {
+        done()
+      }
+    }
+    connection.addEventListener('icegatheringstatechange', check)
+  })
+  await describeWith()
+  await gathered
+  const description = connection.localDescription
+  return JSON.stringify(description && { sdp: withReachableAddress(description.sdp, address), type: description.type })
+}
+
 function parseDescription(text: string, type: 'answer' | 'offer'): RTCSessionDescriptionInit {
   const description: unknown = JSON.parse(text)
   if (
@@ -331,6 +360,14 @@ const pictureBitrate = 6_000_000
 // which showed a guest a blurred picture for its first 15 seconds. The guest is on the same network, or a VPN, where
 // this is little; if it's too much the browser comes down from it within a second or two
 const startingBitrate = 3000
+// How long a guest is out of reach before the connection is made again (see restart in hostGame), how long between
+// tries, how often the host looks, and how long the guest has to come back before they're let go, all in ms. The
+// browser makes a connection again by itself after a drop of a few seconds; one that lasts longer, or a network
+// that changed, needs making anew
+const restartAfter = 10_000
+const restartEvery = 10_000
+const outCheckEvery = 1000
+const restartWithin = 60_000
 // How often the host looks at whether its guest is asking for parts of frames again, in ms; how many times running
 // they must have before a whole frame's sent; and the shortest time between whole frames sent that way
 const resendsCheckEvery = 250
@@ -469,6 +506,11 @@ export interface HostOptions {
   playerShown?: number
   /** The address this browser reaches the server from, where the guest can probably reach it too */
   reachableAt?: string
+  /**
+   * Hands the guest a new offer for making the connection again, once it's lost, and gives back their answer, or
+   * nothing if none came. Without it a lost connection is the end of the guest's game
+   */
+  restart?: (offer: string) => Promise<string | undefined>
   /**
    * Whether the emulator draws on a thread of its own: its picture is copied from the frames that thread hands over,
    * not off its canvas, which from here is only a stand-in (see copyThreadPicture)
@@ -691,8 +733,80 @@ export function hostGame(options: HostOptions) {
       }),
     )
   }
+  /**
+   * A guest out of reach for a while, whose network changed say, or went for longer than the browser waits, is
+   * reached anew: the connection is made again over whatever networks the two are on now (see HostOptions.restart).
+   * A guest who doesn't come back within a minute is let go, as one whose connection failed is without a way to make it
+   * again
+   */
+  let outSince: number | undefined
+  let watchOut: ReturnType<typeof setInterval> | undefined
+  let restarting = false
+  let lastRestart = 0
+  async function checkOut() {
+    if (ended || outSince === undefined) {
+      clearInterval(watchOut)
+      return
+    }
+    const now = performance.now()
+    const failed = connection.connectionState === 'failed'
+    if (options.restart ? now - outSince >= restartWithin : failed) {
+      endGuest()
+      return
+    }
+    if (!restarting && (failed || now - outSince >= restartAfter) && now - lastRestart >= restartEvery) {
+      await restart()
+    }
+  }
+  async function restart() {
+    if (!options.restart) {
+      return
+    }
+    restarting = true
+    lastRestart = performance.now()
+    try {
+      const offer = await describeAnew(
+        connection,
+        async () => {
+          connection.restartIce()
+          await connection.setLocalDescription(await connection.createOffer({ iceRestart: true }))
+        },
+        reachableAt,
+      )
+      const answer = await options.restart(offer)
+      if (ended || connection.signalingState !== 'have-local-offer') {
+        return
+      }
+      // With no answer the offer is taken back: the connection carries on as it was, and may come back by itself
+      await (answer ? acceptAnswer(answer) : connection.setLocalDescription({ type: 'rollback' }))
+    } catch {
+      // Tried again while the guest's still out of reach
+    } finally {
+      restarting = false
+    }
+  }
+  async function acceptAnswer(answer: string) {
+    const { sdp, type } = parseDescription(answer, 'answer')
+    await connection.setRemoteDescription({
+      sdp: withGameSound(withStartingBitrate(sdp ?? '', startingBitrate)),
+      type,
+    })
+  }
+  function goneOut() {
+    if (outSince === undefined) {
+      outSince = performance.now()
+      clearInterval(watchOut)
+      // oxlint-disable-next-line typescript/no-misused-promises -- it answers for its own failures
+      watchOut = setInterval(checkOut, outCheckEvery)
+    }
+  }
+
   async function handleState() {
     const state = connection.connectionState
+    if (state === 'connected') {
+      outSince = undefined
+      clearInterval(watchOut)
+    }
     if (state === 'connected' && !joined) {
       joined = true
       detachGamepad = attachPlayerGamepad(emulator, gamepad, { closed: options.closedPlaces?.(), last: places })
@@ -704,10 +818,14 @@ export function hostGame(options: HostOptions) {
       // oxlint-disable-next-line typescript/no-misused-promises -- it answers for its own failures
       watchResend = setInterval(watchResends, resendsCheckEvery)
       await tune()
-    } else if (state === 'disconnected') {
+    } else if (joined && (state === 'disconnected' || state === 'failed')) {
       // A guest whose network changes is out of reach for a moment and usually back within seconds, so the game goes
       // on. Their buttons are let go meanwhile, rather than held down until they're back
       padStates.letGo()
+      goneOut()
+      if (state === 'failed') {
+        await checkOut()
+      }
     } else if (state === 'failed' || state === 'closed') {
       // Gone for good, or never reached: a guest whose network can't reach this one gets as far as answering
       endGuest()
@@ -716,16 +834,11 @@ export function hostGame(options: HostOptions) {
   connection.addEventListener('connectionstatechange', handleState)
 
   return {
-    async accept(answer: string) {
-      const { sdp, type } = parseDescription(answer, 'answer')
-      await connection.setRemoteDescription({
-        sdp: withGameSound(withStartingBitrate(sdp ?? '', startingBitrate)),
-        type,
-      })
-    },
+    accept: acceptAnswer,
     close() {
       ended = true
       connection.removeEventListener('connectionstatechange', handleState)
+      clearInterval(watchOut)
       clearInterval(checkCopy)
       clearInterval(watchPad)
       clearInterval(watchResend)
@@ -926,6 +1039,17 @@ export async function joinGame({
 
   return {
     answer: await describe(connection, reachableAt),
+    /** The answer to the host's new offer, made as the connection's lost, for making it again */
+    async answerRestart(restartOffer: string) {
+      return await describeAnew(
+        connection,
+        async () => {
+          await connection.setRemoteDescription(parseDescription(restartOffer, 'offer'))
+          await connection.setLocalDescription(await connection.createAnswer())
+        },
+        reachableAt,
+      )
+    },
     /** Asks the host of a person's game to pause it or resume it for everyone */
     ask(what: 'pause' | 'resume') {
       if (!commands && commandsChannel.readyState === 'open') {

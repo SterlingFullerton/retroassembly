@@ -37,18 +37,18 @@ func TestAGuestFindsAndAnswersAnInvitation(t *testing.T) {
 	if _, err := invitations.Find(code, other); !errors.Is(err, ErrJoining) {
 		t.Fatalf("found by someone else: %v", err)
 	}
-	if err := invitations.Answer(code, other, "another answer"); !errors.Is(err, ErrJoining) {
+	if _, err := invitations.Answer(code, other, "another answer"); !errors.Is(err, ErrJoining) {
 		t.Fatalf("answered by someone else: %v", err)
 	}
 	if _, err := invitations.Find(code, guest); err != nil {
 		t.Fatalf("found again by the guest: %v", err)
 	}
 
-	if err := invitations.Answer(typed, guest, "the answer"); err != nil {
+	if _, err := invitations.Answer(typed, guest, "the answer"); err != nil {
 		t.Fatal(err)
 	}
 	// Only one guest joins, and once one has, no one is given the offer
-	if err := invitations.Answer(code, guest, "another answer"); !errors.Is(err, ErrAnswered) {
+	if _, err := invitations.Answer(code, guest, "another answer"); !errors.Is(err, ErrAnswered) {
 		t.Fatalf("second answer: %v", err)
 	}
 	if _, err := invitations.Find(code, guest); !errors.Is(err, ErrAnswered) {
@@ -56,12 +56,12 @@ func TestAGuestFindsAndAnswersAnInvitation(t *testing.T) {
 	}
 
 	// Someone else can't collect the host's answer
-	if _, _, err := invitations.WaitForAnswer(context.Background(), code, "other", time.Second); !errors.Is(err, ErrNotFound) {
+	if _, err := invitations.WaitForAnswer(context.Background(), code, "other", time.Second); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("other user's wait: %v", err)
 	}
-	answer, answeredBy, err := invitations.WaitForAnswer(context.Background(), code, "host", time.Second)
-	if err != nil || answer != "the answer" || answeredBy != guest {
-		t.Fatalf("answer %q by %+v, %v", answer, answeredBy, err)
+	answered, err := invitations.WaitForAnswer(context.Background(), code, "host", time.Second)
+	if err != nil || answered.Answer != "the answer" || answered.Guest != guest || answered.Restart == "" {
+		t.Fatalf("answered %+v, %v", answered, err)
 	}
 	// Collected, it's gone
 	if _, err := invitations.Find(code, guest); !errors.Is(err, ErrNotFound) {
@@ -74,9 +74,9 @@ func TestAHostWaitsForAnAnswer(t *testing.T) {
 	code, _ := invitations.Open("host", game)
 
 	// None yet: the host is told to ask again
-	answer, _, err := invitations.WaitForAnswer(context.Background(), code, "host", 10*time.Millisecond)
-	if err != nil || answer != "" {
-		t.Fatalf("no answer yet: %q, %v", answer, err)
+	answered, err := invitations.WaitForAnswer(context.Background(), code, "host", 10*time.Millisecond)
+	if err != nil || answered.Answer != "" {
+		t.Fatalf("no answer yet: %+v, %v", answered, err)
 	}
 
 	// One that arrives while the host waits is given at once
@@ -85,16 +85,16 @@ func TestAHostWaitsForAnAnswer(t *testing.T) {
 		invitations.Answer(code, guest, "the answer")
 	}()
 	started := time.Now()
-	answer, _, err = invitations.WaitForAnswer(context.Background(), code, "host", 5*time.Second)
-	if err != nil || answer != "the answer" || time.Since(started) > time.Second {
-		t.Fatalf("answer %q, %v after %s", answer, err, time.Since(started))
+	answered, err = invitations.WaitForAnswer(context.Background(), code, "host", 5*time.Second)
+	if err != nil || answered.Answer != "the answer" || time.Since(started) > time.Second {
+		t.Fatalf("answered %+v, %v after %s", answered, err, time.Since(started))
 	}
 
 	// A host who stops waiting is let go
 	code, _ = invitations.Open("host", game)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, _, err := invitations.WaitForAnswer(ctx, code, "host", 5*time.Second); !errors.Is(err, context.Canceled) {
+	if _, err := invitations.WaitForAnswer(ctx, code, "host", 5*time.Second); !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancelled wait: %v", err)
 	}
 }
@@ -130,7 +130,7 @@ func TestInvitationsAreWithdrawnAndForgotten(t *testing.T) {
 	if _, err := invitations.Find(third, guest); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("after its time: %v", err)
 	}
-	if err := invitations.Answer(third, guest, "late"); !errors.Is(err, ErrNotFound) {
+	if _, err := invitations.Answer(third, guest, "late"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("late answer: %v", err)
 	}
 }
@@ -143,7 +143,7 @@ func TestInvitationsLastWhileTheirHostWaits(t *testing.T) {
 	invitations.now = func() time.Time { return now }
 	code, _ := invitations.Open("host", game)
 	for range 30 {
-		if _, _, err := invitations.WaitForAnswer(context.Background(), code, "host", time.Millisecond); err != nil {
+		if _, err := invitations.WaitForAnswer(context.Background(), code, "host", time.Millisecond); err != nil {
 			t.Fatalf("waiting: %v", err)
 		}
 		now = now.Add(lifetime - time.Second)
@@ -159,7 +159,7 @@ func TestInvitationsLastWhileTheirHostWaits(t *testing.T) {
 	}
 	invitations.WaitForAnswer(context.Background(), code, "host", time.Millisecond)
 	now = now.Add(reservation / 2)
-	if err := invitations.Answer(code, guest, "the answer"); err != nil {
+	if _, err := invitations.Answer(code, guest, "the answer"); err != nil {
 		t.Fatalf("answered after the first guest's time: %v", err)
 	}
 
@@ -179,7 +179,7 @@ func TestInvitationsAreLimited(t *testing.T) {
 		t.Fatalf("long offer: %v", err)
 	}
 	code, _ := invitations.Open("host", game)
-	if err := invitations.Answer(code, guest, long); !errors.Is(err, ErrTooLong) {
+	if _, err := invitations.Answer(code, guest, long); !errors.Is(err, ErrTooLong) {
 		t.Fatalf("long answer: %v", err)
 	}
 	for i := 1; i < maxInvitations; i++ {
