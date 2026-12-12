@@ -69,6 +69,28 @@ type PictureSource = HTMLCanvasElement | ImageBitmap
  * the copy as its picture; `setArea()` says where the picture is in what's handed over, as it becomes known or moves.
  * `copies` counts the copies made
  */
+// The most frames a second a friend is sent, a little over a game's 60 so none of those is lost, and how many may come
+// at once: frames arrive unevenly, two or three together at times. A paused emulator on a thread of its own draws its
+// still picture as fast as it can, and its every drawing reached the friend: 480 frames a second, at 7 Mbit/s, more than
+// twice the game's own, from a host whose upload may not have it to spare
+const mostEachSecond = 62
+const mostAtOnce = 3
+
+/** Says, for each frame as it comes, whether it's sent: no more than mostEachSecond, over any second */
+export function createFrameAllowance(now: number) {
+  let left = mostAtOnce
+  let at = now
+  return (time: number) => {
+    left = Math.min(mostAtOnce, left + (Math.max(0, time - at) * mostEachSecond) / 1000)
+    at = time
+    if (left < 1) {
+      return false
+    }
+    left -= 1
+    return true
+  }
+}
+
 function copyPictures(
   { shortest, tallest }: { shortest: number; tallest: number },
   size: { height: number; width: number },
@@ -94,9 +116,10 @@ function copyPictures(
   let area: PictureArea | undefined
   let copies = 0
   let stopped = false
+  const allowed = createFrameAllowance(performance.now())
 
   function take(source: PictureSource) {
-    if (stopped || !context) {
+    if (stopped || !context || !allowed(performance.now())) {
       return
     }
     const copySize = getCopySize(area, source, { shortest, tallest })

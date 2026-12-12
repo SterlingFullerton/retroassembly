@@ -234,6 +234,29 @@ function sendSave(asked = false) {
   }
 }
 
+// How often a console that should stand still is checked for frames it still runs
+const stillEvery = 500
+// Its frame count when last checked, while it should stand still
+let stillFrames: number | undefined
+
+/**
+ * Holds the console still while the game is paused or it waits for its friend. An emulator on a thread of its own that's
+ * still loading the game when it's paused misses the pause, and then runs at full speed for nobody, taking the host's
+ * computer from the consoles being played: one whose frames still count up is paused again
+ */
+function checkStill() {
+  if (!(paused || waiting) || !netpacket) {
+    stillFrames = undefined
+    return
+  }
+  const frames = netpacket.frames()
+  if (stillFrames !== undefined && frames !== stillFrames) {
+    nostalgist?.pause()
+  }
+  stillFrames = frames
+}
+setInterval(checkStill, stillEvery)
+
 /**
  * Pauses the console again if the game is paused: one that's only just started, as a friend's is when they join, can
  * miss the pause it was started with. Said again shortly after, for the same reason

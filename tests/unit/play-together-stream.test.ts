@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { getCopySize } from '#@/emulator/picture-copy.ts'
+import { createFrameAllowance, getCopySize } from '#@/emulator/picture-copy.ts'
 import { withGameSound, withStartingBitrate } from '#@/emulator/play-together.ts'
 
 await describe('the copy of the game’s picture sent to a guest', async () => {
@@ -131,5 +131,26 @@ await describe('a description marked to send the game’s sound in stereo, at a 
         .includes('a=fmtp:111 maxplaybackrate=48000;stereo=1;useinbandfec=1;sprop-stereo=1;maxaveragebitrate=128000'),
     )
     assert.equal(withGameSound(withGameSound(answer)), withGameSound(answer))
+  })
+})
+
+function sentIn(allowed: (time: number) => boolean, times: number[]) {
+  return times.filter((time) => allowed(time)).length
+}
+
+await describe('how many frames a friend is sent', async () => {
+  await it('sends every frame of a game at 60 a second, even when they come two at once', () => {
+    const allowed = createFrameAllowance(0)
+    const even = Array.from({ length: 600 }, (_, frame) => (frame * 1000) / 60)
+    assert.equal(sentIn(allowed, even), 600)
+    const paired = Array.from({ length: 600 }, (_, frame) => 10_000 + Math.floor(frame / 2) * (2000 / 60))
+    assert.equal(sentIn(allowed, paired), 600)
+  })
+
+  await it('sends no more than about 62 a second of a paused emulator drawing 480', () => {
+    const allowed = createFrameAllowance(0)
+    const flood = Array.from({ length: 4800 }, (_, frame) => (frame * 1000) / 480)
+    const sent = sentIn(allowed, flood)
+    assert.ok(sent >= 615 && sent <= 625, `${sent} in 10 seconds`)
   })
 })
