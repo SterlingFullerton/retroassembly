@@ -44,6 +44,15 @@ export function pictureSize(platform: string | undefined) {
   return { height, width }
 }
 
+/**
+ * Whether a picture `height` lines high is the game's own picture at its own size, or near it, as a linked DS console
+ * sends it: it's then scaled up on this screen, and shown with sharp pixels, as the game is on the host's, rather than
+ * smoothed into a blur. A picture sent larger is already scaled, and smoothing it is kinder than uneven pixels
+ */
+export function isOwnSize(height: number, platform: string | undefined) {
+  return height > 0 && height <= pictureSize(platform).height * 1.25
+}
+
 /** Whether `value` is a look */
 export function isGuestLook(value: unknown): value is GuestLook {
   return guestLooks.includes(value as GuestLook)

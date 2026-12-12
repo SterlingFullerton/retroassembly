@@ -7,7 +7,7 @@ import { hasOnScreenKeypad } from '#@/consoles/pads.ts'
 import { resolveConsole, getConsole } from '#@/consoles/registry.ts'
 import { followVolume } from '#@/emulator/audio.ts'
 import { getPictureLayout, type PictureArea } from '#@/emulator/game-picture.ts'
-import { guestLookStyle } from '#@/emulator/guest-look.ts'
+import { guestLookStyle, isOwnSize } from '#@/emulator/guest-look.ts'
 import { bringOwnSave } from '#@/emulator/linked-ds/own-save.ts'
 import { failureWordsFor, isGameGone, isNASCode, stopNASGame } from '#@/emulator/nas-games.ts'
 import { connectGuestOnScreenGamepad } from '#@/emulator/on-screen-gamepad.ts'
@@ -685,6 +685,9 @@ export default function JoinPage() {
   const platform = found?.invitation.platform
   // A game on the server shows the player's own shader; a person's game, their look
   const lookStyle = onNAS ? undefined : guestLookStyle(guestLook, platform)
+  // The picture's height as it arrives, for showing a small one with sharp pixels (see isOwnSize)
+  const [videoHeight, setVideoHeight] = useState(0)
+  const sharp = isOwnSize(videoHeight, platform)
   const serverShader = onNAS ? getServerShader(preference, platform) : ''
   const core = found?.invitation.core
   const gameConsole = useMemo(() => (platform && core ? findConsole(platform, core) : undefined), [platform, core])
@@ -1011,9 +1014,13 @@ export default function JoinPage() {
         {/* oxlint-disable-next-line jsx-a11y/media-has-caption -- a game's picture and sound, which has no words to caption */}
         <video
           autoPlay
-          className={layout ? 'absolute max-w-none object-fill' : 'size-full object-contain'}
+          className={clsx(layout ? 'absolute max-w-none object-fill' : 'size-full object-contain', {
+            '[image-rendering:pixelated]': sharp,
+          })}
           data-testid='guest-video'
           muted
+          onLoadedMetadata={(event) => setVideoHeight(event.currentTarget.videoHeight)}
+          onResize={(event) => setVideoHeight(event.currentTarget.videoHeight)}
           playsInline
           ref={video}
           style={layout?.video}
