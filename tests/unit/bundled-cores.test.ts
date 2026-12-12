@@ -58,3 +58,26 @@ await it("builds the server's melonDS DS from the browser's patch, which drops p
   assert.match(patch, /\+\s+MelonDsDs::Core\.MpBegin\(\);/u, "wireless turning on doesn't clear the queues")
   assert.match(patch, /\+constexpr auto PACKET_STALE = /u, 'old packets are kept')
 })
+
+// The scripts that build these emulators (scripts/cores) patch their sources with the patches kept beside the zips, by
+// name: one renamed or removed there would only be missed at the next build
+await it('has every patch the build scripts name, and names every patch there is', async () => {
+  const scriptsDir = path.join('scripts', 'cores')
+  const scripts = await readdir(scriptsDir)
+  const sources = await Promise.all(scripts.map((script) => readFile(path.join(scriptsDir, script), 'utf8')))
+  const named = new Set(sources.flatMap((source) => source.match(/[\w.]+\.patch\b/gu) ?? []))
+  const files = await readdir(coresDir)
+  const patches = files.filter((file) => file.endsWith('.patch')).toSorted()
+  assert.deepEqual([...named].toSorted(), patches)
+})
+
+// The server's melonDS DS and the pinned sources it's built from are the browser's too
+await it("builds the browser's melonDS DS from the commits the server's is built from", async () => {
+  const script = await readFile(path.join('scripts', 'cores', 'build-melondsds.sh'), 'utf8')
+  const dockerfile = await readFile(path.join('nas-games', 'Dockerfile'), 'utf8')
+  const pins = script.match(/\b[0-9a-f]{40}\b/gu) ?? []
+  assert.equal(pins.length, 12)
+  for (const pin of pins) {
+    assert.ok(dockerfile.includes(pin), `nas-games/Dockerfile doesn't build from ${pin}`)
+  }
+})

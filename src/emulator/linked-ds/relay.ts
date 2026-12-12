@@ -3,7 +3,7 @@
 // thread of the page that shows it (Firefox does, for a frame on the page's site), and there that thread runs the
 // host's console: a packet that waited for it between two of the host's frames came too late for the game, which
 // called it a communication error. The emulator keeps two queues in its memory, described where they're made
-// (retroassembly-custom-cores' RetroArch patch): the worker writes the packets the port brings into one and wakes the
+// (src/assets/cores/netpacket.retroarch.patch): the worker writes the packets the port brings into one and wakes the
 // emulator, and sends the port the packets it finds in the other, woken by the emulator in turn
 
 /** Whether this browser can run the worker: it sleeps on the emulator's memory while it listens to the port */
