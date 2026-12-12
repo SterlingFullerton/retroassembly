@@ -155,8 +155,13 @@ func TestReconnecting(t *testing.T) {
 	// Either of them closes it once they stop playing together; someone else's request changes nothing
 	other.expect(http.StatusOK, other.send(http.MethodDelete, path, "", nil))
 	host.expect(http.StatusOK, host.json(http.MethodPost, path+"/offer", map[string]string{"offer": "offer 2"}))
+	// Whether it's still there is told the pair at once, and no one else
+	host.expect(http.StatusOK, host.get(path))
+	guest.expect(http.StatusOK, guest.get(path))
+	other.expect(http.StatusNotFound, other.get(path))
 	guest.expect(http.StatusOK, guest.send(http.MethodDelete, path, "", nil))
 	host.expect(http.StatusNotFound, host.json(http.MethodPost, path+"/offer", map[string]string{"offer": "offer 3"}))
+	host.expect(http.StatusNotFound, host.get(path))
 }
 
 func TestRelayLogins(t *testing.T) {

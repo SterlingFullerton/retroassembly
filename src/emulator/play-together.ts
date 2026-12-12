@@ -376,6 +376,10 @@ const quietFor = 5000
 const resendsCheckEvery = 250
 const resendsInARow = 2
 const wholeFrameEvery = 3000
+// A guest unheard from for this long has had a gap, as from a dropout, and is sent a whole frame if they go on asking
+// for what they missed within the while after it (see hostGame). Longer than a hidden page's once a second
+const gapFor = 2000
+const wholeFrameAfterGap = 5000
 // What the game's sound is sent at, at most, in bits a second: enough for stereo music to come through clean
 const soundBitrate = 128_000
 
@@ -516,6 +520,11 @@ export interface HostOptions {
    */
   restart?: (offer: string) => Promise<string | null | undefined>
   /**
+   * Whether the guest is still there to make the connection again with: false once they've gone for good, as one who
+   * joins again afresh has; nothing if it can't be told. Asked of a guest not heard from for a while
+   */
+  stillThere?: () => Promise<boolean | undefined>
+  /**
    * Whether the emulator draws on a thread of its own: its picture is copied from the frames that thread hands over,
    * not off its canvas, which from here is only a stand-in (see copyThreadPicture)
    */
@@ -564,32 +573,46 @@ export function hostGame(options: HostOptions) {
   channel.binaryType = 'arraybuffer'
   const padStates = receivePadStates(gamepad, onStylus)
   let lastHeard: number | undefined
+  // When the guest was last heard from again after a gap, as on coming back from a dropout (see watchResends)
+  let backAt = Number.NEGATIVE_INFINITY
   channel.addEventListener('message', (event: MessageEvent<unknown>) => {
     if (event.data instanceof ArrayBuffer) {
-      lastHeard = performance.now()
-      padStates.take(new Uint8Array(event.data), lastHeard)
+      const now = performance.now()
+      if (lastHeard !== undefined && now - lastHeard >= gapFor) {
+        backAt = now
+      }
+      lastHeard = now
+      padStates.take(new Uint8Array(event.data), now)
     }
   })
   // A guest whose page stops sending, with the connection still up, has their buttons let go. One not heard from for
-  // longer is reached anew: Firefox lets its end of a connection go some seconds after this end found it back, which
+  // longer is asked after: Firefox lets its end of a connection go some seconds after this end found it back, which
   // this end only finds out once that fails in turn, and a guest who's gone on to join again meanwhile isn't kept
-  // waiting for the game to be listed again (see restart)
+  // waiting for the game to be listed again. Only asked after: made again in the middle of a dropout, the connection
+  // fails on its way, and Firefox lets it go with it, when it would have come back by itself
+  let askedAfter = Number.NEGATIVE_INFINITY
   const watchPad = setInterval(() => {
     const now = performance.now()
     padStates.expire(now)
     if (
+      options.stillThere &&
       joined &&
       !ended &&
-      !restarting &&
       lastHeard !== undefined &&
       now - lastHeard >= quietFor &&
-      now - lastRestart >= restartEvery &&
-      connection.connectionState === 'connected'
+      now - askedAfter >= quietFor
     ) {
+      askedAfter = now
       // oxlint-disable-next-line typescript/no-floating-promises -- it answers for its own failures
-      restart()
+      askAfterGuest()
     }
   }, 100)
+  async function askAfterGuest() {
+    const there = await options.stillThere?.()
+    if (there === false && !ended) {
+      endGuest()
+    }
+  }
 
   // Told to the guest: which player they are, when they join and whenever the host moves them
   const controlChannel = connection.createDataChannel(commandChannel.label, {
@@ -740,7 +763,9 @@ export function hostGame(options: HostOptions) {
     askingFor = count > resendsAsked ? askingFor + 1 : 0
     resendsAsked = count
     const now = performance.now()
-    if (askingFor >= resendsInARow && now - lastWholeFrame > wholeFrameEvery) {
+    // Only just after a gap: on a network that loses some packets all along, the guest asks for them all along, and a
+    // whole frame every few seconds would only cost more of what's short
+    if (askingFor >= resendsInARow && now - backAt <= wholeFrameAfterGap && now - lastWholeFrame > wholeFrameEvery) {
       lastWholeFrame = now
       askingFor = 0
       await sendWholeFrame()

@@ -332,6 +332,7 @@ func (s *Server) Handler() (http.Handler, error) {
 		"GET /api/v1/play_together/restarts/{token}/offer":     s.signedIn(s.restartOffer),
 		"POST /api/v1/play_together/restarts/{token}/answer":   s.signedIn(s.answerRestart),
 		"GET /api/v1/play_together/restarts/{token}/answer":    s.signedIn(s.restartAnswer),
+		"GET /api/v1/play_together/restarts/{token}":           s.signedIn(s.hasRestart),
 		"DELETE /api/v1/play_together/restarts/{token}":        s.signedIn(s.closeRestart),
 		"POST /api/v1/nas_games":                               s.signedIn(s.startNASGame),
 		"GET /api/v1/nas_games/cores":                          s.signedIn(s.nasCores),

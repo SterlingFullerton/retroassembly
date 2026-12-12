@@ -299,6 +299,8 @@ async function guestArrived() {
 
 // The friend's answer to the console's new offer, waited for as their connection was lost (see HostOptions.restart)
 let answerRestart: ((answer: string | null | undefined) => void) | undefined
+// Whether the friend's still there, waited for as they've not been heard from (see HostOptions.stillThere)
+let answerStillThere: ((there: boolean | undefined) => void) | undefined
 
 /** A connection for a friend to play this console over, as its first player: its offer goes back to the page */
 async function hostGuest(message: Extract<ConsoleFrameMessage, { type: 'console-frame:guest' }>) {
@@ -340,6 +342,13 @@ async function hostGuest(message: Extract<ConsoleFrameMessage, { type: 'console-
         reply({ offer, type: 'console-frame:restart-offer' })
       })
     },
+    async stillThere() {
+      answerStillThere?.(undefined)
+      return await new Promise<boolean | undefined>((resolve) => {
+        answerStillThere = resolve
+        reply({ type: 'console-frame:still-there' })
+      })
+    },
   })
   saveLink = openSaveLink(guest.connection, hearSave)
   waiting = true
@@ -379,6 +388,8 @@ function closeGuest() {
   guestTurn += 1
   answerRestart?.(undefined)
   answerRestart = undefined
+  answerStillThere?.(undefined)
+  answerStillThere = undefined
   // A stylus held as the friend left is lifted
   if (stylusDown) {
     touchScreen({ down: false, x: 0.5, y: 0.75 })
@@ -420,6 +431,12 @@ addEventListener('message', async (event: MessageEvent<ConsoleFrameMessage>) => 
       const answer = answerRestart
       answerRestart = undefined
       answer?.(message.answer)
+      break
+    }
+    case 'console-frame:still-there-answer': {
+      const answer = answerStillThere
+      answerStillThere = undefined
+      answer?.(message.there)
       break
     }
     case 'console-frame:shared-pause':

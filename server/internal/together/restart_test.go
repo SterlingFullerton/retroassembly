@@ -122,9 +122,15 @@ func TestOnlyThePairUseTheirMailbox(t *testing.T) {
 	if _, err := invitations.OfferRestart(token, "host", "an offer"); err != nil {
 		t.Fatalf("after someone else closed it: %v", err)
 	}
+	if !invitations.HasRestart(token, "host") || !invitations.HasRestart(token, guest.ID) || invitations.HasRestart(token, other.ID) {
+		t.Fatal("told the wrong people it's there")
+	}
 	invitations.CloseRestart(token, guest.ID)
 	if _, err := invitations.OfferRestart(token, "host", "an offer"); !errors.Is(err, ErrNoRestart) {
 		t.Fatalf("after the guest closed it: %v", err)
+	}
+	if invitations.HasRestart(token, "host") {
+		t.Fatal("still there for the host after the guest closed it")
 	}
 }
 

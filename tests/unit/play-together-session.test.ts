@@ -3,7 +3,14 @@ import { afterEach, describe, it } from 'node:test'
 import { noop } from 'es-toolkit'
 import type { Nostalgist } from 'nostalgist'
 import { createSharing, type Guest, type ShareOptions, type SharingParts } from '#@/emulator/play-together-session.ts'
-import { type Answer, answerRestarts, closeRestart, invite, offerRestart } from '#@/emulator/play-together-signal.ts'
+import {
+  type Answer,
+  answerRestarts,
+  closeRestart,
+  hasRestart,
+  invite,
+  offerRestart,
+} from '#@/emulator/play-together-signal.ts'
 import type { HostOptions } from '#@/emulator/play-together.ts'
 
 /** A promise and the means to settle it from outside */
@@ -32,6 +39,7 @@ function fakeParts() {
     onGuest: NonNullable<HostOptions['onGuest']>
     places?: number
     restart?: HostOptions['restart']
+    stillThere?: HostOptions['stillThere']
     /** The player its guest's controller is, as the host last moved it */
     player?: number
   }[] = []
@@ -45,6 +53,7 @@ function fakeParts() {
         onGuest: options.onGuest ?? noop,
         places: options.places,
         restart: options.restart,
+        stillThere: options.stillThere,
       } as (typeof hosts)[number]
       hosts.push(host)
       return {
@@ -138,6 +147,9 @@ await describe('sharing a game', async () => {
         closedTokens.push(token)
         return Promise.resolve()
       },
+      has(token) {
+        return Promise.resolve(token === 'token-sam' && !closedTokens.includes(token))
+      },
       offer(token, offer) {
         offered.push([token, offer])
         return Promise.resolve(`answer to ${offer}`)
@@ -151,16 +163,20 @@ await describe('sharing a game', async () => {
     await flush()
     // Before the guest answers there's no token, so nothing to make again with
     assert.equal(await fake.hosts[0].restart?.('too soon'), undefined)
+    assert.equal(await fake.hosts[0].stillThere?.(), undefined)
     fake.invitations[0].answer.resolve({ answer: 'answer 0', guest: 'sam', restart: 'token-sam' })
     await flush()
     fake.hosts[0].onGuest(true, 2)
     await flush()
     assert.equal(await fake.hosts[0].restart?.('new offer'), 'answer to new offer')
     assert.deepEqual(offered, [['token-sam', 'new offer']])
+    // Asked after by the same token
+    assert.equal(await fake.hosts[0].stillThere?.(), true)
     fake.hosts[0].onGuest(false)
     await flush()
     assert.deepEqual(closedTokens, ['token-sam'])
     assert.equal(await fake.hosts[0].restart?.('after leaving'), undefined)
+    assert.equal(await fake.hosts[0].stillThere?.(), undefined)
     sharing.stopSharing()
   })
 
@@ -721,6 +737,17 @@ await describe('making a lost connection again', async () => {
     assert.equal(last, 2)
     assert.deepEqual(asked, ['?after=0', '?after=1', '?after=1', '?after=1', '?after=2'])
     assert.deepEqual(answered, ['?round=1 {"answer":"answer to offer 1"}', '?round=2 {"answer":"answer to offer 2"}'])
+  })
+
+  await it('says whether the mailbox is still there, or nothing when the server can’t say', async () => {
+    globalThis.fetch = () => Promise.resolve(json(true))
+    assert.equal(await hasRestart('tok'), true)
+    globalThis.fetch = () => Promise.resolve(json(noMailbox, 404))
+    assert.equal(await hasRestart('tok'), false)
+    globalThis.fetch = () => Promise.resolve(json({ message: 'Unknown error' }, 500))
+    assert.equal(await hasRestart('tok'), undefined)
+    globalThis.fetch = () => Promise.reject(new TypeError('Load failed'))
+    assert.equal(await hasRestart('tok'), undefined)
   })
 
   await it('says whether the server was told the mailbox can go', async () => {

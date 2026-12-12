@@ -193,6 +193,15 @@ func (i *Invitations) WaitForRestartAnswer(ctx context.Context, token, hostID st
 	return answer, err
 }
 
+// HasRestart is whether a pair's mailbox is still there for one of them: the other closes it as they leave, or join
+// again afresh
+func (i *Invitations) HasRestart(token, userID string) bool {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	found := i.restarts[token]
+	return found != nil && (found.hostID == userID || found.guestID == userID)
+}
+
 // CloseRestart forgets a pair's mailbox, for either of them, once they've stopped playing together
 func (i *Invitations) CloseRestart(token, userID string) {
 	i.mu.Lock()

@@ -5,6 +5,7 @@ import {
   type Answer,
   closeRestart,
   getWaysIn,
+  hasRestart,
   type Invitation,
   invite,
   offerRestart,
@@ -75,6 +76,8 @@ export interface SharingParts {
    */
   restart?: {
     close: (token: string) => Promise<unknown>
+    /** Whether the mailbox is still there, which the guest closes as they leave or join again afresh */
+    has?: (token: string) => Promise<boolean | undefined>
     offer: (token: string, offer: string) => Promise<string | null | undefined>
   }
 }
@@ -444,6 +447,10 @@ export function createSharing(parts: SharingParts) {
             const token = restartTokens.get(host)
             return token && !stopped ? await parts.restart?.offer(token, offer) : undefined
           },
+          async stillThere() {
+            const token = restartTokens.get(host)
+            return token && !stopped ? await parts.restart?.has?.(token) : undefined
+          },
         })
       } catch {
         // No guest can be hosted now, as in a linked game with no console left: nothing is listed
@@ -572,6 +579,7 @@ export const {
   invite,
   restart: {
     close: closeRestart,
+    has: hasRestart,
     // Waited for no longer than the host waits before making the connection again once more (see hostGame)
     offer: (token, offer) => offerRestart({ offer, token, within: 20_000 }),
   },

@@ -281,6 +281,15 @@ func (s *Server) restartAnswer(w http.ResponseWriter, r *http.Request, scope lib
 	writeJSON(w, http.StatusOK, map[string]string{"answer": answer})
 }
 
+// Whether the mailbox is still there, at once: the host asks of a guest it hasn't heard from in a while
+func (s *Server) hasRestart(w http.ResponseWriter, r *http.Request, scope library.Scope) {
+	if !s.together.HasRestart(r.PathValue("token"), scope.User.ID) {
+		writeError(w, together.ErrNoRestart)
+		return
+	}
+	writeJSON(w, http.StatusOK, true)
+}
+
 func (s *Server) closeRestart(w http.ResponseWriter, r *http.Request, scope library.Scope) {
 	s.together.CloseRestart(r.PathValue("token"), scope.User.ID)
 	writeJSON(w, http.StatusOK, nil)

@@ -199,6 +199,7 @@ export interface ApiRoutes {
     restarts: {
       ':token': {
         $delete: Endpoint<{ param: { token: string } }, null>
+        $get: Endpoint<{ param: { token: string } }, true>
         answer: {
           $get: Endpoint<{ param: { token: string }; query: { round: string } }, { answer: string } | null>
           $post: Endpoint<{ json: { answer: string }; param: { token: string }; query: { round: string } }, true>

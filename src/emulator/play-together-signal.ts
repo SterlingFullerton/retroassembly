@@ -306,6 +306,20 @@ export async function answerRestarts({
   return last
 }
 
+/**
+ * Whether the mailbox under `token` is still there: false once the other of the two has closed it, as they leave or
+ * join again afresh; nothing if the server couldn't say
+ */
+export async function hasRestart(token: string) {
+  const [error] = await attemptAsync(() =>
+    parseResponse(client.play_together.restarts[':token'].$get({ param: { token } })),
+  )
+  if (!error) {
+    return true
+  }
+  return failureCode(error) === 'together_no_restart' ? false : undefined
+}
+
 /** Forgets the mailbox under `token`, once the two stop playing together. False if the server couldn't be told */
 export async function closeRestart(token: string) {
   const [error] = await attemptAsync(() =>

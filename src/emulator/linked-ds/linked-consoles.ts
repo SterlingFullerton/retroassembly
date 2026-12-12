@@ -29,6 +29,8 @@ interface GuestListener {
   onOffer: (offer: string) => void
   /** Hands the friend a new offer, as their connection was lost, and gives back their answer, if one comes */
   onRestart?: (offer: string) => Promise<string | null | undefined>
+  /** Whether the friend, not heard from for a while, is still there; nothing if it can't be told */
+  onStillThere?: () => Promise<boolean | undefined>
 }
 
 interface ConsoleFrame {
@@ -364,6 +366,10 @@ export function startLinkedConsoles({
           // oxlint-disable-next-line typescript/no-floating-promises -- it answers for its own failures
           passRestart(frame, data.offer, (answer) => post(id, { answer, type: 'console-frame:restart-answer' }))
           break
+        case 'console-frame:still-there':
+          // oxlint-disable-next-line typescript/no-floating-promises -- it answers for its own failures
+          passStillThere(frame, (there) => post(id, { there, type: 'console-frame:still-there-answer' }))
+          break
         case 'console-frame:ready':
           post(id, { script: scriptPath, type: 'console-frame:load' })
           break
@@ -541,6 +547,20 @@ async function passRestart(frame: ConsoleFrame, offer: string, reply: (answer?: 
   }
 }
 
+/** Asks whether a console's friend is still there, and tells the console */
+async function passStillThere(frame: ConsoleFrame, reply: (there?: boolean) => void) {
+  const { guest } = frame
+  let there: boolean | undefined
+  try {
+    there = await guest?.onStillThere?.()
+  } catch {
+    // Can't be told: asked again later
+  }
+  if (frame.guest === guest) {
+    reply(there)
+  }
+}
+
 /**
  * A friend's place in the linked game being played, for Play together to list and connect them to (see
  * play-together-session.ts): the next free console, started for them, whose frame makes the connection their picture,
@@ -584,6 +604,7 @@ export function hostLinkedGuest(options: HostOptions) {
           onGuest: (connected) => options.onGuest?.(connected, connected ? id + 1 : undefined),
           onOffer: resolve,
           onRestart: options.restart,
+          onStillThere: options.stillThere,
         })
         linked.post(id, {
           iceServers: options.iceServers ?? [],
