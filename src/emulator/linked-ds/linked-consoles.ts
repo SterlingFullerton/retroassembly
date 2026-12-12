@@ -28,7 +28,7 @@ interface GuestListener {
   onGuest: (connected: boolean) => void
   onOffer: (offer: string) => void
   /** Hands the friend a new offer, as their connection was lost, and gives back their answer, if one comes */
-  onRestart?: (offer: string) => Promise<string | undefined>
+  onRestart?: (offer: string) => Promise<string | null | undefined>
 }
 
 interface ConsoleFrame {
@@ -528,9 +528,9 @@ async function letGoAndStop(linked: LinkedSession, id: number) {
 }
 
 /** Hands a console's friend its new offer, and the console their answer: none if none comes, or they've gone */
-async function passRestart(frame: ConsoleFrame, offer: string, reply: (answer?: string) => void) {
+async function passRestart(frame: ConsoleFrame, offer: string, reply: (answer?: string | null) => void) {
   const { guest } = frame
-  let answer: string | undefined
+  let answer: string | null | undefined
   try {
     answer = await guest?.onRestart?.(offer)
   } catch {

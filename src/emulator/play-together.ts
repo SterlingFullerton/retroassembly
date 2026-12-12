@@ -368,6 +368,9 @@ const restartAfter = 10_000
 const restartEvery = 10_000
 const outCheckEvery = 1000
 const restartWithin = 60_000
+// How long a guest whose connection's up may go unheard from, though their page sends at least once a second even
+// while hidden, before they're reached anew (see hostGame)
+const quietFor = 5000
 // How often the host looks at whether its guest is asking for parts of frames again, in ms; how many times running
 // they must have before a whole frame's sent; and the shortest time between whole frames sent that way
 const resendsCheckEvery = 250
@@ -507,10 +510,11 @@ export interface HostOptions {
   /** The address this browser reaches the server from, where the guest can probably reach it too */
   reachableAt?: string
   /**
-   * Hands the guest a new offer for making the connection again, once it's lost, and gives back their answer, or
-   * nothing if none came. Without it a lost connection is the end of the guest's game
+   * Hands the guest a new offer for making the connection again, once it's lost, and gives back their answer; nothing
+   * if none came; or null if the guest has gone for good, as one who joins again afresh has. Without it a lost
+   * connection is the end of the guest's game
    */
-  restart?: (offer: string) => Promise<string | undefined>
+  restart?: (offer: string) => Promise<string | null | undefined>
   /**
    * Whether the emulator draws on a thread of its own: its picture is copied from the frames that thread hands over,
    * not off its canvas, which from here is only a stand-in (see copyThreadPicture)
@@ -559,13 +563,33 @@ export function hostGame(options: HostOptions) {
   const channel = connection.createDataChannel(inputChannel.label, { ...inputChannel.options, id: inputChannel.id })
   channel.binaryType = 'arraybuffer'
   const padStates = receivePadStates(gamepad, onStylus)
+  let lastHeard: number | undefined
   channel.addEventListener('message', (event: MessageEvent<unknown>) => {
     if (event.data instanceof ArrayBuffer) {
-      padStates.take(new Uint8Array(event.data), performance.now())
+      lastHeard = performance.now()
+      padStates.take(new Uint8Array(event.data), lastHeard)
     }
   })
-  // A guest whose page stops sending, with the connection still up, has their buttons let go
-  const watchPad = setInterval(() => padStates.expire(performance.now()), 100)
+  // A guest whose page stops sending, with the connection still up, has their buttons let go. One not heard from for
+  // longer is reached anew: Firefox lets its end of a connection go some seconds after this end found it back, which
+  // this end only finds out once that fails in turn, and a guest who's gone on to join again meanwhile isn't kept
+  // waiting for the game to be listed again (see restart)
+  const watchPad = setInterval(() => {
+    const now = performance.now()
+    padStates.expire(now)
+    if (
+      joined &&
+      !ended &&
+      !restarting &&
+      lastHeard !== undefined &&
+      now - lastHeard >= quietFor &&
+      now - lastRestart >= restartEvery &&
+      connection.connectionState === 'connected'
+    ) {
+      // oxlint-disable-next-line typescript/no-floating-promises -- it answers for its own failures
+      restart()
+    }
+  }, 100)
 
   // Told to the guest: which player they are, when they join and whenever the host moves them
   const controlChannel = connection.createDataChannel(commandChannel.label, {
@@ -578,6 +602,14 @@ export function hostGame(options: HostOptions) {
     }
   }
   controlChannel.addEventListener('open', tellPlayer)
+  // Told to the guest as the game ends here, or the page it's played in goes: Chromium doesn't close a connection as
+  // its page goes, which the guest would otherwise take for the connection lost for a while, and wait to make again
+  function tellEnded() {
+    if (controlChannel.readyState === 'open') {
+      controlChannel.send(JSON.stringify({ ended: true }))
+    }
+  }
+  globalThis.addEventListener?.('pagehide', tellEnded)
   // Whether the game is paused, as last said: said again once the guest can hear it, as one who joins a paused game
   // is told before their channel has opened
   let lastPause: SharedPause | undefined
@@ -774,6 +806,10 @@ export function hostGame(options: HostOptions) {
         reachableAt,
       )
       const answer = await options.restart(offer)
+      if (answer === null) {
+        endGuest()
+        return
+      }
       if (ended || connection.signalingState !== 'have-local-offer') {
         return
       }
@@ -836,6 +872,8 @@ export function hostGame(options: HostOptions) {
   return {
     accept: acceptAnswer,
     close() {
+      tellEnded()
+      globalThis.removeEventListener?.('pagehide', tellEnded)
       ended = true
       connection.removeEventListener('connectionstatechange', handleState)
       clearInterval(watchOut)
@@ -935,10 +973,11 @@ export interface GuestOptions {
   /** The host's offer */
   offer: string
   /**
-   * Told the moment the host ends the game, as its channels close. A host that simply goes away is noticed by the
-   * connection failing instead, which takes a while longer
+   * Told the moment the host ends the game: `said` when the host said so, as it ends the game or its page goes, or else
+   * as its channels close. A host that goes away without a word is noticed by the connection failing instead, which
+   * takes a while longer
    */
-  onEnd?: () => void
+  onEnd?: (said?: boolean) => void
   /** Told a game on the NAS's numbers, once a second */
   onNumbers?: (numbers: NASNumbers) => void
   /** Told where the game's picture is in what arrives, and again whenever it moves */
@@ -1007,6 +1046,8 @@ export async function joinGame({
       } else if (message && typeof message === 'object' && 'player' in message) {
         const { player } = message
         onPlayer?.(typeof player === 'number' && Number.isInteger(player) && player > 0 ? player : null)
+      } else if (!commands && message && typeof message === 'object' && 'ended' in message && message.ended === true) {
+        onEnd?.(true)
       }
     } catch {
       // Neither: ignored

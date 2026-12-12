@@ -1,6 +1,7 @@
 import { attemptAsync } from 'es-toolkit'
 import { client, parseResponse } from '#@/api/client.ts'
 import { DetailedError } from '#@/api/request.ts'
+import { failureCode } from './nas-games.ts'
 
 // How a host and a guest swap the two pieces of text that let their browsers find each other: through the server. The
 // host leaves an invitation, which is listed in Join a game under a short code the server gives it; the guest picks it
@@ -94,7 +95,10 @@ function isPassing(error: unknown) {
   return error instanceof DetailedError && isPassingStatus(error.statusCode)
 }
 
-/** Waits `ms`, or less if the page is shown again meanwhile, or not at all once `signal` is aborted */
+/**
+ * Waits `ms`, or less if the page is shown again or the browser finds the network back meanwhile, or not at all once
+ * `signal` is aborted
+ */
 function pause(ms: number, signal: AbortSignal) {
   return new Promise<void>((resolve) => {
     const done = new AbortController()
@@ -105,6 +109,8 @@ function pause(ms: number, signal: AbortSignal) {
       resolve()
     }
     signal.addEventListener('abort', finish, { signal: done.signal })
+    // The network back, as the browser tells it, is worth asking again at once
+    globalThis.addEventListener?.('online', finish, { signal: done.signal })
     globalThis.document?.addEventListener(
       'visibilitychange',
       () => {
@@ -193,8 +199,9 @@ export async function findInvitation(code: string) {
 
 /**
  * The host's side of making a lost connection again, through the mailbox under `token`: leaves `offer` for the guest,
- * and returns their answer, or nothing if none comes within `within` ms: the guest may have gone, or still be out of
- * reach. A failed request is made again meanwhile, as one does while the network comes back
+ * and returns their answer; nothing if none comes within `within` ms, as from a guest still out of reach; or null when
+ * the mailbox is gone, closed by the guest, who left or is joining again afresh. A failed request is made again
+ * meanwhile, as one does while the network comes back
  */
 export async function offerRestart({
   offer,
@@ -232,8 +239,12 @@ export async function offerRestart({
       failures = 0
       continue
     }
-    if (stop.aborted || !isPassing(error)) {
+    if (stop.aborted) {
       return
+    }
+    // Only the mailbox being gone says the guest has gone: whatever else fails is tried again until the time's up
+    if (failureCode(error) === 'together_no_restart') {
+      return null
     }
     await pause(retryDelays[Math.min(failures, retryDelays.length - 1)], stop)
     failures += 1
@@ -280,11 +291,13 @@ export async function answerRestarts({
   while (!signal.aborted) {
     const [error] = await attemptAsync(answerNext)
     // An answer to an offer the host has replaced since is let go: the next is waited for
-    if (!error || isOldOffer(error)) {
+    if (!error || failureCode(error) === 'together_old_offer') {
       failures = 0
       continue
     }
-    if (signal.aborted || !isPassing(error)) {
+    // Only the mailbox being gone ends it: whatever else fails, as anything may while the network comes and goes, is
+    // tried again, or the next offer would never be answered
+    if (signal.aborted || failureCode(error) === 'together_no_restart') {
       break
     }
     await pause(retryDelays[Math.min(failures, retryDelays.length - 1)], signal)
@@ -293,13 +306,10 @@ export async function answerRestarts({
   return last
 }
 
-function isOldOffer(error: unknown) {
-  return (
-    (error instanceof Response && error.status === 409) || (error instanceof DetailedError && error.statusCode === 409)
-  )
-}
-
-/** Forgets the mailbox under `token`, once the two stop playing together */
+/** Forgets the mailbox under `token`, once the two stop playing together. False if the server couldn't be told */
 export async function closeRestart(token: string) {
-  await attemptAsync(() => parseResponse(client.play_together.restarts[':token'].$delete({ param: { token } })))
+  const [error] = await attemptAsync(() =>
+    parseResponse(client.play_together.restarts[':token'].$delete({ param: { token } })),
+  )
+  return !error
 }

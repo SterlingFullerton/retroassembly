@@ -74,8 +74,8 @@ export interface SharingParts {
    * and gives back their answer, if one comes; and forgets the mailbox once they've gone (see offerRestart)
    */
   restart?: {
-    close: (token: string) => Promise<void>
-    offer: (token: string, offer: string) => Promise<string | undefined>
+    close: (token: string) => Promise<unknown>
+    offer: (token: string, offer: string) => Promise<string | null | undefined>
   }
 }
 

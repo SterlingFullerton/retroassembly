@@ -12,8 +12,11 @@ export type ConsoleFrameMessage =
   | { type: 'console-frame:guest-close' }
   /** Makes a connection for a friend to play this console over: its offer comes back (see console-frame:offer) */
   | { iceServers: RTCIceServer[]; reachableAt: string; type: 'console-frame:guest' }
-  /** The friend's answer to the console's new offer, made as their connection was lost; none if none came */
-  | { answer?: string; type: 'console-frame:restart-answer' }
+  /**
+   * The friend's answer to the console's new offer, made as their connection was lost; none if none came, or null if
+   * they've gone for good (see HostOptions.restart)
+   */
+  | { answer?: string | null; type: 'console-frame:restart-answer' }
   /** Whether the shared game is paused, for the friend playing this console */
   | { pause: SharedPause; type: 'console-frame:shared-pause' }
   | { script: string; type: 'console-frame:load' }

@@ -298,7 +298,7 @@ async function guestArrived() {
 }
 
 // The friend's answer to the console's new offer, waited for as their connection was lost (see HostOptions.restart)
-let answerRestart: ((answer: string | undefined) => void) | undefined
+let answerRestart: ((answer: string | null | undefined) => void) | undefined
 
 /** A connection for a friend to play this console over, as its first player: its offer goes back to the page */
 async function hostGuest(message: Extract<ConsoleFrameMessage, { type: 'console-frame:guest' }>) {
@@ -335,7 +335,7 @@ async function hostGuest(message: Extract<ConsoleFrameMessage, { type: 'console-
     async restart(offer) {
       // An answer still waited for from an earlier try won't come now
       answerRestart?.(undefined)
-      return await new Promise<string | undefined>((resolve) => {
+      return await new Promise<string | null | undefined>((resolve) => {
         answerRestart = resolve
         reply({ offer, type: 'console-frame:restart-offer' })
       })

@@ -25,9 +25,16 @@ const (
 	tokenLength = 16
 )
 
+// The codes the browser tells a mailbox's failures apart by: the mailbox is gone, closed by one of the two, or a newer
+// offer has replaced the one answered
+const (
+	CodeNoRestart = "together_no_restart"
+	CodeOldOffer  = "together_old_offer"
+)
+
 var (
-	ErrNoRestart = failure.New(http.StatusNotFound, "No such game to reconnect to")
-	ErrOldOffer  = failure.New(http.StatusConflict, "The host has sent a newer offer")
+	ErrNoRestart = failure.Coded(http.StatusNotFound, CodeNoRestart, "No such game to reconnect to")
+	ErrOldOffer  = failure.Coded(http.StatusConflict, CodeOldOffer, "The host has sent a newer offer")
 	errTimeUp    = errors.New("time up")
 )
 
