@@ -355,6 +355,8 @@ function parseDescription(text: string, type: 'answer' | 'offer'): RTCSessionDes
 // The tallest picture sent. Games are drawn far larger than they are, to fill the screen; sending that would cost the
 // host's time and the network's for nothing a guest would see
 const tallestPicture = 720
+// The shortest picture sent: one shorter is sent a whole number of times larger (see getCopySize)
+const shortestPicture = 480
 const pictureBitrate = 6_000_000
 // What the picture is sent at from the start, in kilobits a second. Left to itself a browser starts low and works up,
 // which showed a guest a blurred picture for its first 15 seconds. The guest is on the same network, or a VPN, where
@@ -468,6 +470,29 @@ export function withGameSound(sdp: string) {
 }
 
 /**
+ * Has the sound sent with each packet carrying the one before it too, where the browser can (Chrome; Firefox can't),
+ * so a packet lost on the way is made up from the next. The game's sound is music, which Opus codes in a way its own
+ * mending of lost packets doesn't cover: with 5 in 100 packets lost, nearly as much of the sound was filled in by
+ * guesswork, heard as crackling. It costs as much again of what the sound takes, which is little beside the picture
+ */
+function preferRedundantSound(connection: RTCPeerConnection, sender: RTCRtpSender) {
+  const codecs = globalThis.RTCRtpSender?.getCapabilities?.('audio')?.codecs ?? []
+  const redundant = codecs.filter((codec) => codec.mimeType.toLowerCase() === 'audio/red')
+  const transceiver = connection.getTransceivers().find((each) => each.sender === sender)
+  if (redundant.length === 0 || !transceiver?.setCodecPreferences) {
+    return
+  }
+  try {
+    transceiver.setCodecPreferences([
+      ...redundant,
+      ...codecs.filter((codec) => codec.mimeType.toLowerCase() !== 'audio/red'),
+    ])
+  } catch {
+    // Sent as Opus alone, as it is anyway to a browser without it
+  }
+}
+
+/**
  * Has the picture sent smoothly before sharply, and no larger than a guest needs. `height` is the height of the game's
  * picture in what's sent, in pixels: the black around it doesn't count towards how sharp it is
  */
@@ -544,7 +569,8 @@ export function hostGame(options: HostOptions) {
   // The picture alone, copied off the canvas. Should the emulator draw where that can't be seen, the whole canvas is
   // sent instead, with where the picture is in it
   function takePicture() {
-    return offThread ? copyThreadPicture(canvas, tallestPicture) : copyGamePicture(canvas, tallestPicture)
+    const sizes = { shortest: shortestPicture, tallest: tallestPicture }
+    return offThread ? copyThreadPicture(canvas, sizes) : copyGamePicture(canvas, sizes)
   }
   let copy = takePicture()
   let whole: MediaStream | undefined
@@ -562,6 +588,7 @@ export function hostGame(options: HostOptions) {
   const soundStream = new MediaStream()
   for (const track of sound?.stream.getAudioTracks() ?? []) {
     soundSender = connection.addTrack(track, soundStream)
+    preferRedundantSound(connection, soundSender)
   }
 
   const gamepad = createGuestGamepad()

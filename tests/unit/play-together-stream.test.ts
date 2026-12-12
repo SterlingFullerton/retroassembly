@@ -5,7 +5,8 @@ import { withGameSound, withStartingBitrate } from '#@/emulator/play-together.ts
 
 await describe('the copy of the game’s picture sent to a guest', async () => {
   await it('is the whole canvas while the picture’s place isn’t known', () => {
-    assert.deepEqual(getCopySize(undefined, { height: 480, width: 640 }, 720), {
+    assert.deepEqual(getCopySize(undefined, { height: 480, width: 640 }, { tallest: 720 }), {
+      blocky: false,
       height: 480,
       sourceHeight: 480,
       sourceLeft: 0,
@@ -20,7 +21,7 @@ await describe('the copy of the game’s picture sent to a guest', async () => {
     const size = getCopySize(
       { aspect: 1080 / 1013, height: 1013 / 2144, left: 0, top: 0.05, width: 1 },
       { height: 2144, width: 1080 },
-      720,
+      { tallest: 720 },
     )
     assert.equal(size.sourceTop, 107)
     assert.equal(size.sourceWidth, 1080)
@@ -29,20 +30,33 @@ await describe('the copy of the game’s picture sent to a guest', async () => {
     assert.equal(size.width, 768)
   })
 
-  await it('is no larger than the picture when it’s small', () => {
+  await it('is no larger than the picture when it’s small, with no shortest', () => {
     const size = getCopySize(
       { aspect: 4 / 3, height: 0.5, left: 0.25, top: 0.25, width: 0.5 },
       { height: 480, width: 640 },
-      720,
+      { tallest: 720 },
     )
     assert.deepEqual([size.sourceLeft, size.sourceTop, size.width, size.height], [160, 120, 320, 240])
+    assert.equal(size.blocky, false)
+  })
+
+  await it('is a small picture made a whole number of times larger, blocky, up to the shortest', () => {
+    // A linked DS console's canvas, the picture all of it
+    const console = getCopySize(undefined, { height: 384, width: 256 }, { shortest: 480, tallest: 720 })
+    assert.deepEqual([console.width, console.height, console.blocky], [512, 768, true])
+    // A Game Boy's 160 by 144, four times over
+    const gameBoy = getCopySize(undefined, { height: 144, width: 160 }, { shortest: 480, tallest: 720 })
+    assert.deepEqual([gameBoy.width, gameBoy.height, gameBoy.blocky], [640, 576, true])
+    // One already tall enough is left as it is
+    const tall = getCopySize(undefined, { height: 600, width: 800 }, { shortest: 480, tallest: 720 })
+    assert.deepEqual([tall.width, tall.height, tall.blocky], [800, 600, false])
   })
 
   await it('is an even number of pixels each way', () => {
     const size = getCopySize(
       { aspect: 1, height: 0.5, left: 0, top: 0, width: 0.5 },
       { height: 3001, width: 1001 },
-      720,
+      { tallest: 720 },
     )
     assert.equal(size.width % 2, 0)
     assert.equal(size.height % 2, 0)
