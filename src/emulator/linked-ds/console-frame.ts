@@ -1,9 +1,11 @@
 import { Nostalgist } from 'nostalgist'
 // First, so the emulator's sound is tracked as it starts, for a friend's connection to take (see audio.ts)
-import { applyVolume, pauseOutright, readLinkedGameSave, setHostSeat } from '../adapter.ts'
+import { applyVolume, countAudioContexts, pauseOutright, readLinkedGameSave, setHostSeat } from '../adapter.ts'
+import { announceDraw } from '../draw-watch.ts'
 import { hostGame } from '../play-together.ts'
 import { getLinkedKindOfCore } from './kinds.ts'
 import { type ConsoleFrameMessage, type FrameReply, getNetpacket, type LinkedModuleOptions } from './protocol.ts'
+import { canRelay, type PacketRelay, startPacketRelay } from './relay.ts'
 import { isBlankSave, isSameSave, openSaveLink, type SaveLink, type SaveMessage } from './save-link.ts'
 
 // One console of a linked game (a DS's, or a Game Boy's), after the host's: the script of the page a frame of the game's page shows, on an
@@ -38,12 +40,27 @@ const startSaveWithin = 8000
 const saveEvery = 2500
 // The save as last read, sent or not
 let seenSave: Uint8Array | undefined
+// Where the threaded emulator's own script and its sound's are, when this console runs it: in a frame that's isolated,
+// which the game's page being isolated and letting it be makes it (see LinkedKind.threadedFiles). They're kept for the
+// console's every start
+let threaded: { audioWorklet?: string; script: string } | undefined
+// The worker that passes the threaded emulator's packets, where the browser can run one: it has the page's port then
+let relay: PacketRelay | undefined
 
 function reply(message: FrameReply) {
   parent.postMessage(message, '*')
 }
 
 /** Starts the game, from `save` when there is one. Its canvas takes the last one's place */
+/** Asks `done` every 50 ms until it says yes, `tries` times at most */
+async function retry(done: () => unknown, tries: number) {
+  for (let left = tries; left > 0 && !done(); left -= 1) {
+    await new Promise((resolve) => {
+      setTimeout(resolve, 50)
+    })
+  }
+}
+
 async function launch(save?: Uint8Array) {
   if (!game) {
     return
@@ -53,15 +70,26 @@ async function launch(save?: Uint8Array) {
   canvas.style.cssText = 'display:block;width:100%;height:100%'
   document.body.append(canvas)
   queue = []
+  relay?.detach()
+  // On a thread of its own where the browser lets it have one: the consoles a page runs then don't share one thread
+  const core = threaded ? message.threadedCore : undefined
   // Its own frames, run as soon as it can: they wait for the host's packets, so the host sets the pace
   const moduleOptions: LinkedModuleOptions = {
+    ...(threaded && { audioWorkletScript: threaded.audioWorklet, mainScriptUrlOrBlob: threaded.script }),
     framePacing: 'free',
     netpacketEager: getLinkedKindOfCore(message.coreName)?.eager,
     netpacketQueue: queue,
+    // A threaded emulator draws where this page can't see it draw: it says when it has, for the picture a friend is
+    // sent to be copied then (see picture-copy.ts)
+    onFrameShown: () => announceDraw(canvas),
     onNetpacket(bytes, to) {
-      port.postMessage({ bytes, to }, [bytes.buffer])
+      // Not with a worker passing the packets: the port is its
+      if (!relay) {
+        port.postMessage({ bytes, to }, [bytes.buffer])
+      }
     },
   }
+  const sounds = countAudioContexts()
   // Said for the page as well: the emulator is built as a module, whose Module Nostalgist's pacing can't reach
   Reflect.set(globalThis, 'nostalgistFramePacing', 'free')
   const launched = await Nostalgist.launch({
@@ -69,10 +97,17 @@ async function launch(save?: Uint8Array) {
     core: message.coreName,
     element: canvas,
     emscriptenModule: moduleOptions,
-    resolveCoreJs: () => message.core.js,
-    resolveCoreWasm: () => message.core.wasm,
+    resolveCoreJs: () => (core ?? message.core).js,
+    resolveCoreWasm: () => (core ?? message.core).wasm,
     respondToGlobalEvents: false,
-    retroarchConfig: message.retroarchConfig,
+    // On a thread of its own the emulator would wait for the frame's every repaint, and a browser repaints a frame
+    // nobody sees only now and then: it runs to its sound's clock instead, and to the host's packets. Nor does it
+    // read commands from its input, which from a thread is a question put to the frame's own thread every frame, and
+    // waits for it: in a browser that runs the frame on the game page's thread (Firefox, for a console on the page's
+    // site), that's a wait for the host's console each frame, long enough to lose the link. Commands reach it by name
+    retroarchConfig: core
+      ? { ...message.retroarchConfig, stdin_cmd_enable: false, video_vsync: false }
+      : message.retroarchConfig,
     retroarchCoreConfig: message.retroarchCoreConfig,
     rom: { fileContent: message.rom.content, fileName: message.rom.fileName },
     // melonDS DS reads the DS save the frontend gives it as RetroArch's .srm: the plain save, as melonDS keeps it
@@ -83,8 +118,25 @@ async function launch(save?: Uint8Array) {
   // started, as one is when its friend joins a paused game, and every one after then lands the wrong way round: it runs
   // while the game's paused and stands still while it's played
   pauseOutright(launched)
-  netpacket = getNetpacket(launched.getEmscriptenModule())
-  netpacket.start(message.id)
+  const link = getNetpacket(launched.getEmscriptenModule())
+  netpacket = link
+  // Before the link starts, so no packet of it goes by this thread
+  const queues = relay && link.queues()
+  // An emulator on a thread of its own is still loading the game there when it's said to have started, and its link
+  // can't start until it has: asked again until it does, unless the console has been started again meanwhile
+  function current() {
+    return nostalgist === launched
+  }
+  await retry(() => link.start(message.id) || !core || !current(), 200)
+  if (queues && current()) {
+    relay?.attach(queues)
+  }
+  if (core) {
+    link.tellFrames(true)
+    // Its sound opens a moment after its link can start, and a friend's connection moved to this game takes the sound
+    // there is then: waited for, a few seconds at most, so it isn't the last game's or none
+    await retry(() => countAudioContexts() !== sounds || !current(), 100)
+  }
   if (paused || waiting) {
     launched.pause()
   }
@@ -92,15 +144,26 @@ async function launch(save?: Uint8Array) {
 
 async function start(message: StartMessage, port: MessagePort) {
   game = { message, port }
+  if (message.threadedCore && globalThis.crossOriginIsolated) {
+    const { audioWorklet, js } = message.threadedCore
+    threaded = {
+      audioWorklet: audioWorklet && URL.createObjectURL(audioWorklet),
+      script: URL.createObjectURL(js),
+    }
+  }
   // Heard by the friend playing it, not here: what they're sent is taken before the volume
   applyVolume({ level: 0, muted: true })
-  port.addEventListener('message', ({ data }: MessageEvent<{ bytes: Uint8Array; from: number }>) => {
-    // Kept for the emulator to read until its link has started
-    if (!netpacket?.receive(data.bytes, data.from)) {
-      queue.push({ data: data.bytes, from: data.from })
-    }
-  })
-  port.start()
+  if (threaded && canRelay()) {
+    relay = startPacketRelay(port)
+  } else {
+    port.addEventListener('message', ({ data }: MessageEvent<{ bytes: Uint8Array; from: number }>) => {
+      // Kept for the emulator to read until its link has started
+      if (!netpacket?.receive(data.bytes, data.from)) {
+        queue.push({ data: data.bytes, from: data.from })
+      }
+    })
+    port.start()
+  }
   await launch()
   setInterval(() => {
     if (netpacket) {
@@ -345,5 +408,11 @@ addEventListener('message', async (event: MessageEvent<ConsoleFrameMessage>) => 
     }
   }
 })
+
+// The console's emulator and its friend's connection, to be looked at from the browser's console on the dev server
+if (import.meta.env.DEV) {
+  Reflect.set(globalThis, 'linkedConsole', () => nostalgist)
+  Reflect.set(globalThis, 'linkedGuest', () => guest)
+}
 
 reply({ type: 'console-frame:loaded' })

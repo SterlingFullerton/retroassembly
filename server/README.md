@@ -38,7 +38,9 @@ part was ported from: `git show ee0408ee^:<path>` shows it as it was just before
   `SERVICE_KEY`): `POST /api/v1/nas_games`, `DELETE /api/v1/nas_games/{code}`, `GET /api/v1/nas_games/cores`, `GET` and
   `POST /api/v1/nas_games/{code}/states`, `POST /api/v1/nas_games/{code}/states/{state}/load`,
   `GET /api/v1/nas_games/{code}/states/{state}/picture`
-- A linked DS console's page, on one of `CONSOLE_ORIGINS`: `/console-frame`
+- A linked DS console's page, on one of `CONSOLE_ORIGINS`: `/console-frame`, sent so that a cross-origin isolated
+  page may show it and it's isolated too (its emulator runs on a thread of its own there); with `CONSOLE_ORIGINS` set,
+  the DS's pages are sent isolated, as the PSP's are
 - The pages' data: `GET /api/v1/pages/common` and `/api/v1/pages/login`, and the library's pages
   (`/api/v1/pages/library`, `.../home`, `/roms`, `/consoles`, `/favorites`, `/history`, `/platform`, `/rom`)
 - The CDN cache, with `CDN_CACHE=true`: `/cdn/*`, which downloads jsDelivr's, libretro's and LaunchBox's

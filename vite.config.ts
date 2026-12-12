@@ -15,7 +15,7 @@ import { logServerInfo } from './scripts/utils.ts'
 import { getDirectories, getSetting } from './src/constants/env.ts'
 import {
   crossOriginIsolationHeaders,
-  needsCrossOriginIsolation,
+  isSentCrossOriginIsolated,
 } from './src/utils/isomorphic/cross-origin-isolation.ts'
 
 defaults(process.env, {
@@ -76,7 +76,8 @@ function isolation() {
     configureServer(server) {
       server.middlewares.use((request, response, next) => {
         const pathname = (request.url ?? '').split('?')[0]
-        if (needsCrossOriginIsolation(decodeURI(pathname))) {
+        // Linked games are always offered on the dev server (see getConsoleOrigins)
+        if (isSentCrossOriginIsolated(decodeURI(pathname), true)) {
           for (const [name, value] of Object.entries(crossOriginIsolationHeaders)) {
             response.setHeader(name, value)
           }
@@ -105,6 +106,8 @@ function consoleFrame() {
         response.setHeader('Cache-Control', 'no-cache')
         response.setHeader('Content-Type', 'text/html; charset=UTF-8')
         response.setHeader('Origin-Agent-Cluster', '?1')
+        response.setHeader('Cross-Origin-Embedder-Policy', 'require-corp')
+        response.setHeader('Cross-Origin-Resource-Policy', 'cross-origin')
         // Any: the dev server is reached at [::1] as well, which frame-ancestors can't name
         response.setHeader('Content-Security-Policy', 'frame-ancestors *')
         response.end(fs.readFileSync(page))

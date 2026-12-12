@@ -59,6 +59,8 @@ type Server struct {
 	together *together.Invitations
 	// The consoles whose pages, settings and game pages are sent with cross-origin isolation headers
 	threadedConsoles map[string]bool
+	// The consoles whose pages are isolated too while linked games are offered (CONSOLE_ORIGINS)
+	linkedThreadedConsoles map[string]bool
 	// The scan of the games folder on the server running, and the last one's report
 	scan libraryScan
 }
@@ -89,6 +91,12 @@ func New(c config.Config, database *sql.DB, authMode string, data shared.Data) (
 	for _, name := range data.Cores {
 		cores[name] = true
 	}
+	linkedThreaded := map[string]bool{}
+	if len(c.ConsoleOrigins) > 0 {
+		for _, console := range data.LinkedThreadedConsoles {
+			linkedThreaded[console] = true
+		}
+	}
 	multiDisc := map[string]bool{}
 	for _, console := range data.MultiDiscConsoles {
 		multiDisc[console] = true
@@ -101,7 +109,7 @@ func New(c config.Config, database *sql.DB, authMode string, data shared.Data) (
 		nasGames:      nasgames.New(c.NASGames.URL, c.NASGames.Key),
 		oidc:          oidcProvider{client: oidcClient(c.OIDC.ExtraCertificates)},
 		platformNames: data.PlatformNames, preference: settings, signIns: newSignInLimit(c.SignInAttempts), together: together.New(),
-		threadedConsoles: threaded,
+		threadedConsoles: threaded, linkedThreadedConsoles: linkedThreaded,
 	}
 	server.nas.coreOptions = data.CoreOptions
 	if server.nasGames != nil {
@@ -217,13 +225,15 @@ func sameSiteWrites(next http.Handler) http.Handler {
 }
 
 // isolation sends the pages, settings and game pages of consoles whose emulator runs on several threads (the PSP's) with cross-origin
-// isolation headers. A stored file opened in a frame on such a page, and a worker such a page starts, allow it too
+// isolation headers, and where linked games are offered, those of consoles whose linked games run their other consoles
+// on threads (the DS's). A stored file opened in a frame on such a page, and a worker such a page starts, allow it too
 func (s *Server) isolation(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		header := w.Header()
 		// A console's page and its settings run its test, so they're isolated as its games' pages are
 		match := consoleOrGamePage.FindStringSubmatch(r.URL.Path)
-		if match != nil && (s.threadedConsoles[match[1]] || s.threadedConsoles[match[2]]) {
+		if match != nil && (s.threadedConsoles[match[1]] || s.threadedConsoles[match[2]] ||
+			s.linkedThreadedConsoles[match[1]] || s.linkedThreadedConsoles[match[2]]) {
 			header.Set("Cross-Origin-Embedder-Policy", "require-corp")
 			header.Set("Cross-Origin-Opener-Policy", "same-origin")
 		} else if strings.HasPrefix(r.URL.Path, "/api/v1/files/") || workerScript.MatchString(r.URL.Path) {

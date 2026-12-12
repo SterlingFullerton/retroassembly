@@ -5,6 +5,7 @@
 // Each one also plays through a volume control of its own: what the emulator sends to the speakers goes through it
 // first, so the volume set in the pause menu works the same for every emulator.
 const openAudioContexts = new Set<AudioContext>()
+let opened = 0
 const outputs = new Map<AudioContext, GainNode>()
 const entries = new Map<AudioContext, GainNode>()
 
@@ -43,6 +44,7 @@ if (typeof AudioContext === 'function' && !Reflect.get(AudioContext, 'tracked'))
     constructor(...args: ConstructorParameters<typeof AudioContext>) {
       super(...args)
       openAudioContexts.add(this)
+      opened += 1
       const speakers = super.destination
       const output = this.createGain()
       output.gain.value = getGain(volume)
@@ -62,6 +64,11 @@ if (typeof AudioContext === 'function' && !Reflect.get(AudioContext, 'tracked'))
     }
   }
   globalThis.AudioContext = TrackedAudioContext
+}
+
+/** How many sound systems have been opened on this page so far: one more once an emulator that's starting has its own */
+export function countAudioContexts() {
+  return opened
 }
 
 export function getVolume() {

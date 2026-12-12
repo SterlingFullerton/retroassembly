@@ -13,6 +13,12 @@ export interface LinkedKind {
    * consoles can wait inside a frame for each other's packets, which makes every frame slower (see bundled-cores.ts)
    */
   files?: string
+  /**
+   * The build the consoles after the host's run where the browser lets them have threads (a frame that's cross-origin
+   * isolated, see console-frame.ts): RetroArch and the emulator on a thread of their own, so the consoles a page runs
+   * don't share its one thread, which is where a browser that gives every frame of a site one process runs them all
+   */
+  threadedFiles?: string
   /** What that emulator needs to be linked, besides each console's nickname */
   coreOptions: Record<string, string>
   /**
@@ -110,6 +116,7 @@ const kinds: Partial<Record<string, LinkedKind>> = {
       type: linkedSaveType,
     },
     screen: { height: 384, width: 256 },
+    threadedFiles: 'melondsds_linked_threads',
   },
 }
 

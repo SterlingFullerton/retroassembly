@@ -96,6 +96,10 @@ func TestConsoleFrame(t *testing.T) {
 		if header.Get("Origin-Agent-Cluster") != "?1" || header.Get("Content-Security-Policy") != test.csp {
 			t.Errorf("%s: %q, %q", test.address, header.Get("Origin-Agent-Cluster"), header.Get("Content-Security-Policy"))
 		}
+		// So a page that's cross-origin isolated may show it, and it's isolated too: its emulator's thread needs that
+		if header.Get("Cross-Origin-Embedder-Policy") != "require-corp" || header.Get("Cross-Origin-Resource-Policy") != "cross-origin" {
+			t.Errorf("%s: %q, %q", test.address, header.Get("Cross-Origin-Embedder-Policy"), header.Get("Cross-Origin-Resource-Policy"))
+		}
 		if !strings.Contains(recorder.Body.String(), "console-frame:ready") {
 			t.Errorf("%s: not the console's page", test.address)
 		}
@@ -110,6 +114,38 @@ func TestConsoleFrame(t *testing.T) {
 		s.consoleFrame(recorder, request)
 		if recorder.Code != http.StatusNotFound || strings.Contains(recorder.Body.String(), "console-frame:ready") {
 			t.Errorf("%s: answered %d", address, recorder.Code)
+		}
+	}
+}
+
+// A threaded console's pages are isolated always; the pages of one whose linked games use threads, only while linked
+// games are offered
+func TestIsolation(t *testing.T) {
+	tests := []struct {
+		linked   bool
+		path     string
+		isolated bool
+	}{
+		{false, "/library/platform/psp/rom/Game.iso", true},
+		{false, "/library/settings/consoles/psp", true},
+		{false, "/library/platform/nds/rom/Game.nds", false},
+		{true, "/library/platform/nds/rom/Game.nds", true},
+		{true, "/library/platform/nds", true},
+		{true, "/library/platform/gba/rom/Game.gba", false},
+		{true, "/library", false},
+	}
+	for _, test := range tests {
+		s := &Server{threadedConsoles: map[string]bool{"psp": true}, linkedThreadedConsoles: map[string]bool{}}
+		if test.linked {
+			s.linkedThreadedConsoles["nds"] = true
+		}
+		recorder := httptest.NewRecorder()
+		handler := s.isolation(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+		handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, test.path, nil))
+		header := recorder.Header()
+		isolated := header.Get("Cross-Origin-Opener-Policy") == "same-origin" && header.Get("Cross-Origin-Embedder-Policy") == "require-corp"
+		if isolated != test.isolated {
+			t.Errorf("%s, linked games %v: isolated %v", test.path, test.linked, isolated)
 		}
 	}
 }
