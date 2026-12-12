@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { createFrameAllowance, getCopySize } from '#@/emulator/picture-copy.ts'
-import { withGameSound, withStartingBitrate } from '#@/emulator/play-together.ts'
+import { choosePicture, withGameSound, withStartingBitrate } from '#@/emulator/play-together.ts'
 
 await describe('the copy of the game’s picture sent to a guest', async () => {
   await it('is the whole canvas while the picture’s place isn’t known', () => {
@@ -152,5 +152,49 @@ await describe('how many frames a friend is sent', async () => {
     const flood = Array.from({ length: 4800 }, (_, frame) => (frame * 1000) / 480)
     const sent = sentIn(allowed, flood)
     assert.ok(sent >= 615 && sent <= 625, `${sent} in 10 seconds`)
+  })
+})
+
+await describe('what the picture keeps as the network falls short', async () => {
+  await it('stays sharp while the browser can send plenty and keeps up', () => {
+    const next = choosePicture()
+    for (let check = 0; check < 20; check += 1) {
+      assert.equal(next({ keptUp: 1, target: 2_500_000 }), 'maintain-resolution')
+    }
+  })
+
+  await it('turns smooth after two checks running short of bitrate, not one', () => {
+    const next = choosePicture()
+    assert.equal(next({ target: 400_000 }), 'maintain-resolution')
+    assert.equal(next({ target: 2_500_000 }), 'maintain-resolution')
+    assert.equal(next({ target: 400_000 }), 'maintain-resolution')
+    assert.equal(next({ target: 400_000 }), 'maintain-framerate')
+  })
+
+  await it('turns smooth when the encoder drops frames, whatever the estimate', () => {
+    const next = choosePicture()
+    next({ keptUp: 0.5, target: 2_500_000 })
+    assert.equal(next({ keptUp: 0.6, target: 2_500_000 }), 'maintain-framerate')
+  })
+
+  await it('turns sharp again only after five checks of plenty, kept up with', () => {
+    const next = choosePicture()
+    next({ target: 300_000 })
+    next({ target: 300_000 })
+    for (let check = 0; check < 4; check += 1) {
+      assert.equal(next({ keptUp: 1, target: 2_400_000 }), 'maintain-framerate')
+    }
+    assert.equal(next({ keptUp: 0.7, target: 2_400_000 }), 'maintain-framerate')
+    for (let check = 0; check < 4; check += 1) {
+      assert.equal(next({ keptUp: 1, target: 2_400_000 }), 'maintain-framerate')
+    }
+    assert.equal(next({ keptUp: 1, target: 2_400_000 }), 'maintain-resolution')
+  })
+
+  await it('stays as it is with nothing to go by', () => {
+    const next = choosePicture()
+    for (let check = 0; check < 10; check += 1) {
+      assert.equal(next({}), 'maintain-resolution')
+    }
   })
 })
