@@ -27,6 +27,9 @@ class FakeContext {
   drawElements() {
     this.drawn += 1
   }
+  drawArraysInstanced() {
+    this.drawn += 1
+  }
 }
 
 interface Scope {
@@ -114,9 +117,36 @@ await describe('the lines that have a thread hand over its picture', async () =>
     context.drawArrays()
     await turn()
     assert.deepEqual(sent, [{ frameOf: canvas }])
-    context.drawArrays()
+    context.drawArraysInstanced()
     await turn()
     assert.equal(sent.length, 2)
+  })
+
+  await it('send no more than three frames the page hasn’t said it took', async () => {
+    const { Context, scope } = startThread(threadPictureScript)
+    const { port, say, sent } = createPort()
+    scope.hear?.({ data: { threadPicturePort: port } })
+    say(true)
+    const context = new Context(new FakeCanvas())
+    for (let frame = 0; frame < 5; frame += 1) {
+      context.drawArrays()
+      await turn()
+    }
+    assert.equal(sent.length, 3)
+    say('took')
+    // Still wanted: what the page says back isn't a change of mind
+    context.drawArrays()
+    await turn()
+    assert.equal(sent.length, 4)
+    context.drawArrays()
+    await turn()
+    assert.equal(sent.length, 4)
+    // Asked again, as the page does for a new friend, the frames still owed are given up on
+    say(false)
+    say(true)
+    context.drawArrays()
+    await turn()
+    assert.equal(sent.length, 5)
   })
 
   await it('leave out drawing that isn’t to the canvas itself, or is to a canvas that isn’t a thread’s', async () => {
@@ -224,14 +254,17 @@ await describe('the page’s side of a thread’s picture', async () => {
     const frame = new FakeBitmap()
     channels[1].port1.listener?.({ data: frame })
     assert.deepEqual(frames, [frame])
+    // Told it was taken, for the thread to take the next
+    assert.deepEqual(channels[1].port1.heard, ['started', true, 'took'])
     stop()
     assert.deepEqual(channels[0].port1.heard, ['started', true, false])
-    assert.deepEqual(channels[1].port1.heard, ['started', true, false])
-    // A frame that was on its way: closed, with no one to give it to
+    assert.deepEqual(channels[1].port1.heard, ['started', true, 'took', false])
+    // A frame that was on its way: closed, with no one to give it to, and still said to be taken
     const late = new FakeBitmap()
     channels[1].port1.listener?.({ data: late })
     assert.equal(late.closed, true)
     assert.equal(frames.length, 1)
+    assert.deepEqual(channels[1].port1.heard, ['started', true, 'took', false, 'took'])
     running.terminate()
     later.terminate()
   })

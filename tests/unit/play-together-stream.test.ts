@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { getCopySize } from '#@/emulator/picture-copy.ts'
-import { withStartingBitrate } from '#@/emulator/play-together.ts'
+import { withGameSound, withStartingBitrate } from '#@/emulator/play-together.ts'
 
 await describe('the copy of the game’s picture sent to a guest', async () => {
   await it('is the whole canvas while the picture’s place isn’t known', () => {
@@ -82,5 +82,40 @@ await describe('a description marked to send the picture sharp from the start', 
 
   await it('marks once, however often it’s asked', () => {
     assert.equal(withStartingBitrate(withStartingBitrate(answer, 3000), 3000), withStartingBitrate(answer, 3000))
+  })
+})
+
+await describe('a description marked to send the game’s sound in stereo, at a rate for music', async () => {
+  const answer = [
+    'v=0',
+    'm=audio 9 UDP/TLS/RTP/SAVPF 111 63',
+    'a=rtpmap:111 opus/48000/2',
+    'a=fmtp:111 minptime=10;useinbandfec=1',
+    'a=rtpmap:63 red/48000/2',
+    'a=fmtp:63 111/111',
+    'm=video 9 UDP/TLS/RTP/SAVPF 96',
+    'a=rtpmap:96 VP8/90000',
+    'a=fmtp:96 max-fs=12288',
+    '',
+  ].join('\r\n')
+  const marked = withGameSound(answer).split('\r\n')
+
+  await it('marks the Opus sound, as Chrome answers it', () => {
+    assert.ok(marked.includes('a=fmtp:111 minptime=10;useinbandfec=1;stereo=1;sprop-stereo=1;maxaveragebitrate=128000'))
+  })
+
+  await it('leaves other sound formats and the picture alone', () => {
+    assert.ok(marked.includes('a=fmtp:63 111/111'))
+    assert.ok(marked.includes('a=fmtp:96 max-fs=12288'))
+  })
+
+  await it('adds only what’s missing, as Firefox answers with stereo already', () => {
+    const firefox = answer.replace('minptime=10;useinbandfec=1', 'maxplaybackrate=48000;stereo=1;useinbandfec=1')
+    assert.ok(
+      withGameSound(firefox)
+        .split('\r\n')
+        .includes('a=fmtp:111 maxplaybackrate=48000;stereo=1;useinbandfec=1;sprop-stereo=1;maxaveragebitrate=128000'),
+    )
+    assert.equal(withGameSound(withGameSound(answer)), withGameSound(answer))
   })
 })

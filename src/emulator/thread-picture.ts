@@ -10,13 +10,22 @@
 
 /** The name the port is given to a thread by */
 const portKey = 'threadPicturePort'
+/** What the page says back for each frame, taken or not */
+const tookMessage = 'took'
+/**
+ * How many frames the thread has on their way to the page at most. The page's word that it took one reaches the thread
+ * only between the emulator's frames, so waiting for each before the next would skip every other frame or so. A few
+ * keep up with the game; more would only pile up for a page that's busy
+ */
+const mostOwed = 3
 
 /**
  * Put before a threaded emulator's script, which every thread of it starts from. It does nothing on the page; on a
  * thread it waits for the port, and while the page wants the picture (it says `true`; `false` when it no longer does),
  * sends what a 3D canvas of the thread's shows after each turn of the emulator in which it drew to that canvas: taken
  * once the emulator's code has run, before the browser shows the frame and clears it. A frame is skipped while the
- * last is still being taken
+ * last is still being taken, or while the page hasn't yet said it took the others on their way (mostOwed): a page
+ * that's busy is sent fewer frames, not a pile of them to work through
  */
 export const threadPictureScript = `
 if (typeof WorkerGlobalScope != "undefined" && typeof OffscreenCanvas != "undefined") {
@@ -24,25 +33,32 @@ if (typeof WorkerGlobalScope != "undefined" && typeof OffscreenCanvas != "undefi
   let wanted = false;
   let pending = false;
   let taking = false;
+  let owed = 0;
   // The framebuffer each context is drawing to: none is the canvas itself
   const drawnTo = new WeakMap();
   addEventListener("message", ({ data }) => {
     if (data && data.${portKey}) {
       port = data.${portKey};
       port.onmessage = (event) => {
+        if (event.data === "${tookMessage}") {
+          owed = Math.max(0, owed - 1);
+          return;
+        }
         wanted = event.data === true;
+        owed = 0;
       };
     }
   });
   async function take(canvas) {
     pending = false;
-    if (taking || !wanted) {
+    if (taking || !wanted || owed >= ${mostOwed}) {
       return;
     }
     taking = true;
     try {
       const frame = await createImageBitmap(canvas);
       port.postMessage(frame, [frame]);
+      owed += 1;
     } catch {}
     taking = false;
   }
@@ -57,8 +73,11 @@ if (typeof WorkerGlobalScope != "undefined" && typeof OffscreenCanvas != "undefi
       }
       return bindFramebuffer.call(this, target, framebuffer);
     };
-    for (const name of ["drawArrays", "drawElements"]) {
+    for (const name of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced", "drawRangeElements"]) {
       const draw = Context.prototype[name];
+      if (typeof draw != "function") {
+        continue;
+      }
       Context.prototype[name] = function (...args) {
         if (wanted && !pending && !drawnTo.get(this) && this.canvas instanceof OffscreenCanvas) {
           pending = true;
@@ -100,6 +119,7 @@ export function giveThreadsPicturePorts(script: string) {
           } else {
             data.close()
           }
+          port1.postMessage(tookMessage)
         }
       })
       port1.start()
