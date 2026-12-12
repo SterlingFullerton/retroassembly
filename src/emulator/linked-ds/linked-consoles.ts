@@ -111,6 +111,9 @@ export function getHostModuleOptions(kind: LinkedKind) {
 
 // How long a friend being let go has for their console's last save to reach them
 const letGoWithin = 3000
+// How long a console in the game can go without running a frame, as it says every second, before it's left out: a few
+// seconds is a console that's stopped, not one that's slow
+const quietAfter = 4000
 
 // The other consoles are on the page, in view, so the browser keeps them running at full speed, but aren't seen: each is
 // its friend's screen, and shown they'd cover the host's own
@@ -156,6 +159,10 @@ export function startLinkedConsoles({
   const abortController = new AbortController()
   const frameCounts = new Map<number, number>()
   const waits = new Map<number, number>()
+  // When each console in the game was last heard to have run more frames than before: it says how many every second.
+  // And those left out of the game for going quiet, until they run on again (see leaveOutQuiet)
+  const lastHeard = new Map<number, number>()
+  const quiet = new Set<number>()
   const container = makePreviews()
   const frames = new Map<number, ConsoleFrame>()
   // Friends being let go, by console: told when they've been
@@ -206,6 +213,19 @@ export function startLinkedConsoles({
     if (!frame) {
       return
     }
+    // Started again, as a frame that's reloaded is: what it ran before is gone, the friend's connection with it. Its
+    // last port is closed, and it's out of the game until it's back in the way it was first let in
+    if (frame.ports.length > 0) {
+      for (const port of frame.ports) {
+        port.close()
+      }
+      frame.ports = []
+      quiet.delete(id)
+      if (!upfront) {
+        hub.leave(id)
+        frame.guest?.onGuest(false)
+      }
+    }
     const channel = new MessageChannel()
     frame.ports.push(channel.port1)
     channel.port1.addEventListener('message', ({ data }: MessageEvent<{ bytes: Uint8Array; to: number }>) => {
@@ -246,6 +266,8 @@ export function startLinkedConsoles({
     starting.get(id)?.reject(new Error(`Console ${id + 1} was shut down`))
     starting.delete(id)
     hub.leave(id)
+    quiet.delete(id)
+    lastHeard.delete(id)
     for (const port of frame.ports) {
       port.close()
     }
@@ -308,8 +330,18 @@ export function startLinkedConsoles({
           stopConsole(id)
           break
         case 'console-frame:frames':
+          // Only frames run count: an emulator that's crashed in a frame that hasn't says the same number every time
+          if (data.frames === frameCounts.get(id)) {
+            break
+          }
           frameCounts.set(id, data.frames)
           waits.set(id, data.waitMs)
+          lastHeard.set(id, performance.now())
+          // Back from going quiet: let into the game again
+          if (quiet.delete(id) && frame.deliver) {
+            console.warn(`Linked console ${id + 1} is answering again`)
+            hub.join(id, frame.deliver)
+          }
           break
         case 'console-frame:guest-closed':
           lettingGo.get(id)?.()
@@ -348,6 +380,7 @@ export function startLinkedConsoles({
   const watch = setInterval(() => {
     frameCounts.set(hostId, hostLink.frames())
     waits.set(hostId, hostLink.waitMs())
+    leaveOutQuiet()
     const status = host.getStatus()
     if (status === hostStatus) {
       return
@@ -361,6 +394,32 @@ export function startLinkedConsoles({
       }
     }
   }, 200)
+
+  /**
+   * Leaves out of the game a console that's stopped running frames, or saying it has, as one whose emulator or frame
+   * has crashed or hung: the host's emulator would otherwise wait for its packets every frame, and every console with it. Not
+   * while the page is hidden, which slows the frames' timers, nor while the game's paused
+   */
+  function leaveOutQuiet() {
+    const now = performance.now()
+    if (document.visibilityState !== 'visible' || host.getStatus() !== 'running') {
+      lastHeard.clear()
+      return
+    }
+    for (const id of hub.ids()) {
+      const heard = lastHeard.get(id)
+      if (id === hostId || quiet.has(id)) {
+        continue
+      }
+      if (heard === undefined) {
+        lastHeard.set(id, now)
+      } else if (now - heard > quietAfter) {
+        console.warn(`Linked console ${id + 1} stopped answering: left out of the game until it does`)
+        quiet.add(id)
+        hub.leave(id)
+      }
+    }
+  }
 
   function letGo(id: number) {
     if (!frames.get(id)?.guest) {

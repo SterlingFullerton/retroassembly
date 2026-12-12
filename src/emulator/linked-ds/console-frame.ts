@@ -182,6 +182,20 @@ async function start(message: StartMessage, port: MessagePort) {
  * new game before the last one is shut down, as it lets go of the last one's controller
  */
 async function restartWith(save: Uint8Array) {
+  // One at a time: two at once would both start from the same last game, and only it would be shut down
+  const before = restarts
+  const { promise, resolve: done } = Promise.withResolvers<undefined>()
+  restarts = promise
+  try {
+    await before
+    await restartNow(save)
+  } finally {
+    done(undefined)
+  }
+}
+let restarts: Promise<undefined> = Promise.resolve(undefined)
+
+async function restartNow(save: Uint8Array) {
   const last = nostalgist
   if (!last) {
     return
@@ -248,12 +262,19 @@ function hearSave(message: SaveMessage) {
   }
 }
 
+// Counts the friends hosted: what's still to be done for one who's gone is left undone
+let guestTurn = 0
+
 async function guestArrived() {
+  const turn = guestTurn
   waiting = false
   const timeout = new Promise<undefined>((resolve) => {
     setTimeout(resolve, startSaveWithin)
   })
   const told = await Promise.race([startSave, timeout])
+  if (turn !== guestTurn) {
+    return
+  }
   keep = Boolean(told?.keep)
   sentSave = told?.content
   if (told?.content) {
@@ -261,6 +282,9 @@ async function guestArrived() {
       await restartWith(told.content)
     } catch (error) {
       reply({ message: String(error), type: 'console-frame:failed' })
+      return
+    }
+    if (turn !== guestTurn) {
       return
     }
   }
@@ -341,6 +365,7 @@ function touchScreen({ down, x, y }: { down: boolean; x: number; y: number }) {
 }
 
 function closeGuest() {
+  guestTurn += 1
   // A stylus held as the friend left is lifted
   if (stylusDown) {
     touchScreen({ down: false, x: 0.5, y: 0.75 })

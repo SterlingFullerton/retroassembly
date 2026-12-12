@@ -331,6 +331,8 @@ const pictureBitrate = 6_000_000
 // which showed a guest a blurred picture for its first 15 seconds. The guest is on the same network, or a VPN, where
 // this is little; if it's too much the browser comes down from it within a second or two
 const startingBitrate = 3000
+// What the game's sound is sent at, at most, in bits a second: enough for stereo music to come through clean
+const soundBitrate = 128_000
 
 const pictureFormats = /^(?:av1|h264|vp8|vp9)$/iu
 
@@ -376,6 +378,44 @@ export function withStartingBitrate(sdp: string, kilobits: number) {
     }
   }
   return result.join('\r\n')
+}
+
+// What the game's sound is sent at: in stereo, as a game plays it, and at a rate for music rather than speech
+const soundParameters = ['stereo=1', 'sprop-stereo=1', `maxaveragebitrate=${soundBitrate}`]
+
+/**
+ * A description with its Opus sound marked to be sent as a game's sound (soundParameters). The browser that answers
+ * doesn't ask for stereo unless told to (Chrome doesn't), and its sender then sends mono at a rate meant for a voice,
+ * about 32 kilobits a second: the music and effects come out flat and smeared. It goes on the guest's answer before the
+ * host takes it, as the host is the one sending
+ */
+export function withGameSound(sdp: string) {
+  const lines = sdp.split('\r\n')
+  const opus = new Set<string>()
+  let audio = false
+  for (const line of lines) {
+    if (line.startsWith('m=')) {
+      audio = line.startsWith('m=audio')
+    }
+    const format = /^a=rtpmap:(?<type>\d+) opus\//iu.exec(line)?.groups
+    if (audio && format) {
+      opus.add(format.type)
+    }
+  }
+  audio = false
+  return lines
+    .map((line) => {
+      if (line.startsWith('m=')) {
+        audio = line.startsWith('m=audio')
+      }
+      const parameters = /^a=fmtp:(?<type>\d+) /u.exec(line)?.groups
+      if (!audio || !parameters || !opus.has(parameters.type)) {
+        return line
+      }
+      const missing = soundParameters.filter((parameter) => !line.includes(`${parameter.split('=')[0]}=`))
+      return missing.length > 0 ? `${line};${missing.join(';')}` : line
+    })
+    .join('\r\n')
 }
 
 /**
@@ -562,7 +602,8 @@ export function hostGame(options: HostOptions) {
       clearInterval(checkCopy)
       return
     }
-    if (emulator.getStatus() === 'running') {
+    // Nor does time hidden: a hidden page isn't drawn, as when the host switches tabs to send the invite
+    if (emulator.getStatus() === 'running' && document.visibilityState === 'visible') {
       runningFor += checkEvery
     }
     if (runningFor >= copyWithin) {
@@ -574,7 +615,8 @@ export function hostGame(options: HostOptions) {
     if (whole || connection.connectionState !== 'connected') {
       return
     }
-    whole = canvas.captureStream(60)
+    // A frame each time the canvas changes: at a rate, Firefox sends fewer than it's told to (see copyPictures)
+    whole = canvas.captureStream()
     const [track] = whole.getVideoTracks()
     if (track) {
       track.contentHint = 'motion'
@@ -618,7 +660,10 @@ export function hostGame(options: HostOptions) {
   return {
     async accept(answer: string) {
       const { sdp, type } = parseDescription(answer, 'answer')
-      await connection.setRemoteDescription({ sdp: withStartingBitrate(sdp ?? '', startingBitrate), type })
+      await connection.setRemoteDescription({
+        sdp: withGameSound(withStartingBitrate(sdp ?? '', startingBitrate)),
+        type,
+      })
     },
     close() {
       ended = true

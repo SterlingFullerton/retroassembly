@@ -80,7 +80,9 @@ function copyPictures(
       old.stop()
     }
   }
-  const sent = exact ? stream : copy.captureStream(60)
+  // Otherwise a frame each time the copy changes, which is each copy. Not at a rate: Firefox, which can't be asked,
+  // sends fewer than it's told to (about 40 a second for 60), and as many as there are changes when told none
+  const sent = exact ? stream : copy.captureStream()
 
   let area: PictureArea | undefined
   let copies = 0
