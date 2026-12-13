@@ -598,16 +598,20 @@ export function choosePicture() {
 
 /**
  * Has the picture sent no larger than a guest needs, keeping what `kept` says as the network falls short. `height` is
- * the height of the game's picture in what's sent, in pixels: the black around it doesn't count towards how sharp it is
+ * the height of the game's picture in what's sent, in pixels: the black around it doesn't count towards how sharp it is.
+ * And sent at no more than `cap`, in bits a second, where there's one (see shareUpload)
  */
-async function tunePicture(sender: RTCRtpSender, height: number, kept: PictureKept) {
+async function tunePicture(
+  sender: RTCRtpSender,
+  { cap, height, kept }: { cap?: number; height: number; kept: PictureKept },
+) {
   const parameters = sender.getParameters()
   if (parameters.encodings.length === 0) {
     return
   }
   parameters.degradationPreference = kept === 'smaller' ? 'maintain-framerate' : kept
   for (const encoding of parameters.encodings) {
-    encoding.maxBitrate = pictureBitrate
+    encoding.maxBitrate = Math.min(pictureBitrate, cap ?? pictureBitrate)
     encoding.scaleResolutionDownBy = Math.max(1, height / tallestPicture) * (kept === 'smaller' ? 2 : 1)
   }
   try {
@@ -633,6 +637,11 @@ export interface HostOptions {
   closedPlaces?: () => ReadonlySet<number>
   /** Told when the guest asks for the game to be paused or resumed, from their menu */
   onAsk?: (ask: 'pause' | 'resume') => void
+  /**
+   * Told once a second what the browser estimates it can send the guest's picture at, in bits a second, while it's sent:
+   * for the host's upload to be shared between guests (see shareUpload and limitSending)
+   */
+  onSending?: (target: number | undefined) => void
   /** Told where the guest's stylus is on the picture, where they send one: a DS console that's theirs alone */
   onStylus?: (stylus: Stylus) => void
   /**
@@ -666,7 +675,17 @@ export interface HostOptions {
  * the guest's controller away
  */
 export function hostGame(options: HostOptions) {
-  const { iceServers = [], offThread = false, onAsk, onGuest, onStylus, places, playerShown, reachableAt } = options
+  const {
+    iceServers = [],
+    offThread = false,
+    onAsk,
+    onGuest,
+    onSending,
+    onStylus,
+    places,
+    playerShown,
+    reachableAt,
+  } = options
   // The game's emulator and canvas: another pair after the game restarts where it is (see rebind)
   let { canvas, emulator } = options
   const connection = new RTCPeerConnection({ iceServers })
@@ -811,8 +830,10 @@ export function hostGame(options: HostOptions) {
     // The copy is already no taller than it needs to be. The whole canvas is sized by the picture in it, so a small
     // picture on a large canvas is still sent sharp
     const height = whole && area ? area.height * canvas.height : 0
-    await Promise.all(senders.map((sender) => tunePicture(sender, height, pictureKept)))
+    await Promise.all(senders.map((sender) => tunePicture(sender, { cap: sendingCap, height, kept: pictureKept })))
   }
+  // What the picture's sent at most, while the host's upload is shared out between guests (see limitSending)
+  let sendingCap: number | undefined
   let pictureKept: PictureKept = 'maintain-resolution'
   let nextPicture = choosePicture()
   let encodedBefore: number | undefined
@@ -845,6 +866,7 @@ export function hostGame(options: HostOptions) {
         : undefined
     encodedBefore = encoded
     copiedBefore = copied ?? 0
+    onSending?.(target)
     const kept = nextPicture({ keptUp, target })
     if (kept !== pictureKept) {
       pictureKept = kept
@@ -1095,6 +1117,19 @@ export function hostGame(options: HostOptions) {
       }
     },
     connection,
+    /**
+     * Has the guest's picture sent at no more than `cap`, in bits a second, or at what the network carries with none:
+     * the host's upload shared out between guests (see shareUpload)
+     */
+    async limitSending(cap: number | undefined) {
+      if (cap === sendingCap) {
+        return
+      }
+      sendingCap = cap
+      if (!ended && connection.connectionState === 'connected') {
+        await tune()
+      }
+    },
     async offer() {
       await connection.setLocalDescription(await connection.createOffer())
       return describe(connection, reachableAt)

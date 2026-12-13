@@ -12,6 +12,7 @@ import {
   type WaysIn,
 } from './play-together-signal.ts'
 import { hostGame, type HostOptions, type SharedPause } from './play-together.ts'
+import { shareUpload } from './upload-share.ts'
 
 // The game this device is sharing, if it is: one at a time, from the moment the host shares it until they stop
 // or leave the game. It outlives the pause menu that started it, so it's kept here and not in the menu.
@@ -54,16 +55,17 @@ export interface ShareOptions {
 }
 
 /** The host's side of one guest's connection. One made elsewhere (see hostGuest) has no connection here to read */
-type Host = Pick<ReturnType<typeof hostGame>, 'accept' | 'offer' | 'rebind' | 'setPlayer' | 'tellPause'> & {
-  /**
-   * Ends the guest's connection. One whose seat isn't free at once says when it is: a linked game's console is shut
-   * down only after its friend has been sent its last save
-   */
-  close: () => Promise<void> | void
-  connection?: RTCPeerConnection
-  /** The seat kept for its guest from the moment they're invited, where there is one: a linked game's console */
-  seat?: number
-}
+type Host = Pick<ReturnType<typeof hostGame>, 'accept' | 'offer' | 'rebind' | 'setPlayer' | 'tellPause'> &
+  Partial<Pick<ReturnType<typeof hostGame>, 'limitSending'>> & {
+    /**
+     * Ends the guest's connection. One whose seat isn't free at once says when it is: a linked game's console is shut
+     * down only after its friend has been sent its last save
+     */
+    close: () => Promise<void> | void
+    connection?: RTCPeerConnection
+    /** The seat kept for its guest from the moment they're invited, where there is one: a linked game's console */
+    seat?: number
+  }
 
 /** What sharing is made of, given apart so it can be tried without a network or an emulator */
 export interface SharingParts {
@@ -181,6 +183,37 @@ export function createSharing(parts: SharingParts) {
     let inviting = false
     // The token each guest makes a lost connection again by, where there's one (see SharingParts.restart)
     const restartTokens = new Map<Host, string>()
+    // What each joined guest's picture can be sent at, as their connection last said, and when; shared out between them
+    // once a second while there are two or more, when one's starved of the host's upload by another's (see shareUpload)
+    const sending = new Map<Host, { at: number; target: number }>()
+    const nextShare = shareUpload<Host>()
+    let shareSending: ReturnType<typeof setInterval> | undefined
+    function shareOut() {
+      const now = performance.now()
+      const targets = new Map(
+        joined.flatMap(({ host }) => {
+          const said = sending.get(host)
+          return said && now - said.at < 3000 ? [[host, said.target] as const] : []
+        }),
+      )
+      const caps = nextShare(targets)
+      for (const { host } of joined) {
+        // oxlint-disable-next-line typescript/no-floating-promises -- the browser sends it its own way if it won't take it
+        host.limitSending?.(caps.get(host))
+      }
+    }
+    function watchSending() {
+      if (stopped || joined.length < 2) {
+        clearInterval(shareSending)
+        shareSending = undefined
+        for (const { host } of joined) {
+          // oxlint-disable-next-line typescript/no-floating-promises -- the browser sends it its own way if it won't take it
+          host.limitSending?.(undefined)
+        }
+      } else {
+        shareSending ??= setInterval(shareOut, 1000)
+      }
+    }
     function forgetRestart(host: Host) {
       const token = restartTokens.get(host)
       restartTokens.delete(host)
@@ -192,6 +225,7 @@ export function createSharing(parts: SharingParts) {
 
     stop = () => {
       stopped = true
+      watchSending()
       // The host plays as the first player again, as everyone does alone
       if (hostPlayer !== 1) {
         seatHost(emulator, 0)
@@ -212,6 +246,7 @@ export function createSharing(parts: SharingParts) {
       }
     }
     function show() {
+      watchSending()
       if (stopped) {
         return
       }
@@ -237,6 +272,7 @@ export function createSharing(parts: SharingParts) {
         freeing = Promise.allSettled([freeing, closed])
       }
       hosts.delete(host)
+      sending.delete(host)
     }
     // The invitation is spent: answered and joined, or answered by a device that never reached this one, or lost
     function unlist() {
@@ -440,6 +476,11 @@ export function createSharing(parts: SharingParts) {
             }
             // oxlint-disable-next-line typescript/no-floating-promises -- it answers for its own failures
             inviteAnother()
+          },
+          onSending(target) {
+            if (target !== undefined) {
+              sending.set(host, { at: performance.now(), target })
+            }
           },
           places: room,
           reachableAt: waysIn.address,

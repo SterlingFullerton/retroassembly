@@ -29,6 +29,8 @@ interface GuestListener {
   onOffer: (offer: string) => void
   /** Hands the friend a new offer, as their connection was lost, and gives back their answer, if one comes */
   onRestart?: (offer: string) => Promise<string | null | undefined>
+  /** What the console's browser estimates it can send the friend's picture at, once a second */
+  onSending?: (target: number | undefined) => void
   /** Whether the friend, not heard from for a while, is still there; nothing if it can't be told */
   onStillThere?: () => Promise<boolean | undefined>
 }
@@ -366,6 +368,9 @@ export function startLinkedConsoles({
           // oxlint-disable-next-line typescript/no-floating-promises -- it answers for its own failures
           passRestart(frame, data.offer, (answer) => post(id, { answer, type: 'console-frame:restart-answer' }))
           break
+        case 'console-frame:sending':
+          frame.guest?.onSending?.(data.target)
+          break
         case 'console-frame:still-there':
           // oxlint-disable-next-line typescript/no-floating-promises -- it answers for its own failures
           passStillThere(frame, (there) => post(id, { there, type: 'console-frame:still-there-answer' }))
@@ -596,6 +601,10 @@ export function hostLinkedGuest(options: HostOptions) {
       closed = true
       return letGoAndStop(linked, id)
     },
+    limitSending(cap: number | undefined) {
+      linked.post(id, { cap, type: 'console-frame:limit-sending' })
+      return Promise.resolve()
+    },
     async offer() {
       await started
       return await new Promise<string>((resolve) => {
@@ -604,6 +613,7 @@ export function hostLinkedGuest(options: HostOptions) {
           onGuest: (connected) => options.onGuest?.(connected, connected ? id + 1 : undefined),
           onOffer: resolve,
           onRestart: options.restart,
+          onSending: options.onSending,
           onStillThere: options.stillThere,
         })
         linked.post(id, {

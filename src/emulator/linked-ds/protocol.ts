@@ -19,6 +19,8 @@ export type ConsoleFrameMessage =
   | { answer?: string | null; type: 'console-frame:restart-answer' }
   /** Whether the friend's still there, as asked (see console-frame:still-there); nothing if it can't be told */
   | { there?: boolean; type: 'console-frame:still-there-answer' }
+  /** What the friend's picture is sent at most, in bits a second, or none (see HostOptions.onSending) */
+  | { cap?: number; type: 'console-frame:limit-sending' }
   /** Whether the shared game is paused, for the friend playing this console */
   | { pause: SharedPause; type: 'console-frame:shared-pause' }
   | { script: string; type: 'console-frame:load' }
@@ -54,6 +56,8 @@ export type FrameReply =
   | { offer: string; type: 'console-frame:offer' }
   /** A new offer for the friend, whose connection was lost, to make it again (see console-frame:restart-answer) */
   | { offer: string; type: 'console-frame:restart-offer' }
+  /** What the browser estimates it can send the friend's picture at, in bits a second (see HostOptions.onSending) */
+  | { target?: number; type: 'console-frame:sending' }
   /** Asks whether the friend, not heard from for a while, is still there (see HostOptions.stillThere) */
   | { type: 'console-frame:still-there' }
   | { message: string; type: 'console-frame:failed' }
