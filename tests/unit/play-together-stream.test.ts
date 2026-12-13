@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { getCopySize } from '#@/emulator/picture-copy.ts'
-import { withGameSound, withStartingBitrate } from '#@/emulator/play-together.ts'
+import { createFrameAllowance, getCopySize } from '#@/emulator/picture-copy.ts'
+import { choosePicture, withGameSound, withStartingBitrate } from '#@/emulator/play-together.ts'
 
 await describe('the copy of the game’s picture sent to a guest', async () => {
   await it('is the whole canvas while the picture’s place isn’t known', () => {
-    assert.deepEqual(getCopySize(undefined, { height: 480, width: 640 }, 720), {
+    assert.deepEqual(getCopySize(undefined, { height: 480, width: 640 }, { tallest: 720 }), {
+      blocky: false,
       height: 480,
       sourceHeight: 480,
       sourceLeft: 0,
@@ -20,7 +21,7 @@ await describe('the copy of the game’s picture sent to a guest', async () => {
     const size = getCopySize(
       { aspect: 1080 / 1013, height: 1013 / 2144, left: 0, top: 0.05, width: 1 },
       { height: 2144, width: 1080 },
-      720,
+      { tallest: 720 },
     )
     assert.equal(size.sourceTop, 107)
     assert.equal(size.sourceWidth, 1080)
@@ -29,20 +30,33 @@ await describe('the copy of the game’s picture sent to a guest', async () => {
     assert.equal(size.width, 768)
   })
 
-  await it('is no larger than the picture when it’s small', () => {
+  await it('is no larger than the picture when it’s small, with no shortest', () => {
     const size = getCopySize(
       { aspect: 4 / 3, height: 0.5, left: 0.25, top: 0.25, width: 0.5 },
       { height: 480, width: 640 },
-      720,
+      { tallest: 720 },
     )
     assert.deepEqual([size.sourceLeft, size.sourceTop, size.width, size.height], [160, 120, 320, 240])
+    assert.equal(size.blocky, false)
+  })
+
+  await it('is a small picture made a whole number of times larger, blocky, up to the shortest', () => {
+    // A linked DS console's canvas, the picture all of it
+    const console = getCopySize(undefined, { height: 384, width: 256 }, { shortest: 480, tallest: 720 })
+    assert.deepEqual([console.width, console.height, console.blocky], [512, 768, true])
+    // A Game Boy's 160 by 144, four times over
+    const gameBoy = getCopySize(undefined, { height: 144, width: 160 }, { shortest: 480, tallest: 720 })
+    assert.deepEqual([gameBoy.width, gameBoy.height, gameBoy.blocky], [640, 576, true])
+    // One already tall enough is left as it is
+    const tall = getCopySize(undefined, { height: 600, width: 800 }, { shortest: 480, tallest: 720 })
+    assert.deepEqual([tall.width, tall.height, tall.blocky], [800, 600, false])
   })
 
   await it('is an even number of pixels each way', () => {
     const size = getCopySize(
       { aspect: 1, height: 0.5, left: 0, top: 0, width: 0.5 },
       { height: 3001, width: 1001 },
-      720,
+      { tallest: 720 },
     )
     assert.equal(size.width % 2, 0)
     assert.equal(size.height % 2, 0)
@@ -117,5 +131,70 @@ await describe('a description marked to send the game’s sound in stereo, at a 
         .includes('a=fmtp:111 maxplaybackrate=48000;stereo=1;useinbandfec=1;sprop-stereo=1;maxaveragebitrate=128000'),
     )
     assert.equal(withGameSound(withGameSound(answer)), withGameSound(answer))
+  })
+})
+
+function sentIn(allowed: (time: number) => boolean, times: number[]) {
+  return times.filter((time) => allowed(time)).length
+}
+
+await describe('how many frames a friend is sent', async () => {
+  await it('sends every frame of a game at 60 a second, even when they come two at once', () => {
+    const allowed = createFrameAllowance(0)
+    const even = Array.from({ length: 600 }, (_, frame) => (frame * 1000) / 60)
+    assert.equal(sentIn(allowed, even), 600)
+    const paired = Array.from({ length: 600 }, (_, frame) => 10_000 + Math.floor(frame / 2) * (2000 / 60))
+    assert.equal(sentIn(allowed, paired), 600)
+  })
+
+  await it('sends no more than about 62 a second of a paused emulator drawing 480', () => {
+    const allowed = createFrameAllowance(0)
+    const flood = Array.from({ length: 4800 }, (_, frame) => (frame * 1000) / 480)
+    const sent = sentIn(allowed, flood)
+    assert.ok(sent >= 615 && sent <= 625, `${sent} in 10 seconds`)
+  })
+})
+
+await describe('what the picture keeps as the network falls short', async () => {
+  await it('stays sharp while the browser can send plenty and keeps up', () => {
+    const next = choosePicture()
+    for (let check = 0; check < 20; check += 1) {
+      assert.equal(next({ keptUp: 1, target: 2_500_000 }), 'maintain-resolution')
+    }
+  })
+
+  await it('turns smooth after two checks running short of bitrate, not one', () => {
+    const next = choosePicture()
+    assert.equal(next({ target: 400_000 }), 'maintain-resolution')
+    assert.equal(next({ target: 2_500_000 }), 'maintain-resolution')
+    assert.equal(next({ target: 400_000 }), 'maintain-resolution')
+    assert.equal(next({ target: 400_000 }), 'maintain-framerate')
+  })
+
+  await it('turns smooth when the encoder drops frames, whatever the estimate', () => {
+    const next = choosePicture()
+    next({ keptUp: 0.5, target: 2_500_000 })
+    assert.equal(next({ keptUp: 0.6, target: 2_500_000 }), 'maintain-framerate')
+  })
+
+  await it('turns sharp again only after five checks of plenty, kept up with', () => {
+    const next = choosePicture()
+    next({ target: 300_000 })
+    next({ target: 300_000 })
+    for (let check = 0; check < 4; check += 1) {
+      assert.equal(next({ keptUp: 1, target: 2_400_000 }), 'maintain-framerate')
+    }
+    assert.equal(next({ keptUp: 0.7, target: 2_400_000 }), 'maintain-framerate')
+    for (let check = 0; check < 4; check += 1) {
+      assert.equal(next({ keptUp: 1, target: 2_400_000 }), 'maintain-framerate')
+    }
+    assert.equal(next({ keptUp: 1, target: 2_400_000 }), 'maintain-resolution')
+  })
+
+  await it('stays as it is with nothing to go by', () => {
+    const next = choosePicture()
+    for (let check = 0; check < 10; check += 1) {
+      assert.equal(next({}), 'maintain-resolution')
+    }
   })
 })

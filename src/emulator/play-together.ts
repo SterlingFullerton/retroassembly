@@ -355,6 +355,8 @@ function parseDescription(text: string, type: 'answer' | 'offer'): RTCSessionDes
 // The tallest picture sent. Games are drawn far larger than they are, to fill the screen; sending that would cost the
 // host's time and the network's for nothing a guest would see
 const tallestPicture = 720
+// The shortest picture sent: one shorter is sent a whole number of times larger (see getCopySize)
+const shortestPicture = 480
 const pictureBitrate = 6_000_000
 // What the picture is sent at from the start, in kilobits a second. Left to itself a browser starts low and works up,
 // which showed a guest a blurred picture for its first 15 seconds. The guest is on the same network, or a VPN, where
@@ -374,6 +376,15 @@ const quietFor = 5000
 // How often the host looks at whether its guest is asking for parts of frames again, in ms; how many times running
 // they must have before a whole frame's sent; and the shortest time between whole frames sent that way
 const resendsCheckEvery = 250
+// How the picture is kept as the network falls short (see choosePicture): its sharpness while the browser's estimate of
+// what it can send stays at shortOfBitrate or more, and the encoder keeps up, else its smoothness. In bits a second,
+// counts of the checks a second apart, and the share of the frames copied that the encoder has to keep up with
+const pictureCheckEvery = 1000
+const shortOfBitrate = 1_200_000
+const plentyOfBitrate = 2_000_000
+const shortFor = 2
+const plentyFor = 5
+const keptUpAt = 0.85
 const resendsInARow = 2
 const wholeFrameEvery = 3000
 // A guest unheard from for this long has had a gap, as from a dropout, and is sent a whole frame if they go on asking
@@ -468,15 +479,66 @@ export function withGameSound(sdp: string) {
 }
 
 /**
- * Has the picture sent smoothly before sharply, and no larger than a guest needs. `height` is the height of the game's
- * picture in what's sent, in pixels: the black around it doesn't count towards how sharp it is
+ * Has the sound sent with each packet carrying the one before it too, where the browser can (Chrome; Firefox can't),
+ * so a packet lost on the way is made up from the next. The game's sound is music, which Opus codes in a way its own
+ * mending of lost packets doesn't cover: with 5 in 100 packets lost, nearly as much of the sound was filled in by
+ * guesswork, heard as crackling. It costs as much again of what the sound takes, which is little beside the picture
  */
-async function tunePicture(sender: RTCRtpSender, height: number) {
+function preferRedundantSound(connection: RTCPeerConnection, sender: RTCRtpSender) {
+  const codecs = globalThis.RTCRtpSender?.getCapabilities?.('audio')?.codecs ?? []
+  const redundant = codecs.filter((codec) => codec.mimeType.toLowerCase() === 'audio/red')
+  const transceiver = connection.getTransceivers().find((each) => each.sender === sender)
+  if (redundant.length === 0 || !transceiver?.setCodecPreferences) {
+    return
+  }
+  try {
+    transceiver.setCodecPreferences([
+      ...redundant,
+      ...codecs.filter((codec) => codec.mimeType.toLowerCase() !== 'audio/red'),
+    ])
+  } catch {
+    // Sent as Opus alone, as it is anyway to a browser without it
+  }
+}
+
+/** What the browser gives up first when the network can't carry the picture: its sharpness, or its smoothness */
+export type PictureKept = 'maintain-framerate' | 'maintain-resolution'
+
+/**
+ * Says, once a second, what the picture keeps as the network falls short. It starts kept sharp: told to keep it smooth,
+ * Firefox starts at a quarter of its size and takes 20 seconds or more to get to the whole of it, even with the network
+ * to spare. Its sending is smooth instead once the browser's estimate of what it can send (`target`) is under
+ * shortOfBitrate, or the encoder doesn't keep up with the frames it's given, two checks running: kept sharp on a
+ * network that can't carry it, the picture is blocks, or comes a few frames a second. Sharp again after plentyFor
+ * checks with plentyOfBitrate or more, and the encoder keeping up
+ */
+export function choosePicture() {
+  let kept: PictureKept = 'maintain-resolution'
+  let short = 0
+  let plenty = 0
+  return ({ keptUp, target }: { keptUp?: number; target?: number }) => {
+    const behind = keptUp !== undefined && keptUp < keptUpAt
+    short = behind || (target !== undefined && target < shortOfBitrate) ? short + 1 : 0
+    plenty = !behind && target !== undefined && target >= plentyOfBitrate ? plenty + 1 : 0
+    if (kept === 'maintain-resolution' && short >= shortFor) {
+      kept = 'maintain-framerate'
+    } else if (kept === 'maintain-framerate' && plenty >= plentyFor) {
+      kept = 'maintain-resolution'
+    }
+    return kept
+  }
+}
+
+/**
+ * Has the picture sent no larger than a guest needs, keeping what `kept` says as the network falls short. `height` is
+ * the height of the game's picture in what's sent, in pixels: the black around it doesn't count towards how sharp it is
+ */
+async function tunePicture(sender: RTCRtpSender, height: number, kept: PictureKept) {
   const parameters = sender.getParameters()
   if (parameters.encodings.length === 0) {
     return
   }
-  parameters.degradationPreference = 'maintain-framerate'
+  parameters.degradationPreference = kept
   for (const encoding of parameters.encodings) {
     encoding.maxBitrate = pictureBitrate
     encoding.scaleResolutionDownBy = Math.max(1, height / tallestPicture)
@@ -544,7 +606,8 @@ export function hostGame(options: HostOptions) {
   // The picture alone, copied off the canvas. Should the emulator draw where that can't be seen, the whole canvas is
   // sent instead, with where the picture is in it
   function takePicture() {
-    return offThread ? copyThreadPicture(canvas, tallestPicture) : copyGamePicture(canvas, tallestPicture)
+    const sizes = { shortest: shortestPicture, tallest: tallestPicture }
+    return offThread ? copyThreadPicture(canvas, sizes) : copyGamePicture(canvas, sizes)
   }
   let copy = takePicture()
   let whole: MediaStream | undefined
@@ -562,6 +625,7 @@ export function hostGame(options: HostOptions) {
   const soundStream = new MediaStream()
   for (const track of sound?.stream.getAudioTracks() ?? []) {
     soundSender = connection.addTrack(track, soundStream)
+    preferRedundantSound(connection, soundSender)
   }
 
   const gamepad = createGuestGamepad()
@@ -680,7 +744,45 @@ export function hostGame(options: HostOptions) {
     // The copy is already no taller than it needs to be. The whole canvas is sized by the picture in it, so a small
     // picture on a large canvas is still sent sharp
     const height = whole && area ? area.height * canvas.height : 0
-    await Promise.all(senders.map((sender) => tunePicture(sender, height)))
+    await Promise.all(senders.map((sender) => tunePicture(sender, height, pictureKept)))
+  }
+  let pictureKept: PictureKept = 'maintain-resolution'
+  let nextPicture = choosePicture()
+  let encodedBefore: number | undefined
+  let copiedBefore = 0
+  let watchPicture: ReturnType<typeof setInterval> | undefined
+  /** Keeps the picture sharp while the network carries it, and smooth when it doesn't (see choosePicture) */
+  async function checkPicture() {
+    let target: number | undefined
+    let encoded: number | undefined
+    try {
+      const reports = await connection.getStats()
+      for (const report of reports.values() as IterableIterator<Record<string, unknown>>) {
+        if (report.type === 'outbound-rtp' && report.kind === 'video') {
+          if (typeof report.targetBitrate === 'number') {
+            target = Math.max(target ?? 0, report.targetBitrate)
+          }
+          if (typeof report.framesEncoded === 'number') {
+            encoded = (encoded ?? 0) + report.framesEncoded
+          }
+        }
+      }
+    } catch {
+      return
+    }
+    // Against what was copied for it: the whole canvas, sent as it changes, isn't counted
+    const copied = whole ? undefined : copy.copies
+    const keptUp =
+      copied !== undefined && encoded !== undefined && encodedBefore !== undefined && copied - copiedBefore >= 10
+        ? (encoded - encodedBefore) / (copied - copiedBefore)
+        : undefined
+    encodedBefore = encoded
+    copiedBefore = copied ?? 0
+    const kept = nextPicture({ keptUp, target })
+    if (kept !== pictureKept) {
+      pictureKept = kept
+      await tune()
+    }
   }
   async function pictureFound(found: PictureArea) {
     area = found
@@ -878,6 +980,12 @@ export function hostGame(options: HostOptions) {
       clearInterval(watchResend)
       // oxlint-disable-next-line typescript/no-misused-promises -- it answers for its own failures
       watchResend = setInterval(watchResends, resendsCheckEvery)
+      clearInterval(watchPicture)
+      nextPicture = choosePicture()
+      pictureKept = 'maintain-resolution'
+      encodedBefore = undefined
+      // oxlint-disable-next-line typescript/no-misused-promises -- it answers for its own failures
+      watchPicture = setInterval(checkPicture, pictureCheckEvery)
       await tune()
     } else if (joined && (state === 'disconnected' || state === 'failed')) {
       // A guest whose network changes is out of reach for a moment and usually back within seconds, so the game goes
@@ -905,6 +1013,7 @@ export function hostGame(options: HostOptions) {
       clearInterval(checkCopy)
       clearInterval(watchPad)
       clearInterval(watchResend)
+      clearInterval(watchPicture)
       detachGamepad?.()
       detachGamepad = undefined
       stopWatchingPicture()

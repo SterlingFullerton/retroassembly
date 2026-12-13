@@ -12,6 +12,8 @@ import { watchThreadPicture } from './thread-picture.ts'
 
 /** Where the copy is taken from, in the canvas's pixels, and the size it's made */
 export interface CopySize {
+  /** Made a whole number of times larger, each pixel a square block, rather than smoothed */
+  blocky: boolean
   height: number
   sourceHeight: number
   sourceLeft: number
@@ -26,21 +28,26 @@ function even(value: number) {
 }
 
 /**
- * The part of `canvas` to copy, the picture in `area` or all of it while that isn't
- * known, and the size to copy it at: as it is, or `tallest` lines high when it's taller
+ * The part of `canvas` to copy, the picture in `area` or all of it while that isn't known, and the size to copy it at:
+ * as it is, `tallest` lines high when it's taller, or when it's shorter than `shortest` the fewest whole times larger
+ * that make it as tall. A small picture sent as it is looked blurred, the guest's browser smoothing it to fill their
+ * screen, and Firefox sends one as small as a DS console's (256 by 384) at no more than 500 kilobits a second, which
+ * left it blocky; twice the size, it sends up to 2,500
  */
 export function getCopySize(
   area: PictureArea | undefined,
   canvas: { height: number; width: number },
-  tallest: number,
+  { shortest = 0, tallest }: { shortest?: number; tallest: number },
 ): CopySize {
   const { height: canvasHeight, width: canvasWidth } = canvas
   const sourceLeft = Math.round((area?.left ?? 0) * canvasWidth)
   const sourceTop = Math.round((area?.top ?? 0) * canvasHeight)
   const sourceWidth = Math.max(1, Math.round((area?.width ?? 1) * canvasWidth))
   const sourceHeight = Math.max(1, Math.round((area?.height ?? 1) * canvasHeight))
-  const scale = Math.min(1, tallest / sourceHeight)
+  const times = sourceHeight < shortest ? Math.ceil(shortest / sourceHeight) : 1
+  const scale = sourceHeight > tallest ? tallest / sourceHeight : times
   return {
+    blocky: times > 1,
     height: even(sourceHeight * scale),
     sourceHeight,
     sourceLeft,
@@ -62,8 +69,30 @@ type PictureSource = HTMLCanvasElement | ImageBitmap
  * the copy as its picture; `setArea()` says where the picture is in what's handed over, as it becomes known or moves.
  * `copies` counts the copies made
  */
+// The most frames a second a friend is sent, a little over a game's 60 so none of those is lost, and how many may come
+// at once: frames arrive unevenly, two or three together at times. A paused emulator on a thread of its own draws its
+// still picture as fast as it can, and its every drawing reached the friend: 480 frames a second, at 7 Mbit/s, more than
+// twice the game's own, from a host whose upload may not have it to spare
+const mostEachSecond = 62
+const mostAtOnce = 3
+
+/** Says, for each frame as it comes, whether it's sent: no more than mostEachSecond, over any second */
+export function createFrameAllowance(now: number) {
+  let left = mostAtOnce
+  let at = now
+  return (time: number) => {
+    left = Math.min(mostAtOnce, left + (Math.max(0, time - at) * mostEachSecond) / 1000)
+    at = time
+    if (left < 1) {
+      return false
+    }
+    left -= 1
+    return true
+  }
+}
+
 function copyPictures(
-  tallest: number,
+  { shortest, tallest }: { shortest: number; tallest: number },
   size: { height: number; width: number },
   start: (take: (source: PictureSource) => void) => () => void,
 ) {
@@ -87,16 +116,19 @@ function copyPictures(
   let area: PictureArea | undefined
   let copies = 0
   let stopped = false
+  const allowed = createFrameAllowance(performance.now())
 
   function take(source: PictureSource) {
-    if (stopped || !context) {
+    if (stopped || !context || !allowed(performance.now())) {
       return
     }
-    const copySize = getCopySize(area, source, tallest)
+    const copySize = getCopySize(area, source, { shortest, tallest })
     if (copy.width !== copySize.width || copy.height !== copySize.height) {
       copy.width = copySize.width
       copy.height = copySize.height
     }
+    // Set each time: a canvas resized forgets it
+    context.imageSmoothingEnabled = !copySize.blocky
     try {
       context.drawImage(
         source,
@@ -142,8 +174,8 @@ function copyPictures(
  * Starts copying the game on `canvas`, each time the emulator draws on it. `copies` staying at none means the emulator
  * draws somewhere this can't see
  */
-export function copyGamePicture(canvas: HTMLCanvasElement, tallest: number) {
-  return copyPictures(tallest, canvas, (take) => {
+export function copyGamePicture(canvas: HTMLCanvasElement, sizes: { shortest: number; tallest: number }) {
+  return copyPictures(sizes, canvas, (take) => {
     let pending = false
     return watchDraws(canvas, () => {
       // Taken once the emulator's done drawing this frame: after its code has run, before the browser shows the picture
@@ -164,8 +196,8 @@ export function copyGamePicture(canvas: HTMLCanvasElement, tallest: number) {
  * and a linked console's thread is itself waiting for this one's packets). The thread hands over each frame it has
  * drawn instead (see thread-picture.ts), and those are copied
  */
-export function copyThreadPicture(canvas: HTMLCanvasElement, tallest: number) {
-  return copyPictures(tallest, canvas, (take) =>
+export function copyThreadPicture(canvas: HTMLCanvasElement, sizes: { shortest: number; tallest: number }) {
+  return copyPictures(sizes, canvas, (take) =>
     watchThreadPicture((frame) => {
       take(frame)
       frame.close()

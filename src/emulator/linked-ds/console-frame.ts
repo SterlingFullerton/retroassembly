@@ -106,9 +106,12 @@ async function launch(save?: Uint8Array) {
     // nobody sees only now and then: it runs to its sound's clock instead, and to the host's packets. Nor does it
     // read commands from its input, which from a thread is a question put to the frame's own thread every frame, and
     // waits for it: in a browser that runs the frame on the game page's thread (Firefox, for a console on the page's
-    // site), that's a wait for the host's console each frame, long enough to lose the link. Commands reach it by name
+    // site), that's a wait for the host's console each frame, long enough to lose the link. Commands reach it by name.
+    // Paused, with no repaint and no sound to wait for, it draws its still picture again as fast as the fast-forward
+    // speed allows, which is 10 times the game's: 480 drawings a second and more of a core than it takes to play. A
+    // linked console is never fast-forwarded, so that speed is the game's own here, and a paused one draws 60
     retroarchConfig: core
-      ? { ...message.retroarchConfig, stdin_cmd_enable: false, video_vsync: false }
+      ? { ...message.retroarchConfig, fastforward_ratio: 1, stdin_cmd_enable: false, video_vsync: false }
       : message.retroarchConfig,
     retroarchCoreConfig: message.retroarchCoreConfig,
     rom: { fileContent: message.rom.content, fileName: message.rom.fileName },
@@ -233,6 +236,29 @@ function sendSave(asked = false) {
     sentSave = content
   }
 }
+
+// How often a console that should stand still is checked for frames it still runs
+const stillEvery = 500
+// Its frame count when last checked, while it should stand still
+let stillFrames: number | undefined
+
+/**
+ * Holds the console still while the game is paused or it waits for its friend. An emulator on a thread of its own that's
+ * still loading the game when it's paused misses the pause, and then runs at full speed for nobody, taking the host's
+ * computer from the consoles being played: one whose frames still count up is paused again
+ */
+function checkStill() {
+  if (!(paused || waiting) || !netpacket) {
+    stillFrames = undefined
+    return
+  }
+  const frames = netpacket.frames()
+  if (stillFrames !== undefined && frames !== stillFrames) {
+    nostalgist?.pause()
+  }
+  stillFrames = frames
+}
+setInterval(checkStill, stillEvery)
 
 /**
  * Pauses the console again if the game is paused: one that's only just started, as a friend's is when they join, can

@@ -160,6 +160,9 @@ export default defineConfig(async (env) => {
         // The stress tests: their own sources, in assembly and C, and as built, game files, one a Genesis ROM ending .md
         'benchmarks/**',
         'public/stress-tests/**',
+        // The emulators' build folder (scripts/cores): others' sources as they are. Formatted, RetroArch's scripts lost
+        // what Emscripten reads in them ({{{ makeSetValue(...) }}} split over lines), and its next build didn't start
+        '.cores-build/**',
       ],
     },
     plugins: plugins as UserConfig['plugins'],
@@ -169,7 +172,7 @@ export default defineConfig(async (env) => {
       host: true,
       port,
       // The stress tests' sources and builds (benchmarks/) aren't the app's: building one shouldn't reload the page
-      watch: { ignored: ['**/benchmarks/**'] },
+      watch: { ignored: ['**/benchmarks/**', '**/.cores-build/**'] },
     },
     // As modules, as they're started: a linked DS console's script is one too, loaded by its page (see consoleFrame)
     worker: { format: 'es' },
