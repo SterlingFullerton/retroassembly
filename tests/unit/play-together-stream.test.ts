@@ -227,19 +227,40 @@ await describe('what the picture keeps as the network falls short', async () => 
 
   await it('waits twice as long to try again when a try fell short', () => {
     const next = choosePicture()
-    function until(kept: string, target: number) {
+    function until(kept: string, target: number, keptUp = 1) {
       let checks = 1
-      while (next({ keptUp: 1, target }) !== kept) {
+      while (next({ keptUp, target }) !== kept) {
         checks += 1
       }
       return checks
     }
     until('maintain-framerate', 500_000)
     assert.equal(until('maintain-resolution', 500_000), 20)
-    assert.equal(until('maintain-framerate', 500_000), 5)
+    // Smaller till the next try, which waits twice as long
+    assert.equal(until('smaller', 500_000), 5)
     assert.equal(until('maintain-resolution', 500_000), 40)
-    until('maintain-framerate', 500_000)
+    // Falling behind while the estimate isn't looked at is a try that fell short too
+    assert.equal(until('smaller', 500_000, 0.6), 2)
     assert.equal(until('maintain-resolution', 500_000), 80)
+  })
+
+  await it('is sharp again from smaller once a try holds', () => {
+    const next = choosePicture()
+    next({ keptUp: 1, target: 500_000 })
+    for (let check = 0; check < 20; check += 1) {
+      next({ keptUp: 1, target: 500_000 })
+    }
+    for (let check = 0; check < 5; check += 1) {
+      next({ keptUp: 1, target: 500_000 })
+    }
+    assert.equal(next({ keptUp: 1, target: 500_000 }), 'smaller')
+    for (let check = 0; check < 39; check += 1) {
+      next({ keptUp: 1, target: 500_000 })
+    }
+    assert.equal(next({ keptUp: 1, target: 500_000 }), 'maintain-resolution')
+    for (let check = 0; check < 30; check += 1) {
+      assert.equal(next({ keptUp: 1, target: 2_500_000 }), 'maintain-resolution')
+    }
   })
 
   await it('is tried sharp again even when the encoder had fallen behind', () => {
