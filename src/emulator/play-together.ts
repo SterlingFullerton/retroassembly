@@ -515,8 +515,11 @@ function preferRedundantSound(connection: RTCPeerConnection, sender: RTCRtpSende
   }
 }
 
-/** What the browser gives up first when the network can't carry the picture: its sharpness, or its smoothness */
-export type PictureKept = 'maintain-framerate' | 'maintain-resolution'
+/**
+ * What the browser gives up first when the network can't carry the picture: its sharpness, or its smoothness. Or its
+ * smoothness kept with the picture no more than half as tall (`smaller`), after a try at it sharp fell short
+ */
+export type PictureKept = 'maintain-framerate' | 'maintain-resolution' | 'smaller'
 
 /**
  * Says, once a second, what the picture keeps as the network falls short. It starts kept sharp: told to keep it smooth,
@@ -532,7 +535,10 @@ export type PictureKept = 'maintain-framerate' | 'maintain-resolution'
  * poor, and it doesn't make it larger again, its estimate kept to that. A friend had 192×288 for the rest of a race
  * after 40 seconds of a short network, and in one of four 10-minute races with nothing short, after one busy scene. So
  * after triedAfter checks kept smooth with the estimate short but at that rate (triedFrom), it's tried sharp; falling
- * short again soon after, the next try waits twice as long
+ * short again soon after, the next try waits twice as long. And the picture is sent half as tall till then: told only to
+ * keep it smooth, the browser made it smaller a step at a time, and a try that fell short over a 1 Mbit/s line was 14
+ * seconds of a few dozen frames a second. Half as tall (384 lines of a DS console's 768), Firefox sent it at 58 frames
+ * a second over that line
  */
 export function choosePicture() {
   let kept: PictureKept = 'maintain-resolution'
@@ -550,17 +556,21 @@ export function choosePicture() {
     const lacking = target !== undefined && target < shortOfBitrate && sinceTry > tryGrace
     short = behind || lacking ? short + 1 : 0
     plenty = !behind && target !== undefined && target >= plentyOfBitrate ? plenty + 1 : 0
-    lackingFor = kept === 'maintain-framerate' && lacking && target >= triedFrom ? lackingFor + 1 : 0
+    const smooth = kept !== 'maintain-resolution'
+    lackingFor = smooth && lacking && target >= triedFrom ? lackingFor + 1 : 0
     if (kept === 'maintain-resolution' && short >= shortFor) {
-      kept = 'maintain-framerate'
-      forGood = behind && !lacking
+      // A try that fell short says nothing of why it was smooth before: the estimate wasn't looked at at first
       if (sinceTry <= tryFailedWithin) {
+        kept = 'smaller'
         wait = Math.min(triedAtMost, wait * 2)
+      } else {
+        kept = 'maintain-framerate'
+        forGood = behind && !lacking
       }
       triedAt = undefined
-    } else if (kept === 'maintain-framerate' && !forGood && plenty >= plentyFor) {
+    } else if (smooth && !forGood && plenty >= plentyFor) {
       kept = 'maintain-resolution'
-    } else if (kept === 'maintain-framerate' && lackingFor >= wait) {
+    } else if (smooth && lackingFor >= wait) {
       kept = 'maintain-resolution'
       triedAt = checks
       short = 0
@@ -579,10 +589,10 @@ async function tunePicture(sender: RTCRtpSender, height: number, kept: PictureKe
   if (parameters.encodings.length === 0) {
     return
   }
-  parameters.degradationPreference = kept
+  parameters.degradationPreference = kept === 'smaller' ? 'maintain-framerate' : kept
   for (const encoding of parameters.encodings) {
     encoding.maxBitrate = pictureBitrate
-    encoding.scaleResolutionDownBy = Math.max(1, height / tallestPicture)
+    encoding.scaleResolutionDownBy = Math.max(1, height / tallestPicture) * (kept === 'smaller' ? 2 : 1)
   }
   try {
     await sender.setParameters(parameters)
