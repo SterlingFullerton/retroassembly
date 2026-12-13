@@ -171,8 +171,9 @@ export default defineConfig(async (env) => {
       hmr: { overlay: true },
       host: true,
       port,
-      // The stress tests' sources and builds (benchmarks/) aren't the app's: building one shouldn't reload the page
-      watch: { ignored: ['**/benchmarks/**', '**/.cores-build/**'] },
+      // The stress tests' sources and builds (benchmarks/) aren't the app's: building one shouldn't reload the page. Nor
+      // are other checkouts of it in .claude/worktrees: a tsconfig.json changed in one reloaded every page open here
+      watch: { ignored: ['**/benchmarks/**', '**/.cores-build/**', '**/.claude/worktrees/**'] },
     },
     // As modules, as they're started: a linked DS console's script is one too, loaded by its page (see consoleFrame)
     worker: { format: 'es' },
