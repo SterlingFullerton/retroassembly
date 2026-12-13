@@ -1,4 +1,4 @@
-import { Button, Dialog, IconButton } from '@radix-ui/themes'
+import { Button, Dialog, DropdownMenu, IconButton } from '@radix-ui/themes'
 import { fileOpen } from 'browser-fs-access'
 import { clsx } from 'clsx'
 import { useState } from 'react'
@@ -14,7 +14,9 @@ import {
   convertsDownloadedSave,
   convertUploadedSave,
   getDownloadExtension,
+  getSaveDownloads,
   getUploadExtensions,
+  type SaveDownload,
 } from '#@/emulator/save-formats.ts'
 import { DialogCloseButton } from '#@/pages/library/components/dialog-close-button.tsx'
 import { DialogRoot } from '#@/pages/library/components/dialog-root.tsx'
@@ -67,14 +69,23 @@ async function downloadSave({
   name: string
   platform: string
 }) {
-  const response = await fetch(getFileUrl(fileId))
-  const kept = new Uint8Array(await response.arrayBuffer())
+  const kept = await fetchSave(fileId)
   const converted = convertDownloadedSave(kept, { core, platform })
   const extension = converted?.extension ?? getDownloadExtension(platform, fileId.split('.').pop() ?? '')
-  const url = URL.createObjectURL(new Blob([converted?.content ?? kept]))
+  saveFile(converted?.content ?? kept, `${name}.${extension}`)
+}
+
+async function fetchSave(fileId: string) {
+  const response = await fetch(getFileUrl(fileId))
+  return new Uint8Array(await response.arrayBuffer())
+}
+
+/** Saves `content` to the device as `fileName` */
+function saveFile(content: Uint8Array<ArrayBuffer>, fileName: string) {
+  const url = URL.createObjectURL(new Blob([content]))
   const link = document.createElement('a')
   link.href = url
-  link.download = `${name}.${extension}`
+  link.download = fileName
   link.click()
   URL.revokeObjectURL(url)
 }
@@ -115,6 +126,88 @@ function SaveDownloadLink({
     >
       {children}
     </a>
+  )
+}
+
+// The consoles whose saves can be downloaded in more than one way (see getSaveDownloads)
+const choosablePlatforms = new Set(['n64', 'nds'])
+
+// What a download is for, as the menu says it: an emulator's name or a kind of memory is the same in every language
+const downloadNames: Record<SaveDownload['for'], string> = {
+  controllerPak: 'Controller Pak',
+  desmume: 'DeSmuME',
+  eeprom: 'EEPROM',
+  flash: 'FlashRAM',
+  most: '',
+  retroarch: 'RetroArch',
+  sram: 'SRAM',
+}
+
+/**
+ * A save's download button: for an N64 or DS save, a menu of the kinds of file it can be downloaded as, read once the
+ * menu opens; for any other, the file
+ */
+function SaveDownloadButton({
+  core,
+  fileId,
+  iconClassName,
+  name,
+  platform,
+  ...button
+}: Readonly<
+  { core: string; fileId: string; iconClassName: string; name: string; platform: string } & Pick<
+    React.ComponentProps<typeof IconButton>,
+    'radius' | 'variant'
+  >
+>) {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  const choosable = choosablePlatforms.has(platform)
+  const { data: downloads } = useSWR(
+    open && choosable ? { core, endpoint: 'save-downloads', fileId, platform } : null,
+    async () => getSaveDownloads(await fetchSave(fileId), { core, platform }),
+  )
+  const icon = <span className={clsx('icon-[mdi--download]', iconClassName)} />
+  const label = t('common.download')
+
+  if (!choosable) {
+    return (
+      <IconButton asChild {...button}>
+        <SaveDownloadLink aria-label={label} core={core} fileId={fileId} name={name} platform={platform} title={label}>
+          {icon}
+        </SaveDownloadLink>
+      </IconButton>
+    )
+  }
+
+  return (
+    <DropdownMenu.Root onOpenChange={setOpen} open={open}>
+      <DropdownMenu.Trigger>
+        <IconButton aria-label={label} title={label} {...button}>
+          {icon}
+        </IconButton>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Content>
+        <DropdownMenu.Label>{t('saves.downloadAs')}</DropdownMenu.Label>
+        {downloads === undefined ? <DropdownMenu.Item disabled>{t('emulator.loading')}</DropdownMenu.Item> : null}
+        {downloads?.map((download) => (
+          <DropdownMenu.Item
+            key={download.for}
+            onSelect={() => saveFile(new Uint8Array(download.content), `${name}.${download.extension}`)}
+          >
+            {`${download.for === 'most' ? t('saves.mostEmulators') : downloadNames[download.for]} (.${download.extension})`}
+          </DropdownMenu.Item>
+        ))}
+        {/* A save the menu can't offer in other ways (nothing written yet) is given as it's kept */}
+        {downloads?.length === 0 ? (
+          <DropdownMenu.Item asChild>
+            <SaveDownloadLink core={core} fileId={fileId} name={name} platform={platform}>
+              {`${label} (.${getDownloadExtension(platform, fileId.split('.').pop() ?? '')})`}
+            </SaveDownloadLink>
+          </DropdownMenu.Item>
+        ) : null}
+      </DropdownMenu.Content>
+    </DropdownMenu.Root>
   )
 }
 
@@ -182,18 +275,14 @@ export function InGameSave() {
         {gameSave ? ago(gameSave.createdAt) : null}
       </span>
       {gameSave ? (
-        <IconButton asChild variant='soft'>
-          <SaveDownloadLink
-            aria-label={t('common.download')}
-            core={core}
-            fileId={gameSave.fileId}
-            name={name}
-            platform={rom.platform}
-            title={t('common.download')}
-          >
-            <span className='icon-[mdi--download] size-5' />
-          </SaveDownloadLink>
-        </IconButton>
+        <SaveDownloadButton
+          core={core}
+          fileId={gameSave.fileId}
+          iconClassName='size-5'
+          name={name}
+          platform={rom.platform}
+          variant='soft'
+        />
       ) : null}
       <IconButton
         aria-label={t('common.upload')}
@@ -286,18 +375,15 @@ function InGameSaveDialog({ rom }: Readonly<{ rom: Rom }>) {
                   '[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100',
                 )}
               >
-                <IconButton asChild radius='full' variant='ghost'>
-                  <SaveDownloadLink
-                    aria-label={t('common.download')}
-                    core={core}
-                    fileId={version.fileId}
-                    name={name}
-                    platform={rom.platform}
-                    title={t('common.download')}
-                  >
-                    <span className='icon-[mdi--download] size-4' />
-                  </SaveDownloadLink>
-                </IconButton>
+                <SaveDownloadButton
+                  core={core}
+                  fileId={version.fileId}
+                  iconClassName='size-4'
+                  name={name}
+                  platform={rom.platform}
+                  radius='full'
+                  variant='ghost'
+                />
                 {index === 0 ? null : (
                   <IconButton
                     aria-label={t('emulator.restore')}

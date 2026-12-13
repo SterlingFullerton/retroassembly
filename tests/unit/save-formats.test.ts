@@ -6,6 +6,7 @@ import {
   convertsDownloadedSave,
   convertUploadedSave,
   getDownloadExtension,
+  getSaveDownloads,
   getUploadExtensions,
 } from '#@/emulator/save-formats.ts'
 
@@ -342,3 +343,70 @@ function makeDsvLike(save: Uint8Array) {
   new DataView(dsv.buffer).setUint32(save.length + 82 + 16, save.length, true)
   return dsv
 }
+
+/** What each download is for and its file type, with its length */
+function summary(downloads: ReturnType<typeof getSaveDownloads>) {
+  return downloads.map((download) => `${download.for} .${download.extension} ${download.content.length}`)
+}
+
+/** An N64 file uploaded as `fileName`, into `current` when given, as the .srm it's kept as */
+function n64Upload(file: Uint8Array<ArrayBuffer>, fileName: string, current?: Uint8Array) {
+  const save = convertUploadedSave(file, { ...n64, current, fileName })
+  assert.ok(save)
+  return save
+}
+
+await describe('the kinds of file a save can be downloaded as', async () => {
+  await it('offers an N64 save whole, and each part the game has written as its own file', () => {
+    const eep = memory(512)
+    const withEeprom = n64Upload(eep, 'game.eep')
+    const downloads = getSaveDownloads(withEeprom, n64)
+    assert.deepEqual(summary(downloads), ['retroarch .srm 296960', 'eeprom .eep 512'])
+    assert.deepEqual(downloads[1].content, eep)
+
+    const sra = memory(0x80_00)
+    const pak = n64Upload(memory(0x80_00).toReversed(), 'game.mpk').slice(0x8_00, 0x88_00)
+    let save = n64Upload(sra, 'game.sra', withEeprom)
+    save = n64Upload(pak, 'game.mpk', save)
+    assert.deepEqual(summary(getSaveDownloads(save, n64)), [
+      'retroarch .srm 296960',
+      'eeprom .eep 512',
+      'controllerPak .mpk 32768',
+      'sram .sra 32768',
+    ])
+    const fla = memory(0x2_00_00)
+    const flashOnly = n64Upload(fla, 'game.fla')
+    assert.deepEqual(getSaveDownloads(flashOnly, n64).at(-1), { content: fla, extension: 'fla', for: 'flash' })
+  })
+
+  await it('offers a 16 kbit EEPROM whole', () => {
+    const eep = memory(2048)
+    const save = n64Upload(eep, 'game.eep')
+    assert.deepEqual(getSaveDownloads(save, n64)[1], { content: eep, extension: 'eep', for: 'eeprom' })
+  })
+
+  await it('offers no choice for an N64 save with nothing written, nor for a file that is no .srm', () => {
+    const blank = n64Upload(new Uint8Array(512).fill(0xff), 'game.eep')
+    assert.deepEqual(getSaveDownloads(blank, n64), [])
+    assert.deepEqual(getSaveDownloads(memory(512), n64), [])
+  })
+
+  await it('offers a DS save plain or as a .dsv, whichever emulator keeps it', () => {
+    const save = memory(8192)
+    const forMelonds = getSaveDownloads(save, melonds)
+    assert.deepEqual(summary(forMelonds), ['most .sav 8192', 'desmume .dsv 8314'])
+    assert.deepEqual(forMelonds[0].content, save)
+    assert.deepEqual(convertUploadedSave(forMelonds[1].content as Uint8Array<ArrayBuffer>, melonds), save)
+
+    const dsv = makeDsv(save)
+    const forDesmume = getSaveDownloads(dsv, desmume)
+    assert.deepEqual(summary(forDesmume), ['most .sav 8192', 'desmume .dsv 8314'])
+    assert.deepEqual(forDesmume[0].content, save)
+    assert.deepEqual(forDesmume[1].content, dsv)
+  })
+
+  await it('offers no choice for other consoles', () => {
+    assert.deepEqual(getSaveDownloads(memory(8192), { core: 'mgba', platform: 'gba' }), [])
+    assert.deepEqual(getSaveDownloads(makeCard(), playstation), [])
+  })
+})

@@ -810,6 +810,8 @@
   "saves.lastSaved": "上次儲存",
   "saves.notInLibrary": "不在遊戲庫中",
   "saves.download": "下載存檔",
+  "saves.downloadAs": "下載格式",
+  "saves.mostEmulators": "大多數模擬器",
   "saves.delete": "刪除存檔",
   "saves.deleteTitle": "刪除你在 {{game}} 的存檔？",
   "saves.deleteDescription": "將刪除該遊戲的遊戲存檔和快照，無法復原。",

@@ -823,6 +823,8 @@
   "saves.lastSaved": "Último salvamento",
   "saves.notInLibrary": "Não está na biblioteca",
   "saves.download": "Baixar jogos salvos",
+  "saves.downloadAs": "Baixar como",
+  "saves.mostEmulators": "A maioria dos emuladores",
   "saves.delete": "Excluir jogos salvos",
   "saves.deleteTitle": "Excluir seus jogos salvos de {{game}}?",
   "saves.deleteDescription": "Os saves do jogo e os instantâneos serão excluídos. Não é possível desfazer.",

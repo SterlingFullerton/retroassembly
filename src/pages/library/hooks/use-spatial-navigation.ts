@@ -17,6 +17,7 @@ import {
   isArrowForMoving,
   move,
   navigableSelector,
+  press,
   pressInMenu,
   takeControllerPress,
 } from '../utils/spatial-navigation.ts'
@@ -256,7 +257,7 @@ export function useSpatialNavigation() {
     }
     if (`${button}` === inputMapping.confirmButton) {
       if (!takeControllerPress('confirm')) {
-        click(document.activeElement)
+        press(document.activeElement)
       }
     } else if (`${button}` === inputMapping.cancelButton) {
       if (isInDialog()) {

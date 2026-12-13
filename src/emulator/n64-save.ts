@@ -122,3 +122,54 @@ export function convertN64Save(content: Uint8Array<ArrayBuffer>, fileName: strin
   save.set(content, part.at)
   return save
 }
+
+function isErased(memory: Uint8Array) {
+  return memory.every((byte) => byte === erased)
+}
+
+/** Whether a Controller Pak holds anything: its index marks a page in use (anything but free, 3) */
+function controllerPakUsed(pak: Uint8Array) {
+  if (isErased(pak)) {
+    return false
+  }
+  const view = new DataView(pak.buffer, pak.byteOffset, pak.byteLength)
+  for (let page = 5; page < 128; page += 1) {
+    if (view.getUint16(pageSize + page * 2) !== 3) {
+      return true
+    }
+  }
+  return false
+}
+
+/** The parts of an N64 save a game has written to, as the files Project64 and most other emulators keep them in */
+export function n64SaveParts(save: Uint8Array) {
+  if (save.length !== n64SaveSize) {
+    return []
+  }
+  function part({ at, size }: { at: number; size: number }) {
+    return save.subarray(at, at + size)
+  }
+  const files: { content: Uint8Array; extension: 'eep' | 'fla' | 'mpk' | 'sra' }[] = []
+  const eeprom = part(parts.eeprom)
+  if (!isErased(eeprom)) {
+    // A 4 kbit EEPROM leaves the rest of its room erased
+    files.push({
+      content: isErased(eeprom.subarray(512)) ? eeprom.slice(0, 512) : new Uint8Array(eeprom),
+      extension: 'eep',
+    })
+  }
+  // The first player's Controller Pak, which is the one a game's save is on
+  const pak = save.subarray(parts.controllerPaks.at, parts.controllerPaks.at + controllerPakSize)
+  if (controllerPakUsed(pak)) {
+    files.push({ content: new Uint8Array(pak), extension: 'mpk' })
+  }
+  for (const [extension, memory] of [
+    ['sra', part(parts.sram)],
+    ['fla', part(parts.flash)],
+  ] as const) {
+    if (!isErased(memory)) {
+      files.push({ content: new Uint8Array(memory), extension })
+    }
+  }
+  return files
+}

@@ -823,6 +823,8 @@
   "saves.lastSaved": "Último guardado",
   "saves.notInLibrary": "No está en la biblioteca",
   "saves.download": "Descargar partidas guardadas",
+  "saves.downloadAs": "Descargar como",
+  "saves.mostEmulators": "La mayoría de los emuladores",
   "saves.delete": "Eliminar partidas guardadas",
   "saves.deleteTitle": "¿Eliminar tus partidas guardadas de {{game}}?",
   "saves.deleteDescription": "Se eliminarán sus partidas guardadas y sus instantáneas. No se puede deshacer.",

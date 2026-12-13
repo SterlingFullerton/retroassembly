@@ -6,7 +6,7 @@
 // is the cartridge's memory, which VBA Next keeps in a larger file of its own
 
 import { desmumeCores, dsvOf, saveFromDsv } from './linked-ds/ds-save.ts'
-import { convertN64Save } from './n64-save.ts'
+import { convertN64Save, n64SaveParts } from './n64-save.ts'
 
 const encoder = new TextEncoder()
 
@@ -183,4 +183,50 @@ export function convertDownloadedSave(content: Uint8Array, { core, platform }: {
 /** Whether a save kept for emulator `core` may be changed as it's downloaded (see convertDownloadedSave) */
 export function convertsDownloadedSave({ core, platform }: { core: string; platform: string }) {
   return (platform === 'nds' && desmumeCores.has(core)) || (platform === 'gba' && core === 'vba_next')
+}
+
+/** What a save can be downloaded as: the emulator or kind of save memory it's for, and the kind of file */
+export interface SaveDownload {
+  content: Uint8Array
+  extension: string
+  /** An emulator, `most` for most emulators, or a kind of a Nintendo 64 cartridge's or controller's memory */
+  for: 'controllerPak' | 'desmume' | 'eeprom' | 'flash' | 'most' | 'retroarch' | 'sram'
+}
+
+const n64PartNames = { eep: 'eeprom', fla: 'flash', mpk: 'controllerPak', sra: 'sram' } as const
+
+/**
+ * The kinds of file a save kept for emulator `core` can be downloaded as, when there is a choice: an N64 save whole or
+ * each part the game has written as its own file, and a DS save plain or as DeSmuME's .dsv. The first is what a plain
+ * download gives. None when the save downloads in one way only
+ */
+export function getSaveDownloads(content: Uint8Array, { core, platform }: { core: string; platform: string }) {
+  if (platform === 'n64') {
+    const parts = n64SaveParts(content)
+    if (parts.length === 0) {
+      return []
+    }
+    const whole: SaveDownload = { content, extension: 'srm', for: 'retroarch' }
+    return [
+      whole,
+      ...parts.map(({ content: part, extension }): SaveDownload => ({
+        content: part,
+        extension,
+        for: n64PartNames[extension],
+      })),
+    ]
+  }
+  if (platform === 'nds') {
+    const kept = desmumeCores.has(core) ? content : undefined
+    const plain = kept ? saveFromDsv(kept) : plainDsSave(content as Uint8Array<ArrayBuffer>)
+    if (!plain) {
+      return []
+    }
+    const downloads: SaveDownload[] = [
+      { content: plain, extension: 'sav', for: 'most' },
+      { content: kept ?? dsvOf(plain), extension: 'dsv', for: 'desmume' },
+    ]
+    return downloads
+  }
+  return []
 }
