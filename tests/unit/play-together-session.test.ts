@@ -119,9 +119,18 @@ const game = {
 const fourPlayers = { ...game, controls: 'n64', core: 'mupen64plus_next', places: 3, platform: 'n64' }
 
 /** Starts sharing with the network's steps let go at once, waiting until the first invitation is listed */
+// Every sharing a test starts, stopped after it: one with two guests or more keeps a timer going (see shareUpload)
+const sharings: ReturnType<typeof createSharing>[] = []
+afterEach(() => {
+  for (const sharing of sharings.splice(0)) {
+    sharing.stopSharing()
+  }
+})
+
 async function share(options: ShareOptions = game) {
   const fake = fakeParts()
   const sharing = createSharing(fake.parts)
+  sharings.push(sharing)
   const started = sharing.startSharing(options)
   fake.address.resolve('')
   fake.invited.resolve(undefined)

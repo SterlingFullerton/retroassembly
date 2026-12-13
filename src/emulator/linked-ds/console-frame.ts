@@ -355,6 +355,7 @@ async function hostGuest(message: Extract<ConsoleFrameMessage, { type: 'console-
         reply({ connected, type: 'console-frame:guest-state' })
       }
     },
+    onSending: (target) => reply({ target, type: 'console-frame:sending' }),
     onStylus: touchScreen,
     places: 1,
     // Their console's place in the game, as the host's list has it
@@ -474,6 +475,10 @@ addEventListener('message', async (event: MessageEvent<ConsoleFrameMessage>) => 
       } else {
         nostalgist?.pressUp(message.button)
       }
+      break
+    case 'console-frame:limit-sending':
+      // oxlint-disable-next-line typescript/no-floating-promises -- the browser sends it its own way if it won't take it
+      guest?.limitSending(message.cap)
       break
     case 'console-frame:pause':
       paused = true
