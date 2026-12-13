@@ -191,6 +191,15 @@ await describe('what the picture keeps as the network falls short', async () => 
     assert.equal(next({ keptUp: 1, target: 2_400_000 }), 'maintain-resolution')
   })
 
+  await it('stays smooth for good once the encoder fell behind with the network to spare', () => {
+    const next = choosePicture()
+    next({ keptUp: 0.6, target: 2_500_000 })
+    assert.equal(next({ keptUp: 0.62, target: 2_500_000 }), 'maintain-framerate')
+    for (let check = 0; check < 60; check += 1) {
+      assert.equal(next({ keptUp: 1, target: 2_500_000 }), 'maintain-framerate')
+    }
+  })
+
   await it('stays as it is with nothing to go by', () => {
     const next = choosePicture()
     for (let check = 0; check < 10; check += 1) {
