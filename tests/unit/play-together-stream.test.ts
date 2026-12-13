@@ -217,6 +217,14 @@ await describe('what the picture keeps as the network falls short', async () => 
     }
   })
 
+  await it('is not tried sharp on a network short of what a small picture is sent at', () => {
+    const next = choosePicture()
+    next({ keptUp: 1, target: 300_000 })
+    for (let check = 0; check < 100; check += 1) {
+      assert.equal(next({ keptUp: 1, target: 300_000 }), 'maintain-framerate')
+    }
+  })
+
   await it('waits twice as long to try again when a try fell short', () => {
     const next = choosePicture()
     function until(kept: string, target: number) {
