@@ -385,6 +385,20 @@ const plentyOfBitrate = 2_000_000
 const shortFor = 2
 const plentyFor = 5
 const keptUpAt = 0.85
+/** Checks kept smooth, the browser's estimate short, before the picture is tried sharp again */
+const triedAfter = 20
+/**
+ * The estimate from which those checks count: just under what Firefox sends a small picture at, at most (500 kbit/s),
+ * as it is when it's kept that picture small. Under it, the network is short of it, and tried sharp the picture froze
+ * and came at 42 frames a second over a 500 kbit/s line, against 55 left as it was
+ */
+const triedFrom = 450_000
+/** The most checks between tries: twice as many as the last each time a try fell short */
+const triedAtMost = 320
+/** Checks after a try in which the estimate isn't looked at: the browser's takes a few seconds to grow */
+const tryGrace = 3
+/** Checks after a try in which falling short again counts as the try having failed */
+const tryFailedWithin = 6
 const resendsInARow = 2
 const wholeFrameEvery = 3000
 // A guest unheard from for this long has had a gap, as from a dropout, and is sent a whole frame if they go on asking
@@ -514,23 +528,43 @@ export type PictureKept = 'maintain-framerate' | 'maintain-resolution'
  * the encoder, with the network to spare: the browser sends a picture of a size at no more than a rate of its own
  * (Firefox 2.5 Mbit/s at a DS console's), its estimate stays there, and a busy scene was a few dozen frames a second
  * again each time it was sharp, every few seconds through a race. Kept smooth, the browser has it sharp itself when
- * it can
+ * it can. Except Firefox, once it had it small: 500 kbit/s at most at 384 lines or fewer, what it encodes at that is
+ * poor, and it doesn't make it larger again, its estimate kept to that. A friend had 192×288 for the rest of a race
+ * after 40 seconds of a short network, and in one of four 10-minute races with nothing short, after one busy scene. So
+ * after triedAfter checks kept smooth with the estimate short but at that rate (triedFrom), it's tried sharp; falling
+ * short again soon after, the next try waits twice as long
  */
 export function choosePicture() {
   let kept: PictureKept = 'maintain-resolution'
   let short = 0
   let plenty = 0
   let forGood = false
+  let checks = 0
+  let lackingFor = 0
+  let wait = triedAfter
+  let triedAt: number | undefined
   return ({ keptUp, target }: { keptUp?: number; target?: number }) => {
+    checks += 1
+    const sinceTry = triedAt === undefined ? Infinity : checks - triedAt
     const behind = keptUp !== undefined && keptUp < keptUpAt
-    const lacking = target !== undefined && target < shortOfBitrate
+    const lacking = target !== undefined && target < shortOfBitrate && sinceTry > tryGrace
     short = behind || lacking ? short + 1 : 0
     plenty = !behind && target !== undefined && target >= plentyOfBitrate ? plenty + 1 : 0
+    lackingFor = kept === 'maintain-framerate' && lacking && target >= triedFrom ? lackingFor + 1 : 0
     if (kept === 'maintain-resolution' && short >= shortFor) {
       kept = 'maintain-framerate'
       forGood = behind && !lacking
+      if (sinceTry <= tryFailedWithin) {
+        wait = Math.min(triedAtMost, wait * 2)
+      }
+      triedAt = undefined
     } else if (kept === 'maintain-framerate' && !forGood && plenty >= plentyFor) {
       kept = 'maintain-resolution'
+    } else if (kept === 'maintain-framerate' && lackingFor >= wait) {
+      kept = 'maintain-resolution'
+      triedAt = checks
+      short = 0
+      lackingFor = 0
     }
     return kept
   }
