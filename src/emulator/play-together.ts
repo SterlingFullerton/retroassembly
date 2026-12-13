@@ -395,8 +395,14 @@ const triedAfter = 20
 const triedFrom = 450_000
 /** The most checks between tries: twice as many as the last each time a try fell short */
 const triedAtMost = 320
-/** Checks after a try in which the estimate isn't looked at: the browser's takes a few seconds to grow */
+/**
+ * Checks after the picture's made sharp (a try, or the network plentiful) in which the estimate isn't looked at: the
+ * browser's takes a few seconds to grow again. Chrome's fell from 2.3 Mbit/s to 845 kbit/s as it was made sharp over a
+ * 3 Mbit/s line, and it was smooth again two seconds later, twice in three minutes
+ */
 const tryGrace = 3
+/** The most checks with the network plentiful before it's sharp again: twice as many each time it fell short soon after */
+const plentyAtMost = 80
 /** Checks after a try in which falling short again counts as the try having failed */
 const tryFailedWithin = 6
 const resendsInARow = 2
@@ -549,11 +555,14 @@ export function choosePicture() {
   let lackingFor = 0
   let wait = triedAfter
   let triedAt: number | undefined
+  let sharpAt: number | undefined
+  let plentyNeeded = plentyFor
   return ({ keptUp, target }: { keptUp?: number; target?: number }) => {
     checks += 1
     const sinceTry = triedAt === undefined ? Infinity : checks - triedAt
+    const sinceSharp = sharpAt === undefined ? Infinity : checks - sharpAt
     const behind = keptUp !== undefined && keptUp < keptUpAt
-    const lacking = target !== undefined && target < shortOfBitrate && sinceTry > tryGrace
+    const lacking = target !== undefined && target < shortOfBitrate && sinceSharp > tryGrace
     short = behind || lacking ? short + 1 : 0
     plenty = !behind && target !== undefined && target >= plentyOfBitrate ? plenty + 1 : 0
     const smooth = kept !== 'maintain-resolution'
@@ -566,13 +575,20 @@ export function choosePicture() {
       } else {
         kept = 'maintain-framerate'
         forGood = behind && !lacking
+        if (sinceSharp <= tryFailedWithin) {
+          plentyNeeded = Math.min(plentyAtMost, plentyNeeded * 2)
+        }
       }
       triedAt = undefined
-    } else if (smooth && !forGood && plenty >= plentyFor) {
+      sharpAt = undefined
+    } else if (smooth && !forGood && plenty >= plentyNeeded) {
       kept = 'maintain-resolution'
+      sharpAt = checks
+      short = 0
     } else if (smooth && lackingFor >= wait) {
       kept = 'maintain-resolution'
       triedAt = checks
+      sharpAt = checks
       short = 0
       lackingFor = 0
     }

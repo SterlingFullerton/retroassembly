@@ -273,6 +273,40 @@ await describe('what the picture keeps as the network falls short', async () => 
     assert.equal(next({ keptUp: 1, target: 500_000 }), 'maintain-resolution')
   })
 
+  await it('gives the estimate a few checks to grow again once the network is plentiful', () => {
+    const next = choosePicture()
+    next({ keptUp: 1, target: 800_000 })
+    assert.equal(next({ keptUp: 1, target: 800_000 }), 'maintain-framerate')
+    for (let check = 0; check < 4; check += 1) {
+      next({ keptUp: 1, target: 2_300_000 })
+    }
+    assert.equal(next({ keptUp: 1, target: 2_300_000 }), 'maintain-resolution')
+    // Made sharp, Chrome's estimate falls for a moment
+    for (let check = 0; check < 3; check += 1) {
+      assert.equal(next({ keptUp: 1, target: 845_000 }), 'maintain-resolution')
+    }
+    for (let check = 0; check < 30; check += 1) {
+      assert.equal(next({ keptUp: 1, target: 1_500_000 }), 'maintain-resolution')
+    }
+  })
+
+  await it('waits twice as long for a plentiful network when it fell short soon after', () => {
+    const next = choosePicture()
+    function until(kept: string, target: number) {
+      let checks = 1
+      while (next({ keptUp: 1, target }) !== kept) {
+        checks += 1
+      }
+      return checks
+    }
+    until('maintain-framerate', 800_000)
+    assert.equal(until('maintain-resolution', 2_300_000), 5)
+    assert.equal(until('maintain-framerate', 800_000), 5)
+    assert.equal(until('maintain-resolution', 2_300_000), 10)
+    assert.equal(until('maintain-framerate', 800_000), 5)
+    assert.equal(until('maintain-resolution', 2_300_000), 20)
+  })
+
   await it('stays as it is with nothing to go by', () => {
     const next = choosePicture()
     for (let check = 0; check < 10; check += 1) {
