@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { sum } from 'es-toolkit'
-import { convertUploadedSave, getDownloadExtension, getUploadExtensions } from '#@/emulator/save-formats.ts'
+import {
+  convertDownloadedSave,
+  convertsDownloadedSave,
+  convertUploadedSave,
+  getDownloadExtension,
+  getUploadExtensions,
+} from '#@/emulator/save-formats.ts'
 
 const encoder = new TextEncoder()
 
@@ -54,9 +60,9 @@ const playstation = { core: 'pcsx_rearmed', platform: 'psx' }
 await describe('DS saves from other emulators', async () => {
   const save = memory(8192)
 
-  await it('keeps a plain save as it is', () => {
+  await it('keeps a plain save as it is, and makes it into a .dsv for DeSmuME', () => {
     assert.deepEqual(convertUploadedSave(save, melonds), save)
-    assert.deepEqual(convertUploadedSave(save, desmume), save)
+    assert.deepEqual(convertUploadedSave(save, desmume), makeDsvLike(save))
   })
 
   await it("takes the plain save out of DeSmuME's .dsv for melonDS, and leaves it whole for DeSmuME", () => {
@@ -71,7 +77,7 @@ await describe('DS saves from other emulators', async () => {
   await it("takes the plain save out of an Action Replay's .duc, after its 500 byte header", () => {
     const duc = join(fileOf(500, 'ARDS000000000001'), save)
     assert.deepEqual(convertUploadedSave(duc, melonds), save)
-    assert.deepEqual(convertUploadedSave(duc, desmume), save)
+    assert.deepEqual(convertUploadedSave(duc, desmume), makeDsvLike(save))
     assert.equal(convertUploadedSave(fileOf(500, 'ARDS000000000001'), melonds), undefined)
   })
 
@@ -158,3 +164,181 @@ await describe('save file names', async () => {
     assert.equal(getDownloadExtension('snes', 'srm'), 'srm')
   })
 })
+
+const n64 = { core: 'mupen64plus_next', platform: 'n64' }
+const n64SaveSize = 0x4_88_00
+
+/** Whether `memory` is erased: every byte 0xff */
+function erased(memory: Uint8Array) {
+  return memory.every((byte) => byte === 0xff)
+}
+
+/** Whether a Controller Pak is formatted: its ID block's sums add up, and its index marks its pages free */
+function formattedPak(pak: Uint8Array) {
+  const view = new DataView(pak.buffer, pak.byteOffset, pak.byteLength)
+  let sum = 0
+  for (let at = 32; at < 60; at += 2) {
+    sum += view.getUint16(at)
+  }
+  const sums =
+    view.getUint16(60) === sum % 0x1_00_00 &&
+    view.getUint16(62) === (0x1_00_00 + 0xff_f2 - (sum % 0x1_00_00)) % 0x1_00_00
+  const copies = [96, 128, 192].every((at) =>
+    pak.subarray(at, at + 32).every((byte, index) => byte === pak[32 + index]),
+  )
+  const free = view.getUint16(256 + 10) === 3 && view.getUint16(256 + 254) === 3
+  return sums && copies && free && pak.subarray(256, 512).every((byte, index) => byte === pak[512 + index])
+}
+
+await describe('Nintendo 64 saves from other emulators', async () => {
+  await it("keeps Mupen64Plus-Next's own .srm as it is", () => {
+    const srm = memory(n64SaveSize)
+    assert.deepEqual(convertUploadedSave(srm, { ...n64, fileName: 'game.srm' }), srm)
+  })
+
+  await it('puts each kind of file in its part of a new .srm, with the rest erased and the Controller Paks formatted', () => {
+    const cases = [
+      { at: 0, fileName: 'game.eep', size: 512 },
+      { at: 0, fileName: 'game.eep', size: 2048 },
+      { at: 0x8_00, fileName: 'game.mpk', size: 0x80_00 },
+      { at: 0x2_08_00, fileName: 'game.sra', size: 0x80_00 },
+      { at: 0x2_88_00, fileName: 'GAME.FLA', size: 0x2_00_00 },
+    ]
+    for (const { at, fileName, size } of cases) {
+      const file = memory(size)
+      const srm = convertUploadedSave(file, { ...n64, fileName })
+      assert.equal(srm?.length, n64SaveSize, fileName)
+      assert.deepEqual(srm.slice(at, at + size), file, fileName)
+      if (fileName !== 'game.eep') {
+        assert.ok(erased(srm.subarray(0, 0x8_00)), `${fileName}: EEPROM erased`)
+      }
+      for (let pak = fileName === 'game.mpk' ? 1 : 0; pak < 4; pak += 1) {
+        assert.ok(
+          formattedPak(srm.subarray(0x8_00 + pak * 0x80_00, 0x8_00 + (pak + 1) * 0x80_00)),
+          `${fileName}: pak ${pak}`,
+        )
+      }
+    }
+  })
+
+  await it("puts a file into the game's current save, leaving its other parts as they were", () => {
+    const current = memory(n64SaveSize)
+    const eeprom = fileOf(512, 'eeprom')
+    const srm = convertUploadedSave(eeprom, { ...n64, current, fileName: 'game.eep' })
+    assert.deepEqual(srm?.slice(0, 512), eeprom)
+    // The 4 kbit EEPROM leaves the rest of the 16 kbit room erased
+    assert.ok(erased(srm.subarray(512, 0x8_00)))
+    assert.deepEqual(srm.slice(0x8_00), current.slice(0x8_00))
+
+    const paks = memory(0x2_00_00).toReversed()
+    assert.deepEqual(
+      convertUploadedSave(paks, { ...n64, current, fileName: 'game.mpk' })?.slice(0x8_00, 0x2_08_00),
+      paks,
+    )
+  })
+
+  await it('takes a file of another kind only when its length says what it is', () => {
+    assert.equal(convertUploadedSave(memory(2048), { ...n64, fileName: 'game.sav' })?.length, n64SaveSize)
+    assert.equal(convertUploadedSave(memory(0x80_00), { ...n64, fileName: 'game.sav' }), undefined)
+    assert.equal(convertUploadedSave(memory(0x2_00_00), { ...n64, fileName: 'game.sav' }), undefined)
+  })
+
+  await it("turns away a file whose length isn't its kind's", () => {
+    assert.equal(convertUploadedSave(memory(1024), { ...n64, fileName: 'game.eep' }), undefined)
+    assert.equal(convertUploadedSave(memory(0x80_00), { ...n64, fileName: 'game.fla' }), undefined)
+    assert.equal(convertUploadedSave(memory(0x2_00_00), { ...n64, fileName: 'game.sra' }), undefined)
+    assert.equal(convertUploadedSave(memory(0x1_00_00), { ...n64, fileName: 'game.mpk' }), undefined)
+  })
+})
+
+/** A save as VBA Next writes it before it knows the game's memory: flash room, then EEPROM room, erased */
+function vbaNextFile({ eeprom, flash }: { eeprom?: Uint8Array; flash?: Uint8Array }) {
+  const file = new Uint8Array(0x2_20_00).fill(0xff)
+  if (flash) {
+    file.set(flash)
+  }
+  if (eeprom) {
+    file.set(eeprom, 0x2_00_00)
+  }
+  return file
+}
+
+await describe('Game Boy Advance saves from VBA Next', async () => {
+  const mgba = { core: 'mgba', platform: 'gba' }
+  const vbaNext = { core: 'vba_next', platform: 'gba' }
+
+  await it("takes the cartridge's memory out of VBA Next's file for another emulator", () => {
+    const flash = memory(0x2_00_00)
+    assert.deepEqual(convertUploadedSave(vbaNextFile({ flash }), mgba), flash)
+    const smallFlash = memory(0x1_00_00)
+    assert.deepEqual(convertUploadedSave(vbaNextFile({ flash: smallFlash }), mgba), smallFlash)
+    const eeprom = memory(0x20_00)
+    assert.deepEqual(convertUploadedSave(vbaNextFile({ eeprom }), mgba), eeprom)
+    const smallEeprom = memory(512)
+    assert.deepEqual(convertUploadedSave(vbaNextFile({ eeprom: smallEeprom }), mgba), smallEeprom)
+  })
+
+  await it("gives VBA Next its own file as it is, and other emulators' saves as they are", () => {
+    const file = vbaNextFile({ flash: memory(0x1_00_00) })
+    assert.deepEqual(convertUploadedSave(file, vbaNext), file)
+    const plain = memory(0x1_00_00)
+    assert.deepEqual(convertUploadedSave(plain, vbaNext), plain)
+    assert.deepEqual(convertUploadedSave(plain, mgba), plain)
+  })
+
+  await it("downloads VBA Next's save as the cartridge's memory, named .sav", () => {
+    const eeprom = memory(0x20_00)
+    assert.deepEqual(convertDownloadedSave(vbaNextFile({ eeprom }), vbaNext), { content: eeprom, extension: 'sav' })
+    assert.equal(convertDownloadedSave(memory(0x20_00), vbaNext), undefined)
+    assert.equal(convertDownloadedSave(vbaNextFile({ eeprom }), mgba), undefined)
+  })
+})
+
+await describe('DeSmuME saves', async () => {
+  await it('makes a plain save into a .dsv with the footer DeSmuME writes', () => {
+    const cases = [
+      { addressSize: 1, kind: 1, size: 512 },
+      { addressSize: 2, kind: 2, size: 8192 },
+      { addressSize: 2, kind: 3, size: 65_536 },
+      { addressSize: 2, kind: 4, size: 32_768 },
+      { addressSize: 3, kind: 5, size: 262_144 },
+      { addressSize: 3, kind: 7, size: 1024 * 1024 },
+      { addressSize: 0, kind: 0, size: 2048 },
+    ]
+    for (const { addressSize, kind, size } of cases) {
+      const save = memory(size)
+      const dsv = convertUploadedSave(save, desmume)
+      assert.ok(dsv, `${size}`)
+      assert.equal(dsv.length, size + 122)
+      assert.deepEqual(dsv.slice(0, size), save)
+      const view = new DataView(dsv.buffer, dsv.byteOffset + size + 82, 24)
+      const numbers = [0, 4, 8, 12, 16, 20].map((at) => view.getUint32(at, true))
+      assert.deepEqual(numbers, [size, size, kind, addressSize, size, 0], `${size}`)
+      // and reads back as the plain save
+      assert.deepEqual(convertUploadedSave(dsv, melonds), save)
+    }
+  })
+
+  await it("makes an Action Replay's .duc into a .dsv for DeSmuME", () => {
+    const save = memory(8192)
+    const duc = join(fileOf(500, 'ARDS000000000001'), save)
+    assert.deepEqual(convertUploadedSave(duc, desmume), makeDsvLike(save))
+  })
+
+  await it('downloads a .dsv as the plain save, named .sav', () => {
+    const save = memory(8192)
+    assert.deepEqual(convertDownloadedSave(makeDsv(save), desmume), { content: save, extension: 'sav' })
+    assert.equal(convertDownloadedSave(makeDsv(save), melonds), undefined)
+    assert.ok(convertsDownloadedSave(desmume))
+    assert.ok(!convertsDownloadedSave(melonds))
+  })
+})
+
+/** The .dsv DeSmuME writes for a plain save it takes in */
+function makeDsvLike(save: Uint8Array) {
+  const dsv = makeDsv(save)
+  new DataView(dsv.buffer).setUint32(save.length + 82 + 8, 2, true)
+  new DataView(dsv.buffer).setUint32(save.length + 82 + 12, 2, true)
+  new DataView(dsv.buffer).setUint32(save.length + 82 + 16, save.length, true)
+  return dsv
+}
