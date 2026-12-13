@@ -200,6 +200,50 @@ await describe('what the picture keeps as the network falls short', async () => 
     }
   })
 
+  await it('is tried sharp again after twenty checks kept smooth with the estimate short', () => {
+    const next = choosePicture()
+    next({ keptUp: 1, target: 500_000 })
+    assert.equal(next({ keptUp: 1, target: 500_000 }), 'maintain-framerate')
+    for (let check = 0; check < 19; check += 1) {
+      assert.equal(next({ keptUp: 1, target: 500_000 }), 'maintain-framerate')
+    }
+    assert.equal(next({ keptUp: 1, target: 500_000 }), 'maintain-resolution')
+    // The estimate isn't looked at while it grows
+    for (let check = 0; check < 3; check += 1) {
+      assert.equal(next({ keptUp: 1, target: 600_000 }), 'maintain-resolution')
+    }
+    for (let check = 0; check < 30; check += 1) {
+      assert.equal(next({ keptUp: 1, target: 2_500_000 }), 'maintain-resolution')
+    }
+  })
+
+  await it('waits twice as long to try again when a try fell short', () => {
+    const next = choosePicture()
+    function until(kept: string, target: number) {
+      let checks = 1
+      while (next({ keptUp: 1, target }) !== kept) {
+        checks += 1
+      }
+      return checks
+    }
+    until('maintain-framerate', 500_000)
+    assert.equal(until('maintain-resolution', 500_000), 20)
+    assert.equal(until('maintain-framerate', 500_000), 5)
+    assert.equal(until('maintain-resolution', 500_000), 40)
+    until('maintain-framerate', 500_000)
+    assert.equal(until('maintain-resolution', 500_000), 80)
+  })
+
+  await it('is tried sharp again even when the encoder had fallen behind', () => {
+    const next = choosePicture()
+    next({ keptUp: 0.6, target: 2_500_000 })
+    assert.equal(next({ keptUp: 0.6, target: 2_500_000 }), 'maintain-framerate')
+    for (let check = 0; check < 19; check += 1) {
+      assert.equal(next({ keptUp: 1, target: 500_000 }), 'maintain-framerate')
+    }
+    assert.equal(next({ keptUp: 1, target: 500_000 }), 'maintain-resolution')
+  })
+
   await it('stays as it is with nothing to go by', () => {
     const next = choosePicture()
     for (let check = 0; check < 10; check += 1) {
