@@ -1,9 +1,12 @@
 // A game's own save as other emulators and devices keep it, made into the file this app's emulator reads. A DS save is
 // the cartridge's memory (melonDS's .sav), which DeSmuME follows with a footer (.dsv) and an Action Replay DS precedes
 // with a header (.duc). A PlayStation save is a 128 KB memory card, which PCSX ReARMed keeps bare as its .srm, as the
-// .mcr and .mcd of other emulators are; a DexDrive (.gme), Connectix VGS (.vgs) and a PSP (.VMP) put a header before it
+// .mcr and .mcd of other emulators are; a DexDrive (.gme), Connectix VGS (.vgs) and a PSP (.VMP) put a header before it.
+// A Nintendo 64 save is one file for Mupen64Plus-Next and several for others (see n64-save.ts). A Game Boy Advance save
+// is the cartridge's memory, which VBA Next keeps in a larger file of its own
 
-import { desmumeCores, saveFromDsv } from './linked-ds/ds-save.ts'
+import { desmumeCores, dsvOf, saveFromDsv } from './linked-ds/ds-save.ts'
+import { convertN64Save } from './n64-save.ts'
 
 const encoder = new TextEncoder()
 
@@ -47,11 +50,40 @@ function plainDsSave(content: Uint8Array<ArrayBuffer>) {
 }
 
 function convertDsSave(content: Uint8Array<ArrayBuffer>, core: string) {
-  // DeSmuME is given its own .dsv as it is
-  if (desmumeCores.has(core) && endsWith(content, desmumeMark)) {
+  if (!desmumeCores.has(core)) {
+    return plainDsSave(content)
+  }
+  // DeSmuME is given its own .dsv as it is, and any other save made into one
+  if (endsWith(content, desmumeMark)) {
     return saveFromDsv(content) ? content : undefined
   }
-  return plainDsSave(content)
+  const save = plainDsSave(content)
+  return save ? dsvOf(save) : undefined
+}
+
+// VBA Next keeps a Game Boy Advance save in room for the largest flash memory with an EEPROM after it, and writes the
+// whole room out until it has seen which the game has (libretro/libretro.c in vba-next). It finds the save in a plain
+// one by itself
+const vbaNextFlashSize = 0x2_00_00
+const vbaNextSaveSize = vbaNextFlashSize + 0x20_00
+const smallFlashSize = 0x1_00_00
+const smallEepromSize = 512
+
+function isErased(memory: Uint8Array) {
+  return memory.every((byte) => byte === 0xff)
+}
+
+/** The cartridge's memory in a save as VBA Next writes it, or none when the file isn't one */
+function gbaSaveFromVbaNext(content: Uint8Array) {
+  if (content.length !== vbaNextSaveSize) {
+    return
+  }
+  const flash = content.subarray(0, vbaNextFlashSize)
+  const eeprom = content.subarray(vbaNextFlashSize)
+  if (isErased(flash) && !isErased(eeprom)) {
+    return isErased(eeprom.subarray(smallEepromSize)) ? eeprom.slice(0, smallEepromSize) : new Uint8Array(eeprom)
+  }
+  return isErased(flash.subarray(smallFlashSize)) ? flash.slice(0, smallFlashSize) : new Uint8Array(flash)
 }
 
 const memoryCardSize = 128 * 1024
@@ -76,7 +108,18 @@ function convertMemoryCard(content: Uint8Array<ArrayBuffer>) {
  */
 export function convertUploadedSave(
   content: Uint8Array<ArrayBuffer>,
-  { core, platform }: { core: string; platform: string },
+  {
+    core,
+    current,
+    fileName = '',
+    platform,
+  }: {
+    core: string
+    /** The game's save as it is now, which a Nintendo 64 file is put into */
+    current?: Uint8Array
+    fileName?: string
+    platform: string
+  },
 ) {
   if (content.length === 0) {
     return
@@ -87,6 +130,15 @@ export function convertUploadedSave(
   if (platform === 'psx') {
     return convertMemoryCard(content)
   }
+  if (platform === 'n64') {
+    return convertN64Save(content, fileName, current)
+  }
+  if (platform === 'gba' && core !== 'vba_next') {
+    const save = gbaSaveFromVbaNext(content)
+    if (save) {
+      return save
+    }
+  }
   // Another console's save is its cartridge's memory, with nothing to tell it by: only files that are plainly
   // something else are turned away
   const foreign = [zipMark, nocashMark].some((mark) => startsWith(content, mark)) || endsWith(content, desmumeMark)
@@ -95,6 +147,7 @@ export function convertUploadedSave(
 
 const commonExtensions = ['.srm', '.sav']
 const extensionsByPlatform: Partial<Record<string, string[]>> = {
+  n64: [...commonExtensions, '.eep', '.mpk', '.sra', '.fla'],
   nds: [...commonExtensions, '.dsv', '.duc'],
   psx: [...commonExtensions, '.mcr', '.mcd', '.mc', '.mem', '.gme', '.vgs', '.vmp'],
 }
@@ -110,4 +163,24 @@ export function getUploadExtensions(platform: string) {
  */
 export function getDownloadExtension(platform: string, extension: string) {
   return platform === 'psx' && extension === 'srm' ? 'mcr' : extension
+}
+
+/**
+ * A save kept for emulator `core` as other emulators read it, and the kind of file to name it: a DeSmuME .dsv as a
+ * plain .sav, and VBA Next's larger file as the cartridge's memory. None when the save is kept as they read it
+ */
+export function convertDownloadedSave(content: Uint8Array, { core, platform }: { core: string; platform: string }) {
+  if (platform === 'nds' && desmumeCores.has(core)) {
+    const save = saveFromDsv(content)
+    return save ? { content: save, extension: 'sav' } : undefined
+  }
+  if (platform === 'gba' && core === 'vba_next') {
+    const save = gbaSaveFromVbaNext(content)
+    return save ? { content: save, extension: 'sav' } : undefined
+  }
+}
+
+/** Whether a save kept for emulator `core` may be changed as it's downloaded (see convertDownloadedSave) */
+export function convertsDownloadedSave({ core, platform }: { core: string; platform: string }) {
+  return (platform === 'nds' && desmumeCores.has(core)) || (platform === 'gba' && core === 'vba_next')
 }

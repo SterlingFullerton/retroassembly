@@ -9,7 +9,13 @@ import useSWRMutation from 'swr/mutation'
 import { client, parseResponse } from '#@/api/client.ts'
 import { resolveConsole } from '#@/consoles/registry.ts'
 import { getSoloSaveKind } from '#@/emulator/linked-ds/kinds.ts'
-import { convertUploadedSave, getDownloadExtension, getUploadExtensions } from '#@/emulator/save-formats.ts'
+import {
+  convertDownloadedSave,
+  convertsDownloadedSave,
+  convertUploadedSave,
+  getDownloadExtension,
+  getUploadExtensions,
+} from '#@/emulator/save-formats.ts'
 import { DialogCloseButton } from '#@/pages/library/components/dialog-close-button.tsx'
 import { DialogRoot } from '#@/pages/library/components/dialog-root.tsx'
 import { useDate } from '#@/pages/library/hooks/use-date.ts'
@@ -28,10 +34,88 @@ const folderUploadExtensions = ['.zip']
 
 type Rom = Awaited<ReturnType<typeof loader>>['rom']
 
+/** The game's save as it is now, or none */
+async function fetchCurrentSave(core: string, rom: string) {
+  const [latest] = await parseResponse(client.game_saves.$get({ query: { core, rom } }))
+  if (!latest) {
+    return
+  }
+  const response = await fetch(getFileUrl(latest.fileId))
+  return response.ok ? new Uint8Array(await response.arrayBuffer()) : undefined
+}
+
 /** A picked save file as the game's emulator reads it, or none when it isn't a save the emulator can use */
-async function readSaveFile(file: File, game: { core: string; platform: string }) {
-  const save = convertUploadedSave(new Uint8Array(await file.arrayBuffer()), game)
+async function readSaveFile(file: File, game: { core: string; platform: string; rom: string }) {
+  // A Nintendo 64 file is one part of the emulator's save, put into the save the game has
+  const current = game.platform === 'n64' ? await fetchCurrentSave(game.core, game.rom) : undefined
+  const save = convertUploadedSave(new Uint8Array(await file.arrayBuffer()), { ...game, current, fileName: file.name })
   return save ? new File([save], file.name) : undefined
+}
+
+/**
+ * Downloads a save named `name`, kept as `fileId` for emulator `core`: as other emulators read it, when it's kept
+ * otherwise (see convertDownloadedSave)
+ */
+async function downloadSave({
+  core,
+  fileId,
+  name,
+  platform,
+}: {
+  core: string
+  fileId: string
+  name: string
+  platform: string
+}) {
+  const response = await fetch(getFileUrl(fileId))
+  const kept = new Uint8Array(await response.arrayBuffer())
+  const converted = convertDownloadedSave(kept, { core, platform })
+  const extension = converted?.extension ?? getDownloadExtension(platform, fileId.split('.').pop() ?? '')
+  const url = URL.createObjectURL(new Blob([converted?.content ?? kept]))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `${name}.${extension}`
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
+/** A save's download link, which changes the file on the way for a save other emulators read otherwise */
+function SaveDownloadLink({
+  children,
+  core,
+  fileId,
+  name,
+  platform,
+  ...props
+}: Readonly<
+  { core: string; fileId: string; name: string; platform: string } & Omit<
+    React.ComponentProps<'a'>,
+    'download' | 'href' | 'onClick'
+  >
+>) {
+  const converts = convertsDownloadedSave({ core, platform })
+  return (
+    <a
+      {...props}
+      download={`${name}.${getDownloadExtension(platform, fileId.split('.').pop() ?? '')}`}
+      href={getFileUrl(fileId)}
+      onClick={
+        converts
+          ? async (event) => {
+              event.preventDefault()
+              try {
+                await downloadSave({ core, fileId, name, platform })
+              } catch {
+                // Should the save not be read, the file is downloaded as it's kept
+                globalThis.location.assign(getFileUrl(fileId))
+              }
+            }
+          : undefined
+      }
+    >
+      {children}
+    </a>
+  )
 }
 
 /** Picks a save file from another emulator and keeps it as the game's save; `done` runs once it's kept */
@@ -52,7 +136,7 @@ function useGameSaveUpload(rom: Rom, done: () => Promise<unknown>) {
 
   const mutation = useSWRMutation('game_saves/upload', async () => {
     const picked = await fileOpen({ extensions })
-    const file = saveFolder ? picked : await readSaveFile(picked, { core, platform: rom.platform })
+    const file = saveFolder ? picked : await readSaveFile(picked, { core, platform: rom.platform, rom: rom.id })
     if (!file?.size) {
       notify(t('error.saveNotRecognized', { types: accepted }))
       return
@@ -65,7 +149,7 @@ function useGameSaveUpload(rom: Rom, done: () => Promise<unknown>) {
     }
     await done()
   })
-  return { ...mutation, accepted }
+  return { ...mutation, accepted, core }
 }
 
 /**
@@ -78,7 +162,7 @@ export function InGameSave() {
   const [open, setOpen] = useState(false)
   const refresh = useLibraryRefresh()
   const ago = useAgo()
-  const { accepted, isMutating: isUploading, trigger: upload } = useGameSaveUpload(rom, refresh)
+  const { accepted, core, isMutating: isUploading, trigger: upload } = useGameSaveUpload(rom, refresh)
   const name = getRomGoodcodes(rom).rom
 
   return (
@@ -99,14 +183,16 @@ export function InGameSave() {
       </span>
       {gameSave ? (
         <IconButton asChild variant='soft'>
-          <a
+          <SaveDownloadLink
             aria-label={t('common.download')}
+            core={core}
+            fileId={gameSave.fileId}
+            name={name}
+            platform={rom.platform}
             title={t('common.download')}
-            download={`${name}.${getDownloadExtension(rom.platform, gameSave.fileId.split('.').pop() ?? '')}`}
-            href={getFileUrl(gameSave.fileId)}
           >
             <span className='icon-[mdi--download] size-5' />
-          </a>
+          </SaveDownloadLink>
         </IconButton>
       ) : null}
       <IconButton
@@ -201,14 +287,16 @@ function InGameSaveDialog({ rom }: Readonly<{ rom: Rom }>) {
                 )}
               >
                 <IconButton asChild radius='full' variant='ghost'>
-                  <a
+                  <SaveDownloadLink
                     aria-label={t('common.download')}
-                    download={`${name}.${getDownloadExtension(rom.platform, version.fileId.split('.').pop() ?? '')}`}
-                    href={getFileUrl(version.fileId)}
+                    core={core}
+                    fileId={version.fileId}
+                    name={name}
+                    platform={rom.platform}
                     title={t('common.download')}
                   >
                     <span className='icon-[mdi--download] size-4' />
-                  </a>
+                  </SaveDownloadLink>
                 </IconButton>
                 {index === 0 ? null : (
                   <IconButton
