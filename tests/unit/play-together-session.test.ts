@@ -3,7 +3,14 @@ import { afterEach, describe, it } from 'node:test'
 import { noop } from 'es-toolkit'
 import type { Nostalgist } from 'nostalgist'
 import { createSharing, type Guest, type ShareOptions, type SharingParts } from '#@/emulator/play-together-session.ts'
-import { type Answer, invite } from '#@/emulator/play-together-signal.ts'
+import {
+  type Answer,
+  answerRestarts,
+  closeRestart,
+  hasRestart,
+  invite,
+  offerRestart,
+} from '#@/emulator/play-together-signal.ts'
 import type { HostOptions } from '#@/emulator/play-together.ts'
 
 /** A promise and the means to settle it from outside */
@@ -31,6 +38,8 @@ function fakeParts() {
     onAsk: NonNullable<HostOptions['onAsk']>
     onGuest: NonNullable<HostOptions['onGuest']>
     places?: number
+    restart?: HostOptions['restart']
+    stillThere?: HostOptions['stillThere']
     /** The player its guest's controller is, as the host last moved it */
     player?: number
   }[] = []
@@ -43,6 +52,8 @@ function fakeParts() {
         onAsk: options.onAsk ?? noop,
         onGuest: options.onGuest ?? noop,
         places: options.places,
+        restart: options.restart,
+        stillThere: options.stillThere,
       } as (typeof hosts)[number]
       hosts.push(host)
       return {
@@ -127,6 +138,48 @@ async function join(fake: Awaited<ReturnType<typeof share>>, index: number, { gu
 }
 
 await describe('sharing a game', async () => {
+  await it("passes a guest's lost connection to the server to make again, by their token, and forgets it as they go", async () => {
+    const fake = fakeParts()
+    const offered: [string, string][] = []
+    const closedTokens: string[] = []
+    fake.parts.restart = {
+      close(token) {
+        closedTokens.push(token)
+        return Promise.resolve()
+      },
+      has(token) {
+        return Promise.resolve(token === 'token-sam' && !closedTokens.includes(token))
+      },
+      offer(token, offer) {
+        offered.push([token, offer])
+        return Promise.resolve(`answer to ${offer}`)
+      },
+    }
+    const sharing = createSharing(fake.parts)
+    // oxlint-disable-next-line typescript/no-floating-promises -- sharing goes on in the background
+    sharing.startSharing(game)
+    fake.address.resolve('')
+    fake.invited.resolve(undefined)
+    await flush()
+    // Before the guest answers there's no token, so nothing to make again with
+    assert.equal(await fake.hosts[0].restart?.('too soon'), undefined)
+    assert.equal(await fake.hosts[0].stillThere?.(), undefined)
+    fake.invitations[0].answer.resolve({ answer: 'answer 0', guest: 'sam', restart: 'token-sam' })
+    await flush()
+    fake.hosts[0].onGuest(true, 2)
+    await flush()
+    assert.equal(await fake.hosts[0].restart?.('new offer'), 'answer to new offer')
+    assert.deepEqual(offered, [['token-sam', 'new offer']])
+    // Asked after by the same token
+    assert.equal(await fake.hosts[0].stillThere?.(), true)
+    fake.hosts[0].onGuest(false)
+    await flush()
+    assert.deepEqual(closedTokens, ['token-sam'])
+    assert.equal(await fake.hosts[0].restart?.('after leaving'), undefined)
+    assert.equal(await fake.hosts[0].stillThere?.(), undefined)
+    sharing.stopSharing()
+  })
+
   await it('waits for a guest, then shows who joined and as which player', async () => {
     const fake = await share()
     assert.deepEqual(fake.sharing.getSharing(), {
@@ -579,5 +632,128 @@ await describe('waiting for a guest’s answer', async () => {
       Promise.resolve(init?.method === 'POST' ? json({ code: 'CODE' }) : json({ message: 'Not found' }, 404))
     const invitation = await invite({ controls: 'snes', offer: 'offer', title: 'A game' })
     await assert.rejects(invitation.answer)
+  })
+})
+
+await describe('making a lost connection again', async () => {
+  const noMailbox = { code: 'together_no_restart', message: 'No such game to reconnect to' }
+  const realFetch = globalThis.fetch
+  afterEach(() => {
+    globalThis.fetch = realFetch
+  })
+
+  await it("leaves the host's offer and waits for the answer, asking again after a failed request", async () => {
+    const asked: string[] = []
+    const answers: (() => Response)[] = [
+      () => json(null),
+      () => {
+        throw new TypeError('Load failed')
+      },
+      () => json({ answer: 'the answer' }),
+    ]
+    // oxlint-disable-next-line typescript/require-await -- a failed request is a rejection, as fetch's is
+    globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(input instanceof Request ? input.url : String(input), 'http://localhost')
+      asked.push(`${init?.method ?? 'GET'} ${url.pathname}${url.search}`)
+      if (init?.method === 'POST') {
+        return json({ round: 3 })
+      }
+      const next = answers.shift()
+      assert.ok(next, `unexpected request to ${url.pathname}`)
+      return next()
+    }
+    assert.equal(await offerRestart({ offer: 'offer', token: 'tok', within: 10_000 }), 'the answer')
+    // The offer's left once; its answer's asked for by its number
+    assert.deepEqual(asked, [
+      'POST /api/v1/play_together/restarts/tok/offer',
+      'GET /api/v1/play_together/restarts/tok/answer?round=3',
+      'GET /api/v1/play_together/restarts/tok/answer?round=3',
+      'GET /api/v1/play_together/restarts/tok/answer?round=3',
+    ])
+  })
+
+  await it("doesn't take a failure of the server's own for the guest gone", async () => {
+    const answers = [() => json({ message: 'Unknown error' }, 500), () => json({ answer: 'the answer' })]
+    globalThis.fetch = (_input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        return Promise.resolve(json({ round: 1 }))
+      }
+      const next = answers.shift()
+      assert.ok(next)
+      return Promise.resolve(next())
+    }
+    assert.equal(await offerRestart({ offer: 'offer', token: 'tok', within: 10_000 }), 'the answer')
+  })
+
+  await it('says the guest has gone once their mailbox is, and gives up on an answer that never comes', async () => {
+    globalThis.fetch = (_input: RequestInfo | URL, init?: RequestInit) =>
+      Promise.resolve(init?.method === 'POST' ? json({ round: 1 }) : json(noMailbox, 404))
+    assert.equal(await offerRestart({ offer: 'offer', token: 'tok', within: 10_000 }), null)
+
+    globalThis.fetch = (_input: RequestInfo | URL, init?: RequestInit) =>
+      init?.method === 'POST'
+        ? Promise.resolve(json({ round: 1 }))
+        : new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))
+          })
+    // Node doesn't wait for AbortSignal.timeout alone, which a browser does
+    const keepAlive = setTimeout(noop, 1000)
+    assert.equal(await offerRestart({ offer: 'offer', token: 'tok', within: 50 }), undefined)
+    clearTimeout(keepAlive)
+  })
+
+  await it("answers each of the host's new offers once, and stops when the mailbox is gone", async () => {
+    const offers: (() => Response)[] = [
+      () => json({ offer: 'offer 1', round: 1 }),
+      () => json(null),
+      // Anything else that fails is tried again
+      () => json({ message: 'Server error' }, 500),
+      () => json({ offer: 'offer 2', round: 2 }),
+      () => json(noMailbox, 404),
+    ]
+    const answered: string[] = []
+    const asked: string[] = []
+    globalThis.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(input instanceof Request ? input.url : String(input), 'http://localhost')
+      if (init?.method === 'POST') {
+        answered.push(`${url.search} ${String(init.body)}`)
+        // The host has replaced offer 1 by the time it's answered: the next is waited for
+        return Promise.resolve(
+          url.search === '?round=1'
+            ? json({ code: 'together_old_offer', message: 'The host has sent a newer offer' }, 409)
+            : json(true),
+        )
+      }
+      asked.push(url.search)
+      const next = offers.shift()
+      assert.ok(next, 'asked for an offer after the mailbox was gone')
+      return Promise.resolve(next())
+    }
+    const last = await answerRestarts({
+      answer: (offer) => Promise.resolve(`answer to ${offer}`),
+      signal: new AbortController().signal,
+      token: 'tok',
+    })
+    assert.equal(last, 2)
+    assert.deepEqual(asked, ['?after=0', '?after=1', '?after=1', '?after=1', '?after=2'])
+    assert.deepEqual(answered, ['?round=1 {"answer":"answer to offer 1"}', '?round=2 {"answer":"answer to offer 2"}'])
+  })
+
+  await it('says whether the mailbox is still there, or nothing when the server can’t say', async () => {
+    globalThis.fetch = () => Promise.resolve(json(true))
+    assert.equal(await hasRestart('tok'), true)
+    globalThis.fetch = () => Promise.resolve(json(noMailbox, 404))
+    assert.equal(await hasRestart('tok'), false)
+    globalThis.fetch = () => Promise.resolve(json({ message: 'Unknown error' }, 500))
+    assert.equal(await hasRestart('tok'), undefined)
+    globalThis.fetch = () => Promise.reject(new TypeError('Load failed'))
+    assert.equal(await hasRestart('tok'), undefined)
+  })
+
+  await it('says whether the server was told the mailbox can go', async () => {
+    globalThis.fetch = () => Promise.resolve(json(null))
+    assert.equal(await closeRestart('tok'), true)
+    globalThis.fetch = () => Promise.reject(new TypeError('Load failed'))
+    assert.equal(await closeRestart('tok'), false)
   })
 })

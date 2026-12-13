@@ -308,6 +308,35 @@ async function describe(connection: RTCPeerConnection, address = '') {
   return JSON.stringify(description && { sdp: withReachableAddress(description.sdp, address), type: description.type })
 }
 
+/**
+ * The connection's description once `describeWith` has set it, as describe() gives it, for a connection that's being
+ * made anew: the browser lists the ways it can be reached again, and only that new list is waited for. The browser
+ * says it's listing them only after the description is set, by which time it may still say it finished the last list
+ */
+async function describeAnew(connection: RTCPeerConnection, describeWith: () => Promise<void>, address = '') {
+  const gathered = new Promise<void>((resolve) => {
+    const timer = setTimeout(done, gatheringTimeout)
+    function done() {
+      clearTimeout(timer)
+      connection.removeEventListener('icegatheringstatechange', check)
+      resolve()
+    }
+    let started = false
+    function check() {
+      if (connection.iceGatheringState === 'gathering') {
+        started = true
+      } else if (connection.iceGatheringState === 'complete' && started) {
+        done()
+      }
+    }
+    connection.addEventListener('icegatheringstatechange', check)
+  })
+  await describeWith()
+  await gathered
+  const description = connection.localDescription
+  return JSON.stringify(description && { sdp: withReachableAddress(description.sdp, address), type: description.type })
+}
+
 function parseDescription(text: string, type: 'answer' | 'offer'): RTCSessionDescriptionInit {
   const description: unknown = JSON.parse(text)
   if (
@@ -331,6 +360,26 @@ const pictureBitrate = 6_000_000
 // which showed a guest a blurred picture for its first 15 seconds. The guest is on the same network, or a VPN, where
 // this is little; if it's too much the browser comes down from it within a second or two
 const startingBitrate = 3000
+// How long a guest is out of reach before the connection is made again (see restart in hostGame), how long between
+// tries, how often the host looks, and how long the guest has to come back before they're let go, all in ms. The
+// browser makes a connection again by itself after a drop of a few seconds; one that lasts longer, or a network
+// that changed, needs making anew
+const restartAfter = 10_000
+const restartEvery = 10_000
+const outCheckEvery = 1000
+const restartWithin = 60_000
+// How long a guest whose connection's up may go unheard from, though their page sends at least once a second even
+// while hidden, before they're reached anew (see hostGame)
+const quietFor = 5000
+// How often the host looks at whether its guest is asking for parts of frames again, in ms; how many times running
+// they must have before a whole frame's sent; and the shortest time between whole frames sent that way
+const resendsCheckEvery = 250
+const resendsInARow = 2
+const wholeFrameEvery = 3000
+// A guest unheard from for this long has had a gap, as from a dropout, and is sent a whole frame if they go on asking
+// for what they missed within the while after it (see hostGame). Longer than a hidden page's once a second
+const gapFor = 2000
+const wholeFrameAfterGap = 5000
 // What the game's sound is sent at, at most, in bits a second: enough for stereo music to come through clean
 const soundBitrate = 128_000
 
@@ -465,6 +514,17 @@ export interface HostOptions {
   /** The address this browser reaches the server from, where the guest can probably reach it too */
   reachableAt?: string
   /**
+   * Hands the guest a new offer for making the connection again, once it's lost, and gives back their answer; nothing
+   * if none came; or null if the guest has gone for good, as one who joins again afresh has. Without it a lost
+   * connection is the end of the guest's game
+   */
+  restart?: (offer: string) => Promise<string | null | undefined>
+  /**
+   * Whether the guest is still there to make the connection again with: false once they've gone for good, as one who
+   * joins again afresh has; nothing if it can't be told. Asked of a guest not heard from for a while
+   */
+  stillThere?: () => Promise<boolean | undefined>
+  /**
    * Whether the emulator draws on a thread of its own: its picture is copied from the frames that thread hands over,
    * not off its canvas, which from here is only a stand-in (see copyThreadPicture)
    */
@@ -512,13 +572,47 @@ export function hostGame(options: HostOptions) {
   const channel = connection.createDataChannel(inputChannel.label, { ...inputChannel.options, id: inputChannel.id })
   channel.binaryType = 'arraybuffer'
   const padStates = receivePadStates(gamepad, onStylus)
+  let lastHeard: number | undefined
+  // When the guest was last heard from again after a gap, as on coming back from a dropout (see watchResends)
+  let backAt = Number.NEGATIVE_INFINITY
   channel.addEventListener('message', (event: MessageEvent<unknown>) => {
     if (event.data instanceof ArrayBuffer) {
-      padStates.take(new Uint8Array(event.data), performance.now())
+      const now = performance.now()
+      if (lastHeard !== undefined && now - lastHeard >= gapFor) {
+        backAt = now
+      }
+      lastHeard = now
+      padStates.take(new Uint8Array(event.data), now)
     }
   })
-  // A guest whose page stops sending, with the connection still up, has their buttons let go
-  const watchPad = setInterval(() => padStates.expire(performance.now()), 100)
+  // A guest whose page stops sending, with the connection still up, has their buttons let go. One not heard from for
+  // longer is asked after: Firefox lets its end of a connection go some seconds after this end found it back, which
+  // this end only finds out once that fails in turn, and a guest who's gone on to join again meanwhile isn't kept
+  // waiting for the game to be listed again. Only asked after: made again in the middle of a dropout, the connection
+  // fails on its way, and Firefox lets it go with it, when it would have come back by itself
+  let askedAfter = Number.NEGATIVE_INFINITY
+  const watchPad = setInterval(() => {
+    const now = performance.now()
+    padStates.expire(now)
+    if (
+      options.stillThere &&
+      joined &&
+      !ended &&
+      lastHeard !== undefined &&
+      now - lastHeard >= quietFor &&
+      now - askedAfter >= quietFor
+    ) {
+      askedAfter = now
+      // oxlint-disable-next-line typescript/no-floating-promises -- it answers for its own failures
+      askAfterGuest()
+    }
+  }, 100)
+  async function askAfterGuest() {
+    const there = await options.stillThere?.()
+    if (there === false && !ended) {
+      endGuest()
+    }
+  }
 
   // Told to the guest: which player they are, when they join and whenever the host moves them
   const controlChannel = connection.createDataChannel(commandChannel.label, {
@@ -531,6 +625,14 @@ export function hostGame(options: HostOptions) {
     }
   }
   controlChannel.addEventListener('open', tellPlayer)
+  // Told to the guest as the game ends here, or the page it's played in goes: Chromium doesn't close a connection as
+  // its page goes, which the guest would otherwise take for the connection lost for a while, and wait to make again
+  function tellEnded() {
+    if (controlChannel.readyState === 'open') {
+      controlChannel.send(JSON.stringify({ ended: true }))
+    }
+  }
+  globalThis.addEventListener?.('pagehide', tellEnded)
   // Whether the game is paused, as last said: said again once the guest can hear it, as one who joins a paused game
   // is told before their channel has opened
   let lastPause: SharedPause | undefined
@@ -636,8 +738,136 @@ export function hostGame(options: HostOptions) {
     detachGamepad = undefined
     onGuest?.(false)
   }
+  /**
+   * Has the next frame sent whole, one the guest can show without any before it, whenever the guest has asked again and
+   * again for parts of frames that never came: they're back from being out of reach, the frames sent meanwhile lost.
+   * Left to itself the guest's browser asks for each missing part for a second (Firefox) or three (Chrome) before it
+   * asks for a whole frame, and the picture stands still that long once they're back. Their connection may not even
+   * say they were gone. A guest asking now and then, on a network that loses the odd packet, is sent the parts as usual
+   */
+  let resendsAsked = 0
+  let askingFor = 0
+  let lastWholeFrame = 0
+  async function watchResends() {
+    let count = 0
+    try {
+      const reports = await connection.getStats()
+      for (const report of reports.values() as IterableIterator<Record<string, unknown>>) {
+        if (report.type === 'outbound-rtp' && report.kind === 'video' && typeof report.nackCount === 'number') {
+          count += report.nackCount
+        }
+      }
+    } catch {
+      return
+    }
+    askingFor = count > resendsAsked ? askingFor + 1 : 0
+    resendsAsked = count
+    const now = performance.now()
+    // Only just after a gap: on a network that loses some packets all along, the guest asks for them all along, and a
+    // whole frame every few seconds would only cost more of what's short
+    if (askingFor >= resendsInARow && now - backAt <= wholeFrameAfterGap && now - lastWholeFrame > wholeFrameEvery) {
+      lastWholeFrame = now
+      askingFor = 0
+      await sendWholeFrame()
+    }
+  }
+  let watchResend: ReturnType<typeof setInterval> | undefined
+  /** A picture that's stopped and started again starts with a whole frame */
+  async function sendWholeFrame() {
+    await Promise.all(
+      senders.map(async (sender) => {
+        try {
+          for (const active of [false, true]) {
+            const parameters = sender.getParameters()
+            for (const encoding of parameters.encodings) {
+              encoding.active = active
+            }
+            await sender.setParameters(parameters)
+          }
+        } catch {
+          // A browser that won't take it sends the whole frame when the guest asks
+        }
+      }),
+    )
+  }
+  /**
+   * A guest out of reach for a while, whose network changed say, or went for longer than the browser waits, is
+   * reached anew: the connection is made again over whatever networks the two are on now (see HostOptions.restart).
+   * A guest who doesn't come back within a minute is let go, as one whose connection failed is without a way to make it
+   * again
+   */
+  let outSince: number | undefined
+  let watchOut: ReturnType<typeof setInterval> | undefined
+  let restarting = false
+  let lastRestart = 0
+  async function checkOut() {
+    if (ended || outSince === undefined) {
+      clearInterval(watchOut)
+      return
+    }
+    const now = performance.now()
+    const failed = connection.connectionState === 'failed'
+    if (options.restart ? now - outSince >= restartWithin : failed) {
+      endGuest()
+      return
+    }
+    if (!restarting && (failed || now - outSince >= restartAfter) && now - lastRestart >= restartEvery) {
+      await restart()
+    }
+  }
+  async function restart() {
+    if (!options.restart) {
+      return
+    }
+    restarting = true
+    lastRestart = performance.now()
+    try {
+      const offer = await describeAnew(
+        connection,
+        async () => {
+          connection.restartIce()
+          await connection.setLocalDescription(await connection.createOffer({ iceRestart: true }))
+        },
+        reachableAt,
+      )
+      const answer = await options.restart(offer)
+      if (answer === null) {
+        endGuest()
+        return
+      }
+      if (ended || connection.signalingState !== 'have-local-offer') {
+        return
+      }
+      // With no answer the offer is taken back: the connection carries on as it was, and may come back by itself
+      await (answer ? acceptAnswer(answer) : connection.setLocalDescription({ type: 'rollback' }))
+    } catch {
+      // Tried again while the guest's still out of reach
+    } finally {
+      restarting = false
+    }
+  }
+  async function acceptAnswer(answer: string) {
+    const { sdp, type } = parseDescription(answer, 'answer')
+    await connection.setRemoteDescription({
+      sdp: withGameSound(withStartingBitrate(sdp ?? '', startingBitrate)),
+      type,
+    })
+  }
+  function goneOut() {
+    if (outSince === undefined) {
+      outSince = performance.now()
+      clearInterval(watchOut)
+      // oxlint-disable-next-line typescript/no-misused-promises -- it answers for its own failures
+      watchOut = setInterval(checkOut, outCheckEvery)
+    }
+  }
+
   async function handleState() {
     const state = connection.connectionState
+    if (state === 'connected') {
+      outSince = undefined
+      clearInterval(watchOut)
+    }
     if (state === 'connected' && !joined) {
       joined = true
       detachGamepad = attachPlayerGamepad(emulator, gamepad, { closed: options.closedPlaces?.(), last: places })
@@ -645,11 +875,18 @@ export function hostGame(options: HostOptions) {
       tellPlayer()
       clearInterval(checkCopy)
       checkCopy = setInterval(checkCopying, checkEvery)
+      clearInterval(watchResend)
+      // oxlint-disable-next-line typescript/no-misused-promises -- it answers for its own failures
+      watchResend = setInterval(watchResends, resendsCheckEvery)
       await tune()
-    } else if (state === 'disconnected') {
+    } else if (joined && (state === 'disconnected' || state === 'failed')) {
       // A guest whose network changes is out of reach for a moment and usually back within seconds, so the game goes
       // on. Their buttons are let go meanwhile, rather than held down until they're back
       padStates.letGo()
+      goneOut()
+      if (state === 'failed') {
+        await checkOut()
+      }
     } else if (state === 'failed' || state === 'closed') {
       // Gone for good, or never reached: a guest whose network can't reach this one gets as far as answering
       endGuest()
@@ -658,18 +895,16 @@ export function hostGame(options: HostOptions) {
   connection.addEventListener('connectionstatechange', handleState)
 
   return {
-    async accept(answer: string) {
-      const { sdp, type } = parseDescription(answer, 'answer')
-      await connection.setRemoteDescription({
-        sdp: withGameSound(withStartingBitrate(sdp ?? '', startingBitrate)),
-        type,
-      })
-    },
+    accept: acceptAnswer,
     close() {
+      tellEnded()
+      globalThis.removeEventListener?.('pagehide', tellEnded)
       ended = true
       connection.removeEventListener('connectionstatechange', handleState)
+      clearInterval(watchOut)
       clearInterval(checkCopy)
       clearInterval(watchPad)
+      clearInterval(watchResend)
       detachGamepad?.()
       detachGamepad = undefined
       stopWatchingPicture()
@@ -763,10 +998,11 @@ export interface GuestOptions {
   /** The host's offer */
   offer: string
   /**
-   * Told the moment the host ends the game, as its channels close. A host that simply goes away is noticed by the
-   * connection failing instead, which takes a while longer
+   * Told the moment the host ends the game: `said` when the host said so, as it ends the game or its page goes, or else
+   * as its channels close. A host that goes away without a word is noticed by the connection failing instead, which
+   * takes a while longer
    */
-  onEnd?: () => void
+  onEnd?: (said?: boolean) => void
   /** Told a game on the NAS's numbers, once a second */
   onNumbers?: (numbers: NASNumbers) => void
   /** Told where the game's picture is in what arrives, and again whenever it moves */
@@ -835,6 +1071,8 @@ export async function joinGame({
       } else if (message && typeof message === 'object' && 'player' in message) {
         const { player } = message
         onPlayer?.(typeof player === 'number' && Number.isInteger(player) && player > 0 ? player : null)
+      } else if (!commands && message && typeof message === 'object' && 'ended' in message && message.ended === true) {
+        onEnd?.(true)
       }
     } catch {
       // Neither: ignored
@@ -867,6 +1105,17 @@ export async function joinGame({
 
   return {
     answer: await describe(connection, reachableAt),
+    /** The answer to the host's new offer, made as the connection's lost, for making it again */
+    async answerRestart(restartOffer: string) {
+      return await describeAnew(
+        connection,
+        async () => {
+          await connection.setRemoteDescription(parseDescription(restartOffer, 'offer'))
+          await connection.setLocalDescription(await connection.createAnswer())
+        },
+        reachableAt,
+      )
+    },
     /** Asks the host of a person's game to pause it or resume it for everyone */
     ask(what: 'pause' | 'resume') {
       if (!commands && commandsChannel.readyState === 'open') {

@@ -152,11 +152,17 @@ func (s *Server) answerInvitation(w http.ResponseWriter, r *http.Request, scope 
 		s.answerNASInvitation(w, r, scope, id, place, answer)
 		return
 	}
-	if err := s.together.Answer(r.PathValue("code"), guestOf(scope), answer); err != nil {
+	restart, err := s.together.Answer(r.PathValue("code"), guestOf(scope), answer)
+	if err != nil {
 		writeError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, true)
+	// The token for making the connection again, should it be lost (see restartOffer)
+	if restart == "" {
+		writeJSON(w, http.StatusOK, true)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"restart": restart})
 }
 
 // guestOf is the signed-in user as the guest of a game
@@ -167,7 +173,103 @@ func guestOf(scope library.Scope) together.Guest {
 // The host asks for the guest's answer and is kept waiting for it: answered as soon as it arrives, with the guest's
 // username, or with null after a while, to ask again
 func (s *Server) invitationAnswer(w http.ResponseWriter, r *http.Request, scope library.Scope) {
-	answer, guest, err := s.together.WaitForAnswer(r.Context(), r.PathValue("code"), scope.User.ID, answerWait)
+	answered, err := s.together.WaitForAnswer(r.Context(), r.PathValue("code"), scope.User.ID, answerWait)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	if answered.Answer == "" {
+		writeJSON(w, http.StatusOK, nil)
+		return
+	}
+	reply := map[string]string{"answer": answered.Answer, "guest": answered.Guest.Name}
+	if answered.Restart != "" {
+		reply["restart"] = answered.Restart
+	}
+	writeJSON(w, http.StatusOK, reply)
+}
+
+// A host and their guest who lost their connection make it again through these, by the token each was given as the
+// guest answered (see the together package's restart.go). The host leaves a new offer, the guest waits for it and
+// answers it, and the host waits for the answer: each wait is held open like the host's wait for the first answer
+
+// round is an offer's number, as the request's query gives it under `name`
+func round(w http.ResponseWriter, r *http.Request, name string) (int, bool) {
+	var check validation
+	text := r.URL.Query().Get(name)
+	number, _ := check.OptionalInt(name, text, text != "", 0)
+	if check.Failed(w) {
+		return 0, false
+	}
+	return int(number), true
+}
+
+func (s *Server) offerRestart(w http.ResponseWriter, r *http.Request, scope library.Scope) {
+	body, ok := readJSON(w, r)
+	if !ok {
+		return
+	}
+	object, _ := body.(preference.Object)
+	var check validation
+	value, present := object["offer"]
+	offer := check.String("offer", value, present, 1)
+	if check.Failed(w) {
+		return
+	}
+	number, err := s.together.OfferRestart(r.PathValue("token"), scope.User.ID, offer)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]int{"round": number})
+}
+
+func (s *Server) restartOffer(w http.ResponseWriter, r *http.Request, scope library.Scope) {
+	after, ok := round(w, r, "after")
+	if !ok {
+		return
+	}
+	offer, number, err := s.together.WaitForRestartOffer(r.Context(), r.PathValue("token"), scope.User.ID, after, answerWait)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	if offer == "" {
+		writeJSON(w, http.StatusOK, nil)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"offer": offer, "round": number})
+}
+
+func (s *Server) answerRestart(w http.ResponseWriter, r *http.Request, scope library.Scope) {
+	number, ok := round(w, r, "round")
+	if !ok {
+		return
+	}
+	body, ok := readJSON(w, r)
+	if !ok {
+		return
+	}
+	object, _ := body.(preference.Object)
+	var check validation
+	value, present := object["answer"]
+	answer := check.String("answer", value, present, 1)
+	if check.Failed(w) {
+		return
+	}
+	if err := s.together.AnswerRestart(r.PathValue("token"), scope.User.ID, number, answer); err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, true)
+}
+
+func (s *Server) restartAnswer(w http.ResponseWriter, r *http.Request, scope library.Scope) {
+	number, ok := round(w, r, "round")
+	if !ok {
+		return
+	}
+	answer, err := s.together.WaitForRestartAnswer(r.Context(), r.PathValue("token"), scope.User.ID, number, answerWait)
 	if err != nil {
 		writeError(w, err)
 		return
@@ -176,7 +278,21 @@ func (s *Server) invitationAnswer(w http.ResponseWriter, r *http.Request, scope 
 		writeJSON(w, http.StatusOK, nil)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"answer": answer, "guest": guest.Name})
+	writeJSON(w, http.StatusOK, map[string]string{"answer": answer})
+}
+
+// Whether the mailbox is still there, at once: the host asks of a guest it hasn't heard from in a while
+func (s *Server) hasRestart(w http.ResponseWriter, r *http.Request, scope library.Scope) {
+	if !s.together.HasRestart(r.PathValue("token"), scope.User.ID) {
+		writeError(w, together.ErrNoRestart)
+		return
+	}
+	writeJSON(w, http.StatusOK, true)
+}
+
+func (s *Server) closeRestart(w http.ResponseWriter, r *http.Request, scope library.Scope) {
+	s.together.CloseRestart(r.PathValue("token"), scope.User.ID)
+	writeJSON(w, http.StatusOK, nil)
 }
 
 func (s *Server) closeInvitation(w http.ResponseWriter, r *http.Request, scope library.Scope) {

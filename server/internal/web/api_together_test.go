@@ -43,7 +43,13 @@ func TestPlayingTogether(t *testing.T) {
 	other.expect(http.StatusConflict, other.get(path))
 
 	guest.expect(http.StatusBadRequest, guest.json(http.MethodPost, path+"/answer", map[string]string{}))
-	guest.expect(http.StatusOK, guest.json(http.MethodPost, path+"/answer", map[string]string{"answer": "the answer"}))
+	var joined map[string]string
+	guest.expectJSON(http.StatusOK, &joined, guest.json(http.MethodPost, path+"/answer", map[string]string{"answer": "the answer"}))
+	// With the token for making the connection again, should it be lost
+	restart := joined["restart"]
+	if restart == "" {
+		t.Fatalf("joined %+v", joined)
+	}
 	// Only one guest joins
 	other.expect(http.StatusConflict, other.json(http.MethodPost, path+"/answer", map[string]string{"answer": "another"}))
 
@@ -52,7 +58,7 @@ func TestPlayingTogether(t *testing.T) {
 	var answered map[string]string
 	host.expectJSON(http.StatusOK, &answered, host.get(path+"/answer"))
 	// With who joined
-	if answered["answer"] != "the answer" || answered["guest"] != "guest" {
+	if answered["answer"] != "the answer" || answered["guest"] != "guest" || answered["restart"] != restart {
 		t.Fatalf("answer %+v", answered)
 	}
 	// Collected, the invitation is gone
@@ -95,6 +101,69 @@ type ownAddressAnswer struct {
 
 // With a relay set, each browser is handed a login for it: a username that's when it runs out, half a day on, and a
 // password that's the username signed with the secret the relay shares, as coturn's use-auth-secret checks it
+// A host and guest who lost their connection make it again: the host leaves an offer, the guest collects and answers
+// it, and the host collects the answer. No one else is given either, or may send one
+func TestReconnecting(t *testing.T) {
+	api := newAPI(t)
+	host := api.register(t, "host")
+	guest := api.register(t, "guest")
+	other := api.register(t, "other")
+
+	var opened struct {
+		Code string `json:"code"`
+	}
+	host.expectJSON(http.StatusOK, &opened, host.json(http.MethodPost, "/api/v1/play_together/invitations",
+		map[string]string{"controls": "nes", "offer": "the offer", "title": "Balloon Fight"}))
+	var joined map[string]string
+	guest.get("/api/v1/play_together/invitations/" + opened.Code)
+	guest.expectJSON(http.StatusOK, &joined, guest.json(http.MethodPost,
+		"/api/v1/play_together/invitations/"+opened.Code+"/answer", map[string]string{"answer": "the answer"}))
+	path := "/api/v1/play_together/restarts/" + joined["restart"]
+
+	host.expect(http.StatusBadRequest, host.json(http.MethodPost, path+"/offer", map[string]string{}))
+	guest.expect(http.StatusNotFound, guest.json(http.MethodPost, path+"/offer", map[string]string{"offer": "an offer"}))
+	other.expect(http.StatusNotFound, other.json(http.MethodPost, path+"/offer", map[string]string{"offer": "an offer"}))
+	var offered struct {
+		Round int `json:"round"`
+	}
+	host.expectJSON(http.StatusOK, &offered, host.json(http.MethodPost, path+"/offer", map[string]string{"offer": "offer 1"}))
+	if offered.Round != 1 {
+		t.Fatalf("offered %+v", offered)
+	}
+
+	other.expect(http.StatusNotFound, other.get(path+"/offer?after=0"))
+	guest.expect(http.StatusBadRequest, guest.get(path+"/offer?after=x"))
+	var offer struct {
+		Offer string `json:"offer"`
+		Round int    `json:"round"`
+	}
+	guest.expectJSON(http.StatusOK, &offer, guest.get(path+"/offer?after=0"))
+	if offer.Offer != "offer 1" || offer.Round != 1 {
+		t.Fatalf("offer %+v", offer)
+	}
+
+	other.expect(http.StatusNotFound, other.json(http.MethodPost, path+"/answer?round=1", map[string]string{"answer": "an answer"}))
+	guest.expect(http.StatusConflict, guest.json(http.MethodPost, path+"/answer?round=2", map[string]string{"answer": "an answer"}))
+	guest.expect(http.StatusOK, guest.json(http.MethodPost, path+"/answer?round=1", map[string]string{"answer": "answer 1"}))
+	guest.expect(http.StatusNotFound, guest.get(path+"/answer?round=1"))
+	var answer map[string]string
+	host.expectJSON(http.StatusOK, &answer, host.get(path+"/answer?round=1"))
+	if answer["answer"] != "answer 1" {
+		t.Fatalf("answer %+v", answer)
+	}
+
+	// Either of them closes it once they stop playing together; someone else's request changes nothing
+	other.expect(http.StatusOK, other.send(http.MethodDelete, path, "", nil))
+	host.expect(http.StatusOK, host.json(http.MethodPost, path+"/offer", map[string]string{"offer": "offer 2"}))
+	// Whether it's still there is told the pair at once, and no one else
+	host.expect(http.StatusOK, host.get(path))
+	guest.expect(http.StatusOK, guest.get(path))
+	other.expect(http.StatusNotFound, other.get(path))
+	guest.expect(http.StatusOK, guest.send(http.MethodDelete, path, "", nil))
+	host.expect(http.StatusNotFound, host.json(http.MethodPost, path+"/offer", map[string]string{"offer": "offer 3"}))
+	host.expect(http.StatusNotFound, host.get(path))
+}
+
 func TestRelayLogins(t *testing.T) {
 	t.Setenv("TURN_SECRET", "shared secret")
 	t.Setenv("TURN_URLS", "turn:100.64.0.1:3478, turn:100.64.0.1:3478?transport=tcp")

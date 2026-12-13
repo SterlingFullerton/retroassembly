@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { delay, noop } from 'es-toolkit'
+import { attemptAsync, delay, noop } from 'es-toolkit'
 import { type PointerEvent as ReactPointerEvent, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
@@ -11,7 +11,14 @@ import { guestLookStyle, isOwnSize } from '#@/emulator/guest-look.ts'
 import { bringOwnSave } from '#@/emulator/linked-ds/own-save.ts'
 import { failureWordsFor, isGameGone, isNASCode, stopNASGame } from '#@/emulator/nas-games.ts'
 import { connectGuestOnScreenGamepad } from '#@/emulator/on-screen-gamepad.ts'
-import { findInvitation, getWaysIn, listOpenGames, type OpenGame } from '#@/emulator/play-together-signal.ts'
+import {
+  answerRestarts,
+  closeRestart,
+  findInvitation,
+  getWaysIn,
+  listOpenGames,
+  type OpenGame,
+} from '#@/emulator/play-together-signal.ts'
 import {
   encodePadState,
   joinGame,
@@ -78,6 +85,13 @@ const listEvery = 3000
 const connectWithin = 20_000
 // A game on the NAS sends its numbers every second: this long without them, the connection is in trouble
 const quietFor = 4000
+// How long a person's game whose connection was lost is waited for, while its host makes it again, before it's given up
+// on: a little longer than the host waits for this end (see hostGame)
+const comeBackWithin = 65_000
+// How often the games listed are looked through for that game, as it's joined again afresh
+const rejoinEvery = 2000
+// How long a host that closed the way back is given to say it ended the game, before it's taken to have let this end go
+const saidWithin = 1000
 
 // Choosing a game, reaching its host, playing, or one of the ways it stops: the game ended, it was never reached, or
 // the connection to a game on the NAS was lost while the game may still be running
@@ -166,6 +180,8 @@ export default function JoinPage() {
   }, [])
   // The starter's End under way: the game stopping is then no news, and the menu stays up until the page is left
   const ending = useRef(false)
+  // Counts each join and each leaving: a rejoin that began before either has nothing more to do (see comeBackAnew)
+  const joinTurn = useRef(0)
   // What's said of a join that didn't work
   const [failure, setFailure] = useState<string>()
   const [found, setFound] = useState<Found>()
@@ -311,6 +327,7 @@ export default function JoinPage() {
       return
     }
     joining.current = true
+    joinTurn.current += 1
     readySound()
     if (!arrived) {
       // In the press that joins, while the browser still allows it; not waited for, the game is joined all the same
@@ -378,6 +395,38 @@ export default function JoinPage() {
   async function rejoin() {
     await join(joinedCode, { rejoin: true, started: startedHere })
   }
+
+  /**
+   * Joins a person's game again, afresh, once the connection to it is lost for good: Firefox lets a connection go
+   * after some 20 seconds out of reach, its channels with it, which nothing makes again. Its host lists the game again
+   * once they let this end go, under a new code, and it's found there by who shares it and what it is. The mailbox
+   * the two made the connection again by is closed first, which has the host let this end go at once (see
+   * offerRestart). Meanwhile the game says it's reconnecting; with no game to join in time, it ended
+   */
+  const comeBackAnew = useEffectEvent(
+    async (gone: { host?: string; lostAt: number; title: string; token?: string }) => {
+      const turn = joinTurn.current
+      // Counted from when the connection was lost, however long was spent waiting for the host to make it again
+      const until = Math.max(gone.lostAt + comeBackWithin, performance.now() + rejoinEvery * 3)
+      let closedMailbox = !gone.token
+      setTrouble(true)
+      while (mounted.current && joinTurn.current === turn && performance.now() < until) {
+        if (!closedMailbox && gone.token) {
+          closedMailbox = await closeRestart(gone.token)
+        }
+        const [, games] = await attemptAsync(listOpenGames)
+        const game = games?.find((each) => each.host === gone.host && each.title === gone.title && !each.secondConsole)
+        if (game && mounted.current && joinTurn.current === turn) {
+          await join(game.code, { arrived: true, rejoin: true })
+          return
+        }
+        await delay(rejoinEvery)
+      }
+      if (mounted.current && joinTurn.current === turn) {
+        setStage('ended')
+      }
+    },
+  )
 
   // The picture plays muted at first, which every browser allows, then the sound is let in where the browser allows it
   // without a press; otherwise a tap lets it in
@@ -462,6 +511,13 @@ export default function JoinPage() {
     }
     let closed = false
     let answered = false
+    // The token a lost connection to a person's game is made again by, when there's one. The host's new offers are
+    // answered whenever they come, for as long as the game's played: the host may find the connection lost before
+    // this end does, or this end find it back first (see answerRestarts)
+    let restartToken: string | undefined
+    const restarts = new AbortController()
+    // A lost connection's given up on if it isn't back in time
+    let comeBack: ReturnType<typeof setTimeout> | undefined
     const element = video.current
     let timer: ReturnType<typeof setInterval> | undefined
     let session: Awaited<ReturnType<typeof joinGame>> | undefined
@@ -472,13 +528,49 @@ export default function JoinPage() {
         setStage('unreachable')
       }
     }, connectWithin)
-    // A game on the NAS that stops is told apart from a connection to it that's lost, which can be joined again
-    function stopped() {
-      if (ending.current) {
+    // A game on the NAS that stops is told apart from a connection to it that's lost, which can be joined again. A
+    // person's game whose connection is lost for good is joined again afresh (see comeBackAnew)
+    let comingBack = false
+    // The host said the game ended: whatever the connection does next is no news
+    let hostEnded = false
+    // When the connection was last found lost, for how long it's been waited for
+    let lostAt: number | undefined
+    // `letGo`: the host let this end go, whatever the connection here says
+    function stopped(letGo = false) {
+      if (ending.current || comingBack) {
         return
       }
       const state = session?.connection.connectionState
-      setStage(onNAS && state !== 'connected' && state !== 'closed' ? 'lost' : 'ended')
+      const lost = (letGo || (state !== 'connected' && state !== 'closed')) && !hostEnded
+      if (lost && reached && !onNAS && found) {
+        comingBack = true
+        clearTimeout(comeBack)
+        restarts.abort()
+        clearInterval(timer)
+        session?.close()
+        // oxlint-disable-next-line typescript/no-floating-promises -- it answers for its own failures
+        comeBackAnew({
+          host: found.invitation.host,
+          lostAt: lostAt ?? performance.now(),
+          title: found.invitation.title,
+          token: restartToken,
+        })
+        return
+      }
+      setStage(onNAS && lost ? 'lost' : 'ended')
+    }
+    async function answerHostRestarts(joined: NonNullable<typeof session>, token: string) {
+      await answerRestarts({ answer: joined.answerRestart, signal: restarts.signal, token })
+      if (restarts.signal.aborted) {
+        return
+      }
+      // The host closed the mailbox: it let this end go, which joins again afresh, though the connection here may
+      // still look up, as Firefox's does a while after the host's end failed; or it ended the game, which it says over
+      // the connection, given a moment to arrive
+      await delay(saidWithin)
+      if (!restarts.signal.aborted && !closed && !hostEnded) {
+        stopped(true)
+      }
     }
 
     async function connect(joining: Found) {
@@ -487,7 +579,13 @@ export default function JoinPage() {
         commands: onNAS,
         iceServers: waysIn.iceServers,
         offer: joining.invitation.offer,
-        onEnd() {
+        onEnd(said) {
+          if (said) {
+            hostEnded = true
+            clearTimeout(comeBack)
+            restarts.abort()
+            setTrouble(false)
+          }
           if (reached && !closed) {
             stopped()
           }
@@ -520,16 +618,24 @@ export default function JoinPage() {
       }
       const { connection } = session
       connection.addEventListener('connectionstatechange', () => {
-        if (closed) {
+        if (closed || hostEnded) {
           return
         }
         const state = connection.connectionState
         if (state === 'connected') {
           reached = true
+          clearTimeout(comeBack)
+          comeBack = undefined
+          lostAt = undefined
           lastNumbers.current = performance.now()
           setTrouble(false)
           setConnection(connection)
           setStage('playing')
+        } else if (reached && restartToken && (state === 'disconnected' || state === 'failed')) {
+          // Lost, for now: the host makes the connection again, with a new offer to answer, unless no one comes back
+          setTrouble(true)
+          lostAt ??= performance.now()
+          comeBack ??= setTimeout(() => stopped(), comeBackWithin)
         } else if (state === 'disconnected') {
           setTrouble(reached)
         } else if (state === 'failed') {
@@ -542,11 +648,15 @@ export default function JoinPage() {
           setStage(reached ? 'ended' : 'unreachable')
         }
       })
-      await joining.answer(session.answer)
+      restartToken = await joining.answer(session.answer)
       answered = true
       // Left while the answer was on its way
       if (closed) {
         return
+      }
+      if (restartToken) {
+        // oxlint-disable-next-line typescript/no-floating-promises -- it answers for its own failures
+        answerHostRestarts(session, restartToken)
       }
 
       let lastSent = ''
@@ -596,6 +706,12 @@ export default function JoinPage() {
       closed = true
       clearTimeout(giveUp)
       clearInterval(timer)
+      restarts.abort()
+      clearTimeout(comeBack)
+      if (restartToken) {
+        // oxlint-disable-next-line typescript/no-floating-promises -- it answers for its own failures
+        closeRestart(restartToken)
+      }
       // A player who goes with the menu open leaves the game running for the others
       if (onNAS && latest.current.menuOpen) {
         session?.sendCommand('resume')
