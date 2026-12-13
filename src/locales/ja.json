@@ -810,6 +810,8 @@
   "saves.lastSaved": "最終セーブ",
   "saves.notInLibrary": "ライブラリにありません",
   "saves.download": "セーブデータをダウンロード",
+  "saves.downloadAs": "ダウンロード形式",
+  "saves.mostEmulators": "ほとんどのエミュレーター",
   "saves.delete": "セーブデータを削除",
   "saves.deleteTitle": "{{game}} のセーブデータを削除しますか？",
   "saves.deleteDescription": "このゲームのゲームセーブとスナップショットを削除します。元に戻せません。",

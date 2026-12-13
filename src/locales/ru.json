@@ -857,6 +857,8 @@
   "saves.lastSaved": "Последнее сохранение",
   "saves.notInLibrary": "Нет в библиотеке",
   "saves.download": "Скачать сохранения",
+  "saves.downloadAs": "Скачать как",
+  "saves.mostEmulators": "Большинство эмуляторов",
   "saves.delete": "Удалить сохранения",
   "saves.deleteTitle": "Удалить ваши сохранения игры {{game}}?",
   "saves.deleteDescription": "Будут удалены её игровые сохранения и снимки. Это нельзя отменить.",

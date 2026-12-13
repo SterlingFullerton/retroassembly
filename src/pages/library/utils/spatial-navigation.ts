@@ -45,6 +45,18 @@ export function click(element: unknown) {
   }
 }
 
+/**
+ * Presses `element` as a controller's confirm button does: a click, except on a menu button, which opens its menu on a
+ * key or a pointer and not a click. It's given Enter, as from the keyboard; this page takes no key without a code
+ */
+export function press(element: unknown) {
+  if (isFocusable(element) && element.getAttribute('aria-haspopup') === 'menu') {
+    element.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'Enter' }))
+    return
+  }
+  click(element)
+}
+
 export function focus(element: unknown) {
   if (typeof element === 'string') {
     focus(document.body.querySelector(element))

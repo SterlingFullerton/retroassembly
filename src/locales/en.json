@@ -823,6 +823,8 @@
   "saves.lastSaved": "Last saved",
   "saves.notInLibrary": "Not in the library",
   "saves.download": "Download saves",
+  "saves.downloadAs": "Download as",
+  "saves.mostEmulators": "Most emulators",
   "saves.delete": "Delete saves",
   "saves.deleteTitle": "Delete your saves of {{game}}?",
   "saves.deleteDescription": "This deletes its game saves and snapshots. It can't be undone.",

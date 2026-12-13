@@ -823,6 +823,8 @@
   "saves.lastSaved": "Dernière sauvegarde",
   "saves.notInLibrary": "Absent de la bibliothèque",
   "saves.download": "Télécharger les sauvegardes",
+  "saves.downloadAs": "Télécharger au format",
+  "saves.mostEmulators": "La plupart des émulateurs",
   "saves.delete": "Supprimer les sauvegardes",
   "saves.deleteTitle": "Supprimer vos sauvegardes de {{game}} ?",
   "saves.deleteDescription": "Ses sauvegardes de jeu et ses instantanés seront supprimés. Cette action est irréversible.",

@@ -810,6 +810,8 @@
   "saves.lastSaved": "마지막 저장",
   "saves.notInLibrary": "라이브러리에 없음",
   "saves.download": "세이브 다운로드",
+  "saves.downloadAs": "다운로드 형식",
+  "saves.mostEmulators": "대부분의 에뮬레이터",
   "saves.delete": "세이브 삭제",
   "saves.deleteTitle": "{{game}}의 세이브를 삭제할까요?",
   "saves.deleteDescription": "이 게임의 게임 저장과 스냅샷이 삭제됩니다. 되돌릴 수 없습니다.",

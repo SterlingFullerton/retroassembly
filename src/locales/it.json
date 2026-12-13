@@ -823,6 +823,8 @@
   "saves.lastSaved": "Ultimo salvataggio",
   "saves.notInLibrary": "Non nella libreria",
   "saves.download": "Scarica i salvataggi",
+  "saves.downloadAs": "Scarica come",
+  "saves.mostEmulators": "La maggior parte degli emulatori",
   "saves.delete": "Elimina i salvataggi",
   "saves.deleteTitle": "Eliminare i tuoi salvataggi di {{game}}?",
   "saves.deleteDescription": "Verranno eliminati i salvataggi di gioco e le istantanee. L'operazione non può essere annullata.",
