@@ -510,19 +510,26 @@ export type PictureKept = 'maintain-framerate' | 'maintain-resolution'
  * to spare. Its sending is smooth instead once the browser's estimate of what it can send (`target`) is under
  * shortOfBitrate, or the encoder doesn't keep up with the frames it's given, two checks running: kept sharp on a
  * network that can't carry it, the picture is blocks, or comes a few frames a second. Sharp again after plentyFor
- * checks with plentyOfBitrate or more, and the encoder keeping up
+ * checks with plentyOfBitrate or more, and the encoder keeping up, if it was the network that was short. Not if it was
+ * the encoder, with the network to spare: the browser sends a picture of a size at no more than a rate of its own
+ * (Firefox 2.5 Mbit/s at a DS console's), its estimate stays there, and a busy scene was a few dozen frames a second
+ * again each time it was sharp, every few seconds through a race. Kept smooth, the browser has it sharp itself when
+ * it can
  */
 export function choosePicture() {
   let kept: PictureKept = 'maintain-resolution'
   let short = 0
   let plenty = 0
+  let forGood = false
   return ({ keptUp, target }: { keptUp?: number; target?: number }) => {
     const behind = keptUp !== undefined && keptUp < keptUpAt
-    short = behind || (target !== undefined && target < shortOfBitrate) ? short + 1 : 0
+    const lacking = target !== undefined && target < shortOfBitrate
+    short = behind || lacking ? short + 1 : 0
     plenty = !behind && target !== undefined && target >= plentyOfBitrate ? plenty + 1 : 0
     if (kept === 'maintain-resolution' && short >= shortFor) {
       kept = 'maintain-framerate'
-    } else if (kept === 'maintain-framerate' && plenty >= plentyFor) {
+      forGood = behind && !lacking
+    } else if (kept === 'maintain-framerate' && !forGood && plenty >= plentyFor) {
       kept = 'maintain-resolution'
     }
     return kept
