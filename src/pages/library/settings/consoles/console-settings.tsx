@@ -8,6 +8,7 @@ import { platformMap, type PlatformName } from '#@/constants/platform.ts'
 import { stressTests } from '#@/emulator/stress-tests.ts'
 import { DeviceSpeed, performanceSection } from '#@/pages/library/components/device-info/device-speed.tsx'
 import { usePreference } from '#@/pages/library/hooks/use-preference.ts'
+import { isFrameCore } from '#@/utils/isomorphic/emulator-files.ts'
 import { SettingsTitle } from '../settings-title.tsx'
 import { UpdateButton } from '../update-button.tsx'
 import { BIOSOptions } from './bios-options.tsx'
@@ -18,7 +19,8 @@ import { RewindSettings } from './rewind-settings.tsx'
 
 /**
  * One console's settings: its keys, its shader, rewinding, the emulator that plays it and that emulator's options, how
- * it performs on this device, and its BIOS files
+ * it performs on this device, and its BIOS files. A console played by a player page of its own (the GameCube's and
+ * Wii's Dolphin) has none of RetroArch's: its keys, shaders and rewinding are the player's, so only its emulator shows
  */
 export function ConsoleSettings({ platform }: Readonly<{ platform: PlatformName }>) {
   const { t } = useTranslation()
@@ -35,6 +37,7 @@ export function ConsoleSettings({ platform }: Readonly<{ platform: PlatformName 
 
   const { core } = preference.emulator.platform[platform]
   const coreOptions = coreOptionsMap[core] || []
+  const frame = isFrameCore(core)
 
   async function handleValueChange(value: CoreName) {
     await update({ emulator: { platform: { [platform]: { core: value } } } })
@@ -42,11 +45,17 @@ export function ConsoleSettings({ platform }: Readonly<{ platform: PlatformName 
 
   return (
     <div className='flex flex-col divide-y divide-(--gray-a4) *:py-2.5'>
-      <ConsoleControls platform={platform} />
-
-      <PlatformShaderSettings key={platform} platform={platform} />
-
-      <RewindSettings platform={platform} />
+      {frame ? (
+        <p className='text-sm text-(--gray-11)' data-testid='frame-emulator-note'>
+          {t('dolphin.settingsNote')}
+        </p>
+      ) : (
+        <>
+          <ConsoleControls platform={platform} />
+          <PlatformShaderSettings key={platform} platform={platform} />
+          <RewindSettings platform={platform} />
+        </>
+      )}
 
       <label className='flex flex-wrap items-center justify-between gap-x-2'>
         <SettingsTitle as='h4' className='mb-0 text-base font-normal'>

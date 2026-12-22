@@ -6,9 +6,9 @@ import { type MouseEvent, type ReactNode, useEffect, useRef, useState, useSyncEx
 import { useTranslation } from 'react-i18next'
 import { generatePath, useLoaderData, useLocation, useNavigate } from 'react-router'
 import { platformMap } from '#@/constants/platform.ts'
+import { DolphinStartError, DolphinUnsupportedError } from '#@/emulator/dolphin/game.ts'
 import { getLinkedKind } from '#@/emulator/linked-ds/kinds.ts'
 import { useLaunchButton } from '#@/pages/library/atoms.ts'
-import { useSession } from '#@/pages/library/components/emulator-portal/emulator-session-provider.tsx'
 import { useFocusIndicator } from '#@/pages/library/hooks/use-focus-indicator.ts'
 import { usePreference } from '#@/pages/library/hooks/use-preference.ts'
 import { DownloadError } from '#@/pages/library/utils/download.ts'
@@ -21,8 +21,9 @@ import { needsCrossOriginIsolation } from '#@/utils/isomorphic/cross-origin-isol
 import { InGameSave } from '../../platform/rom/components/in-game-save.tsx'
 import { LaunchButton, type LaunchButtonProgress } from '../../platform/rom/components/launch-button.tsx'
 import { type Snapshot, Snapshots } from '../../platform/rom/components/snapshots.tsx'
-import { EmulatorPortal } from '../emulator-portal/emulator-portal.tsx'
 import { EmulatorSessionProvider } from '../emulator-portal/emulator-session-provider.tsx'
+import { GamePortal } from '../emulator-portal/game-portal.tsx'
+import { useLaunchSession } from '../emulator-portal/launch-session.ts'
 import { BioseMissingMessage } from './biose-missing-message.tsx'
 import { OnDeviceLine } from './on-device-line.tsx'
 import { useCanHostLinked } from './use-can-host-linked.ts'
@@ -75,7 +76,7 @@ function GameButtonsContent({
     prepare,
     startWithFriends,
     warmUp,
-  } = useSession()
+  } = useLaunchSession()
   const linkable = useCanHostLinked(rom.platform)
   // Which button was pressed, while its game loads, and whether it's taken long enough to show how far it's got.
   // Loads under half a second show nothing, so a small game doesn't flash anything up
@@ -490,7 +491,7 @@ function GameButtonsContent({
         {startContent(startIconOnly)}
       </LaunchButton>
 
-      <EmulatorPortal />
+      <GamePortal />
     </div>
   )
 
@@ -607,7 +608,7 @@ function GameButtonsContent({
             </DropdownMenu.Content>
           </DropdownMenu.Root>
         ) : null}
-        <EmulatorPortal />
+        <GamePortal />
       </div>
       {serverStatus}
     </div>
@@ -623,6 +624,13 @@ function GameButtonsContent({
 
 /** What a failed start is said to be: a game whose file isn't on the server, a download, or the emulator */
 function startErrorText(error: unknown, t: TFunction) {
+  // The GameCube's and Wii's player: a browser without what it needs, or the player stopping
+  if (error instanceof DolphinUnsupportedError) {
+    return t('error.dolphinUnsupported')
+  }
+  if (error instanceof DolphinStartError) {
+    return t('error.dolphinStopped')
+  }
   if (!(error instanceof DownloadError)) {
     return t('error.failedToLoadEmulator')
   }
