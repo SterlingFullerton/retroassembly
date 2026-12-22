@@ -118,6 +118,31 @@ func TestConsoleFrame(t *testing.T) {
 	}
 }
 
+// The Dolphin web player's files are isolated, for its threads, and its page may only be shown by the app's own pages
+func TestDolphinPlayerHeaders(t *testing.T) {
+	s := &Server{threadedConsoles: map[string]bool{}, linkedThreadedConsoles: map[string]bool{}}
+	handler := s.isolation(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	for _, test := range []struct {
+		path, csp string
+		player    bool
+	}{
+		{"/dolphin/2cb4d320dfa9b20a/index.html", "frame-ancestors 'self'", true},
+		{"/dolphin/2cb4d320dfa9b20a/dolphin-emu-nogui.wasm", "", true},
+		{"/dolphin/index.html", "", false},
+		{"/assets/dolphin/2cb4d320dfa9b20a/index.html", "", false},
+	} {
+		recorder := httptest.NewRecorder()
+		handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, test.path, nil))
+		header := recorder.Header()
+		player := header.Get("Cross-Origin-Opener-Policy") == "same-origin" &&
+			header.Get("Cross-Origin-Embedder-Policy") == "require-corp" &&
+			header.Get("Cross-Origin-Resource-Policy") == "same-origin"
+		if player != test.player || header.Get("Content-Security-Policy") != test.csp {
+			t.Errorf("%s: isolated %v, CSP %q", test.path, player, header.Get("Content-Security-Policy"))
+		}
+	}
+}
+
 // A threaded console's pages are isolated always; the pages of one whose linked games use threads, only while linked
 // games are offered
 func TestIsolation(t *testing.T) {

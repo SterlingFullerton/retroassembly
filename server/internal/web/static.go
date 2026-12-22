@@ -20,8 +20,9 @@ func init() {
 // keep them but check each time
 var fingerprintedPath = regexp.MustCompile(`^/assets/[^/]+-[\w-]{8}\.\w+$`)
 
-// An emulator's files are in a folder named after its version (/cores/retroarch-1.22.2/), so they never change either
-var versionedPath = regexp.MustCompile(`^/cores/[^/]+-\d[\w.]*/`)
+// An emulator's files are in a folder named after its version (/cores/retroarch-1.22.2/), or the Dolphin web player's
+// after its build's fingerprint (/dolphin/2cb4d320dfa9b20a/), so they never change either
+var versionedPath = regexp.MustCompile(`^/(?:cores/[^/]+-\d[\w.]*|dolphin/[0-9a-f]{16})/`)
 
 // Artwork that comes with the app (consoles' pictures, the shaders' previews, the logo) changes rarely: it's kept for
 // a day without asking, rather than checked each time a page shows thirty of them

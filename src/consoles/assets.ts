@@ -16,3 +16,14 @@ export const shadersRepository = {
   repository: 'libretro/glsl-shaders',
   version: '468f67b6f6788e2719d1dd28dfb2c9b7c3db3cc7',
 }
+
+/**
+ * The Dolphin web player, the GameCube's and Wii's emulator, shipped with the app as src/assets/cores/dolphin_player.zip
+ * (scripts/cores/pack-dolphin.ts): the zip's fingerprint, which names the folder it's served from, and the commit of
+ * the port it was built from
+ */
+export const dolphinPlayer = {
+  commit: '7490602c86afde00566cac78b3d448695482cb4c',
+  repository: 'cwmagnus/dolphin',
+  sha256: '2cb4d320dfa9b20a4bc4217776f9a19cd1ae1928b5a065a0ae2f7ff8a2d63021',
+}

@@ -122,6 +122,28 @@ The patch is the bridge as the threaded melonDS DS was built with it. The zips b
 melonDS DS plain and linked) were built with earlier versions, whose unthreaded code is the same but for the plain and
 linked melonDS DS's lacking Gambatte's `netpacketEager`, which they don't use.
 
+## Dolphin
+
+The GameCube's and Wii's emulator isn't a RetroArch core: it's a WebAssembly port of Dolphin with a page of its own,
+the Dolphin web player, which renders on its own thread with its own WebGL, needs WebAssembly JSPI (Chrome 137 or
+newer, Firefox 153 or newer, not Safari) and streams discs of several GB from the browser's private file system (OPFS).
+So it isn't started by Nostalgist: the game's page shows the player in a frame and drives it with messages
+(`src/emulator/dolphin/`), as its `EMBEDDING.md` describes.
+
+- **The files:** `dolphin_player.zip` holds the build's `Binaries` folder as the player needs it, packed by
+  `scripts/cores/pack-dolphin.ts <Binaries folder>`, which writes its line in `SHA256SUMS`. `src/consoles/assets.ts`
+  names the zip's fingerprint and the commit it was built from; a unit test checks them. The zip isn't unpacked into
+  the repository: the dev server answers its files from it, and the build writes them out, in `/dolphin/<the first 16
+  hex digits of the fingerprint>/`, so a browser keeps them for good and fetches a new build at its new address.
+- **Isolation:** the player runs on threads, so its files are sent cross-origin isolated (COOP `same-origin`, COEP
+  `require-corp`, CORP `same-origin`), as the GameCube's and Wii's pages are, and its page may be framed only by the
+  app's own (`frame-ancestors 'self'`). It's on the app's own origin, so it fetches the game from the app with the
+  player's session, and takes commands only from the app's pages (`?host=`).
+- **Its module:** `src/emulator/dolphin/dolphin-embed.js` is the player's own module for the page that frames it,
+  copied unchanged from the zip (a unit test checks it), with its types beside it.
+- **Saves:** snapshots are the player's `saveState`, kept with the game's other snapshots under `dolphin`; the game's
+  own save is the files `getSaves` gives (its memory card files, or a Wii title's data), kept as one zip.
+
 ## Sources
 
 | Emulator           | Console              | Source                                                                                                                                                                                                       |
@@ -131,6 +153,7 @@ linked melonDS DS's lacking Gambatte's `netpacketEager`, which they don't use.
 | `stella2014`       | Atari 2600           | [libretro/stella2014-libretro](https://github.com/libretro/stella2014-libretro) 4a7da82                                                                                                                      |
 | `mupen64plus_next` | Nintendo 64          | [libretro/mupen64plus-libretro-nx](https://github.com/libretro/mupen64plus-libretro-nx) f275caf, with `mupen64plus_next_libretro.patch` and `mupen64plus_next_libretro.retroarch.patch`                      |
 | `desmume`          | Nintendo DS          | [libretro/desmume](https://github.com/libretro/desmume) 95b4d79, with `desmume_libretro.patch` and `desmume2015_libretro.retroarch.patch`                                                                    |
+| `dolphin`          | GameCube, Wii        | [cwmagnus/dolphin](https://github.com/cwmagnus/dolphin) `wasm-port` 7490602, the Dolphin web player's build (see above)                                                                                      |
 | `desmume2015`      | Nintendo DS          | [libretro/desmume2015](https://github.com/libretro/desmume2015) 422b688, with its patches                                                                                                                    |
 | `gambattelink`     | Game Boy, linked     | [libretro/gambatte-libretro](https://github.com/libretro/gambatte-libretro) b14881d, with `gambattelink_libretro.patch`, `netpacket.retroarch.patch` and `desmume2015_libretro.retroarch.patch`              |
 | `melonds`          | Nintendo DS          | [libretro/melonDS](https://github.com/libretro/melonDS) 4081e83, with `melonds_libretro.patch` and `desmume2015_libretro.retroarch.patch`                                                                    |
