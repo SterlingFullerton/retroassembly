@@ -4,7 +4,8 @@ import { describe, it } from 'node:test'
 import { resolveConsole } from '#@/consoles/registry.ts'
 import { coreDisplayNameMap } from '#@/constants/core.ts'
 import { platformMap, platforms } from '#@/constants/platform.ts'
-import { getCoreUrl, isBundledCore } from '#@/utils/isomorphic/emulator-files.ts'
+import { dolphinPlayerFolder } from '#@/utils/isomorphic/dolphin-player.ts'
+import { getCoreUrl, isBundledCore, isFrameCore } from '#@/utils/isomorphic/emulator-files.ts'
 
 // The fixtures record what the app decided for each console before the registry; the registry must decide the same
 async function readFixture(name: string) {
@@ -35,7 +36,12 @@ await describe('console registry', async () => {
     const emulators = Object.fromEntries(
       Object.keys(coreDisplayNameMap).map((core) => [
         core,
-        { bundled: isBundledCore(core), displayName: coreDisplayNameMap[core], url: getCoreUrl(core) },
+        {
+          bundled: isBundledCore(core),
+          displayName: coreDisplayNameMap[core],
+          // An emulator in a frame of its own is the player page's folder, not a RetroArch core
+          url: isFrameCore(core) ? dolphinPlayerFolder : getCoreUrl(core),
+        },
       ]),
     )
     assert.deepEqual(emulators, data.emulators)

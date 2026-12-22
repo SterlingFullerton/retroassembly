@@ -1048,5 +1048,41 @@
       "stickAxes": "left",
       "threads": true
     }
+  },
+  "gc/dolphin": {
+    "coin": false,
+    "controls": "generic",
+    "hints": "generic",
+    "keyboard": "standard",
+    "launch": {
+      "attachVirtualGamepad": false,
+      "audioLatency": null,
+      "canvasThumbnail": false,
+      "dualShockRemap": false,
+      "nudgeAfterStart": false,
+      "rewindBufferSize": 100,
+      "runAhead": false,
+      "shaderCache": null,
+      "stickAxes": null,
+      "threads": true
+    }
+  },
+  "wii/dolphin": {
+    "coin": false,
+    "controls": "generic",
+    "hints": "generic",
+    "keyboard": "standard",
+    "launch": {
+      "attachVirtualGamepad": false,
+      "audioLatency": null,
+      "canvasThumbnail": false,
+      "dualShockRemap": false,
+      "nudgeAfterStart": false,
+      "rewindBufferSize": 100,
+      "runAhead": false,
+      "shaderCache": null,
+      "stickAxes": null,
+      "threads": true
+    }
   }
 }

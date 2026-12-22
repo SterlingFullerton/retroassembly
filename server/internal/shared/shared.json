@@ -28,6 +28,7 @@
       "gba": "Nintendo - Game Boy Advance",
       "gbc": "Nintendo - Game Boy Color",
       "gamegear": "Sega - Game Gear",
+      "gc": "Nintendo - GameCube",
       "genesis": "Sega - Mega Drive - Genesis",
       "odyssey2": "Magnavox - Odyssey2",
       "sms": "Sega - Master System - Mark III",
@@ -46,6 +47,7 @@
       "sfc": "Nintendo - Super Nintendo Entertainment System",
       "snes": "Nintendo - Super Nintendo Entertainment System",
       "vb": "Nintendo - Virtual Boy",
+      "wii": "Nintendo - Wii",
       "wonderswan": "Bandai - WonderSwan",
       "wonderswancolor": "Bandai - WonderSwan Color"
     },
@@ -2517,6 +2519,7 @@
     "a5200",
     "desmume",
     "desmume2015",
+    "dolphin",
     "fbneo",
     "fceumm",
     "freechaf",
@@ -2688,6 +2691,12 @@
           "rewindEnabled": true,
           "shader": "inherit"
         },
+        "gc": {
+          "bioses": [],
+          "core": "dolphin",
+          "rewindEnabled": false,
+          "shader": "inherit"
+        },
         "n64": {
           "bioses": [],
           "core": "mupen64plus_next",
@@ -2722,6 +2731,12 @@
           "bioses": [],
           "core": "mednafen_vb",
           "rewindEnabled": true,
+          "shader": "inherit"
+        },
+        "wii": {
+          "bioses": [],
+          "core": "dolphin",
+          "rewindEnabled": false,
           "shader": "inherit"
         },
         "channelf": {
@@ -2882,6 +2897,7 @@
     "gba": [".gba", ".zip"],
     "gbc": [".gb", ".gbc", ".cgb", ".sgb", ".zip"],
     "gamegear": [".gg", ".zip"],
+    "gc": [".iso", ".rvz", ".gcz", ".ciso"],
     "genesis": [".md", ".gen", ".zip"],
     "odyssey2": [".bin", ".zip"],
     "sms": [".sms", ".zip"],
@@ -2900,6 +2916,7 @@
     "sfc": [".smc", ".sfc", ".zip"],
     "snes": [".smc", ".sfc", ".zip"],
     "vb": [".vb", ".vboy", ".zip"],
+    "wii": [".iso", ".rvz", ".gcz", ".wbfs", ".ciso"],
     "wonderswan": [".ws", ".zip"],
     "wonderswancolor": [".wsc", ".zip"]
   },
@@ -2959,6 +2976,10 @@
     "gbc": {
       "launchbox": "Nintendo Game Boy Color",
       "libretro": ["Nintendo - Game Boy Color"]
+    },
+    "gc": {
+      "launchbox": "Nintendo GameCube",
+      "libretro": ["Nintendo - GameCube"]
     },
     "genesis": {
       "launchbox": "Sega Genesis",
@@ -3032,6 +3053,10 @@
       "launchbox": "Philips Videopac+",
       "libretro": ["Philips - Videopac+"]
     },
+    "wii": {
+      "launchbox": "Nintendo Wii",
+      "libretro": ["Nintendo - Wii"]
+    },
     "wonderswan": {
       "launchbox": "WonderSwan",
       "libretro": ["Bandai - WonderSwan"]
@@ -3056,6 +3081,8 @@
         "nav.history": "Historie",
         "platform.n64": "Nintendo 64",
         "platform.nds": "Nintendo DS",
+        "platform.gc": "Nintendo GameCube",
+        "platform.wii": "Wii",
         "platform.arcade": "Arcade",
         "platform.atari2600": "Atari 2600",
         "platform.atari5200": "Atari 5200",
@@ -3104,6 +3131,8 @@
         "nav.history": "Verlauf",
         "platform.n64": "Nintendo 64",
         "platform.nds": "Nintendo DS",
+        "platform.gc": "Nintendo GameCube",
+        "platform.wii": "Wii",
         "platform.arcade": "Arcade",
         "platform.atari2600": "Atari 2600",
         "platform.atari5200": "Atari 5200",
@@ -3152,6 +3181,8 @@
         "nav.history": "History",
         "platform.n64": "Nintendo 64",
         "platform.nds": "Nintendo DS",
+        "platform.gc": "Nintendo GameCube",
+        "platform.wii": "Wii",
         "platform.arcade": "Arcade",
         "platform.atari2600": "Atari 2600",
         "platform.atari5200": "Atari 5200",
@@ -3200,6 +3231,8 @@
         "nav.history": "History",
         "platform.n64": "Nintendo 64",
         "platform.nds": "Nintendo DS",
+        "platform.gc": "Nintendo GameCube",
+        "platform.wii": "Wii",
         "platform.arcade": "Arcade",
         "platform.atari2600": "Atari 2600",
         "platform.atari5200": "Atari 5200",
@@ -3248,6 +3281,8 @@
         "nav.history": "Historial",
         "platform.n64": "Nintendo 64",
         "platform.nds": "Nintendo DS",
+        "platform.gc": "Nintendo GameCube",
+        "platform.wii": "Wii",
         "platform.arcade": "Arcade",
         "platform.atari2600": "Atari 2600",
         "platform.atari5200": "Atari 5200",
@@ -3296,6 +3331,8 @@
         "nav.history": "Historique",
         "platform.n64": "Nintendo 64",
         "platform.nds": "Nintendo DS",
+        "platform.gc": "Nintendo GameCube",
+        "platform.wii": "Wii",
         "platform.arcade": "Jeu vidéo d'arcade",
         "platform.atari2600": "Atari 2600",
         "platform.atari5200": "Atari 5200",
@@ -3344,6 +3381,8 @@
         "nav.history": "Cronologia",
         "platform.n64": "Nintendo 64",
         "platform.nds": "Nintendo DS",
+        "platform.gc": "Nintendo GameCube",
+        "platform.wii": "Wii",
         "platform.arcade": "Arcade",
         "platform.atari2600": "Atari 2600",
         "platform.atari5200": "Atari 5200",
@@ -3392,6 +3431,8 @@
         "nav.history": "歴史",
         "platform.n64": "Nintendo 64",
         "platform.nds": "ニンテンドーDS",
+        "platform.gc": "ニンテンドーゲームキューブ",
+        "platform.wii": "Wii",
         "platform.arcade": "アーケードゲーム",
         "platform.atari2600": "Atari 2600",
         "platform.atari5200": "Atari 5200",
@@ -3440,6 +3481,8 @@
         "nav.history": "역사",
         "platform.n64": "Nintendo 64",
         "platform.nds": "닌텐도 DS",
+        "platform.gc": "닌텐도 게임큐브",
+        "platform.wii": "Wii",
         "platform.arcade": "아케이드",
         "platform.atari2600": "Atari 2600",
         "platform.atari5200": "Atari 5200",
@@ -3488,6 +3531,8 @@
         "nav.history": "Histórico",
         "platform.n64": "Nintendo 64",
         "platform.nds": "Nintendo DS",
+        "platform.gc": "Nintendo GameCube",
+        "platform.wii": "Wii",
         "platform.arcade": "Arcade",
         "platform.atari2600": "Atari 2600",
         "platform.atari5200": "Atari 5200",
@@ -3536,6 +3581,8 @@
         "nav.history": "История",
         "platform.n64": "Nintendo 64",
         "platform.nds": "Nintendo DS",
+        "platform.gc": "Nintendo GameCube",
+        "platform.wii": "Wii",
         "platform.arcade": "Аркада",
         "platform.atari2600": "Atari 2600",
         "platform.atari5200": "Atari 5200",
@@ -3584,6 +3631,8 @@
         "nav.history": "历史",
         "platform.n64": "Nintendo 64",
         "platform.nds": "任天堂 DS",
+        "platform.gc": "任天堂 GameCube",
+        "platform.wii": "Wii",
         "platform.arcade": "街机",
         "platform.atari2600": "雅达利2600",
         "platform.atari5200": "雅达利5200",
@@ -3632,6 +3681,8 @@
         "nav.history": "歷史記錄",
         "platform.n64": "Nintendo 64",
         "platform.nds": "任天堂 DS",
+        "platform.gc": "任天堂 GameCube",
+        "platform.wii": "Wii",
         "platform.arcade": "街機",
         "platform.atari2600": "Atari 2600",
         "platform.atari5200": "Atari 5200",
@@ -3684,6 +3735,7 @@
     "gba": "platform.gameBoyAdvance",
     "gbc": "platform.gameBoyColor",
     "gamegear": "platform.gameGear",
+    "gc": "platform.gc",
     "genesis": "platform.genesis",
     "odyssey2": "platform.magnavoxOdyssey2",
     "sms": "platform.masterSystem",
@@ -3702,6 +3754,7 @@
     "sfc": "platform.sfc",
     "snes": "platform.snes",
     "vb": "platform.virtualBoy",
+    "wii": "platform.wii",
     "wonderswan": "platform.wonderswan",
     "wonderswancolor": "platform.wonderswanColor"
   },
@@ -3720,12 +3773,14 @@
     "gb": 1,
     "gba": 1,
     "gbc": 1,
+    "gc": 4,
     "n64": 4,
     "nds": 1,
     "nes": 2,
     "sfc": 2,
     "snes": 2,
     "vb": 1,
+    "wii": 4,
     "channelf": 2,
     "colecovision": 2,
     "odyssey2": 2,
@@ -3756,6 +3811,7 @@
     "gba",
     "gbc",
     "gamegear",
+    "gc",
     "genesis",
     "odyssey2",
     "sms",
@@ -3774,9 +3830,10 @@
     "sfc",
     "snes",
     "vb",
+    "wii",
     "wonderswan",
     "wonderswancolor"
   ],
   "searchLength": 100,
-  "threadedConsoles": ["psp"]
+  "threadedConsoles": ["gc", "psp", "wii"]
 }

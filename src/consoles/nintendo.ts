@@ -159,6 +159,20 @@ export const nintendoConsoles = {
       },
     ],
   },
+  gc: {
+    // Played by the Dolphin web player in a frame of its own, not by RetroArch (see src/emulator/dolphin/)
+    cores: ['dolphin'],
+    displayNameI18nKey: 'platform.gc',
+    fileExtensions: ['.iso', '.rvz', '.gcz', '.ciso'],
+    info: {
+      developer: 'Nintendo IRD',
+      manufacturer: 'Nintendo',
+      notesI18nKey: 'platform.gcNote',
+      releaseDate: '2001-11-18T00:00:00-08:00',
+    },
+    libretroName: 'Nintendo - GameCube',
+    players: 4,
+  },
   n64: {
     cores: ['mupen64plus_next'],
     displayNameI18nKey: 'platform.n64',
@@ -285,5 +299,19 @@ export const nintendoConsoles = {
         cores: ['mednafen_vb'],
       },
     ],
+  },
+  wii: {
+    // Played by the Dolphin web player in a frame of its own, as the GameCube is
+    cores: ['dolphin'],
+    displayNameI18nKey: 'platform.wii',
+    fileExtensions: ['.iso', '.rvz', '.gcz', '.wbfs', '.ciso'],
+    info: {
+      developer: 'Nintendo IRD',
+      manufacturer: 'Nintendo',
+      notesI18nKey: 'platform.wiiNote',
+      releaseDate: '2006-11-19T00:00:00-08:00',
+    },
+    libretroName: 'Nintendo - Wii',
+    players: 4,
   },
 } as const satisfies Record<string, ConsoleDefinition>

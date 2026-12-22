@@ -141,6 +141,10 @@ export interface EmulatorDefinition {
   /** The extension of the game's own save (memory card, battery save) as the emulator writes it; srm when left out */
   saveFileType?: string
   launch?: LaunchProfile
-  /** Shipped with the app, built for this fork, or from the RetroArch Emscripten build */
-  source: 'bundled' | 'retroarch'
+  /**
+   * Shipped with the app, built for this fork, or from the RetroArch Emscripten build; or `frame`: no RetroArch core
+   * at all, but a player page of its own, shipped with the app and shown in a frame (the Dolphin web player, see
+   * src/emulator/dolphin/)
+   */
+  source: 'bundled' | 'frame' | 'retroarch'
 }

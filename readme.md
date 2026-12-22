@@ -16,6 +16,7 @@ This is an independent fork, maintained separately from the original project.
 - Games on several discs grouped into one, with disc switching while playing
 - The games' own saves (memory cards, battery saves) kept alongside snapshots
 - PlayStation Portable games
+- GameCube and Wii games, with the Dolphin web player (Chrome 137 or Firefox 153 and newer)
 - Games kept on the device for quicker starts, and a page to manage them
 - Shared libraries: other accounts can play the owner's games with their own saves
 - Games run on the server for devices that can't run them, with the optional game service
@@ -42,8 +43,9 @@ The server in the container runs as user and group 1000, not root; set `PUID` an
 keep running as root. Files earlier images wrote as root are handed to that user when the container starts; files owned
 by anyone else, such as a game collection mounted from the host, are left alone, so make sure that user can read them.
 
-PlayStation Portable games need the page to be served over HTTPS (or `localhost`), as the emulator runs on several
-threads.
+PlayStation Portable, GameCube and Wii games need the page to be served over HTTPS (or `localhost`), as their
+emulators run on several threads. GameCube and Wii games also need a browser with WebAssembly JSPI: Chrome 137 or newer,
+or Firefox 153 or newer, and not Safari yet.
 
 ### Games already on the server
 
@@ -165,7 +167,9 @@ Docker. On Windows, the server binary's name and a few setup steps differ: see [
 
 ## Supported consoles
 
-Emulation is powered by [Nostalgist.js](https://nostalgist.js.org/) and RetroArch cores.
+Emulation is powered by [Nostalgist.js](https://nostalgist.js.org/) and RetroArch cores, and for the GameCube and Wii
+by a WebAssembly port of [Dolphin](https://dolphin-emu.org/), its own player shown in a frame (see
+`src/assets/cores/readme.md`).
 
 | Console                                 | Available Emulators                                |
 | --------------------------------------- | -------------------------------------------------- |
@@ -181,6 +185,7 @@ Emulation is powered by [Nostalgist.js](https://nostalgist.js.org/) and RetroArc
 | Game Boy                                | `mgba`, `gearboy`, `gambatte`, `tgbdual`           |
 | Game Boy Advance                        | `mgba`, `vba_next`                                 |
 | Game Boy Color                          | `mgba`, `gearboy`, `gambatte`, `tgbdual`           |
+| GameCube                                | `dolphin`                                          |
 | Game Gear                               | `genesis_plus_gx`, `gearsystem`                    |
 | Genesis / Mega Drive                    | `genesis_plus_gx`, `picodrive`                     |
 | Magnavox - Odyssey2 / Philips Videopac+ | `o2em`                                             |
@@ -197,6 +202,7 @@ Emulation is powered by [Nostalgist.js](https://nostalgist.js.org/) and RetroArc
 | Sega SG-1000                            | `gearsystem`                                       |
 | Super NES / Super Famicom               | `snes9x`, `snes9x2002`, `snes9x2005`, `snes9x2010` |
 | Virtual Boy                             | `mednafen_vb`                                      |
+| Wii                                     | `dolphin`                                          |
 | WonderSwan                              | `mednafen_wswan`                                   |
 | WonderSwan Color                        | `mednafen_wswan`                                   |
 

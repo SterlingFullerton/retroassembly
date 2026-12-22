@@ -20,6 +20,7 @@ export const gameInfoPlatforms = {
   gb: { launchbox: 'Nintendo Game Boy', libretro: ['Nintendo - Game Boy'] },
   gba: { launchbox: 'Nintendo Game Boy Advance', libretro: ['Nintendo - Game Boy Advance'] },
   gbc: { launchbox: 'Nintendo Game Boy Color', libretro: ['Nintendo - Game Boy Color'] },
+  gc: { launchbox: 'Nintendo GameCube', libretro: ['Nintendo - GameCube'] },
   genesis: { launchbox: 'Sega Genesis', libretro: ['Sega - Mega Drive - Genesis'] },
   megadrive: { launchbox: 'Sega Genesis', libretro: ['Sega - Mega Drive - Genesis'] },
   n64: { launchbox: 'Nintendo 64', libretro: ['Nintendo - Nintendo 64'] },
@@ -44,6 +45,7 @@ export const gameInfoPlatforms = {
   },
   vb: { launchbox: 'Nintendo Virtual Boy', libretro: ['Nintendo - Virtual Boy'] },
   videopac: { launchbox: 'Philips Videopac+', libretro: ['Philips - Videopac+'] },
+  wii: { launchbox: 'Nintendo Wii', libretro: ['Nintendo - Wii'] },
   wonderswan: { launchbox: 'WonderSwan', libretro: ['Bandai - WonderSwan'] },
   wonderswancolor: { launchbox: 'WonderSwan Color', libretro: ['Bandai - WonderSwan Color'] },
 } as const satisfies Record<PlatformName, { launchbox: string; libretro: readonly string[] }>
