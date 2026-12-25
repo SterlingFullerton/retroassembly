@@ -30,8 +30,8 @@ import { getRomGoodcodes } from '#@/utils/client/library.ts'
 import { aimAtSnapshots } from './snapshots.tsx'
 import { useAgo } from './use-ago.ts'
 
-// An emulator that keeps its saves in a folder (PPSSPP's SAVEDATA) is given that folder as a zip; any other, a save
-// file from another emulator (see emulator/save-formats.ts)
+// An emulator that keeps its saves in a folder (PPSSPP's SAVEDATA), or whose save is a zip of its files (the Dolphin
+// player's), is given them as a zip; any other, a save file from another emulator (see emulator/save-formats.ts)
 const folderUploadExtensions = ['.zip']
 
 type Rom = Awaited<ReturnType<typeof loader>>['rom']
@@ -223,13 +223,14 @@ function useGameSaveUpload(rom: Rom, done: () => Promise<unknown>) {
   const core = shared?.core ?? chosenCore
   const saveFileType = shared?.type ?? ownType
 
-  const extensions = saveFolder ? folderUploadExtensions : getUploadExtensions(rom.platform)
+  const zipped = Boolean(saveFolder) || ownType === 'zip'
+  const extensions = zipped ? folderUploadExtensions : getUploadExtensions(rom.platform)
   // The kinds of file taken, as a player reads them: said beside the button, and when a file is turned away
   const accepted = extensions.join(', ')
 
   const mutation = useSWRMutation('game_saves/upload', async () => {
     const picked = await fileOpen({ extensions })
-    const file = saveFolder ? picked : await readSaveFile(picked, { core, platform: rom.platform, rom: rom.id })
+    const file = zipped ? picked : await readSaveFile(picked, { core, platform: rom.platform, rom: rom.id })
     if (!file?.size) {
       notify(t('error.saveNotRecognized', { types: accepted }))
       return
