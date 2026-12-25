@@ -55,6 +55,8 @@ export interface DolphinGameEvents {
 // How long the player is given to shut Dolphin down before its frame is removed all the same: it asks a Wii game to
 // finish first, and ends one that doesn't after 4 s, then waits for it to stop
 const stopTimeoutMs = 25_000
+// How long Dolphin is waited for to shut down after a boot that failed, before its game is removed from its storage
+const forgetTimeoutMs = 5000
 // How long a picture of the game may take
 const screenshotTimeoutMs = 3000
 
@@ -140,10 +142,17 @@ export class DolphinGame {
         ),
       )
     })
+    // Dolphin shut down, which it does after a boot that failed
+    const stopped = new Promise<void>((resolve) => {
+      offs.push(this.#player.on('stopped', () => resolve()))
+    })
     try {
       await this.#startPlayer(options)
       const result = await running
       if (result instanceof DolphinStartError) {
+        if (result.boot) {
+          await this.#forgetGame(options.game.name, stopped)
+        }
         throw result
       }
       this.gameId = result
@@ -253,6 +262,18 @@ export class DolphinGame {
       this.#events.onStorageFreed?.(removed)
       await this.#player.start(copyStartOptions(options))
     }
+  }
+
+  /**
+   * Takes a game that couldn't boot out of the player's storage, once Dolphin has shut down (it won't remove the game
+   * it's playing): the file isn't one it can run, and a fixed one downloads afresh
+   */
+  async #forgetGame(name: string | undefined, stopped: Promise<void>) {
+    if (!name) {
+      return
+    }
+    await attemptAsync(() => withTimeout(() => stopped, forgetTimeoutMs))
+    await attemptAsync(() => this.#player.removeGame(name))
   }
 
   /** Removes every game the player keeps but `keep`, and says which it removed */

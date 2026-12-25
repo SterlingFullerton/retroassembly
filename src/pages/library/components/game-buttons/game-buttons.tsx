@@ -370,8 +370,13 @@ function GameButtonsContent({
           <span className='icon-[mdi--warning-decagram] shrink-0' />
           <span className='min-w-0 text-sm'>
             <span className='opacity-60'>{startErrorText(error, t)}</span>
-            {/* What went wrong, in the browser's or the emulator's own words: for whoever looks into it */}
-            {error instanceof Error && error.message && !(error instanceof DownloadError) ? (
+            {/* What went wrong, in the browser's or the emulator's own words: for whoever looks into it. The Dolphin
+                player's says what the app's words say already, so it's left to the console */}
+            {error instanceof Error &&
+            error.message &&
+            !(error instanceof DownloadError) &&
+            !(error instanceof DolphinStartError) &&
+            !(error instanceof DolphinUnsupportedError) ? (
               <span className='block text-xs [overflow-wrap:anywhere] opacity-60' data-testid='start-error-reason'>
                 {error.message}
               </span>

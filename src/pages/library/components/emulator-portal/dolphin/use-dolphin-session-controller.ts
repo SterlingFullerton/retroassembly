@@ -6,7 +6,7 @@ import { useLoaderData } from 'react-router'
 import { client } from '#@/api/client.ts'
 import { getVolume } from '#@/emulator/audio.ts'
 import { type DolphinEvents, DolphinPlayer } from '#@/emulator/dolphin/dolphin-embed.js'
-import { DolphinGame, type DolphinStartError, DolphinUnsupportedError } from '#@/emulator/dolphin/game.ts'
+import { DolphinGame, DolphinStartError, DolphinUnsupportedError } from '#@/emulator/dolphin/game.ts'
 import { createDolphinFrame, getDolphinStartOptions, showDolphinFrame } from '#@/emulator/dolphin/launch.ts'
 import { packDolphinSaves, unpackDolphinSaves } from '#@/emulator/dolphin/saves.ts'
 import { getWiiExtension, rememberWiiGameId } from '#@/emulator/dolphin/wii-extension.ts'
@@ -242,6 +242,9 @@ export function useDolphinSessionController() {
         rememberWiiGameId(rom.id, gameId)
       }
     } catch (launchError) {
+      if (launchError instanceof DolphinStartError) {
+        console.error('The Dolphin player could not start the game:', launchError.message, launchError.log)
+      }
       if (started) {
         await started.exit()
       } else {

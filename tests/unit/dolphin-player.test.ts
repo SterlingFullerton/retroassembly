@@ -513,10 +513,10 @@ await describe('a game in the Dolphin player', async () => {
     assert.equal(game.getStatus(), 'initial')
   })
 
-  await it("fails a boot that ends before the game's first picture, with Dolphin's log", async () => {
-    const fake = createFakePlayer()
+  await it("fails a boot that ends before the game's first picture, with Dolphin's log, and forgets the file", async () => {
+    const fake = createFakePlayer({ stored: ['Broken Game (USA) ~b1.iso', 'Kept ~k1.rvz'] })
     const game = new DolphinGame(fake.player, noop)
-    const starting = game.start(startOptions)
+    const starting = game.start({ game: { name: 'Broken Game (USA) ~b1.iso', url: 'u' } })
     await delay(0)
     fake.emit('error', { log: ['Unknown disc'], message: 'The game could not be started', phase: 'boot' })
     fake.emit('stopped', { code: 1 })
@@ -526,6 +526,8 @@ await describe('a game in the Dolphin player', async () => {
       assert.deepEqual(error.log, ['Unknown disc'])
       return true
     })
+    // Removed once Dolphin had stopped; the other kept disc stays
+    assert.deepEqual([...fake.games], ['Kept ~k1.rvz'])
   })
 
   await it('says a start is slow only while it starts, and whether its snapshot loaded', async () => {
