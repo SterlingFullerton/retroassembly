@@ -23,6 +23,7 @@ import {
 } from '#@/emulator/dolphin/launch.ts'
 import { isDolphinSavePath, packDolphinSaves, unpackDolphinSaves } from '#@/emulator/dolphin/saves.ts'
 import { describeStoredGames } from '#@/emulator/dolphin/storage.ts'
+import { getDefaultWiiExtension } from '#@/emulator/dolphin/wii-extension.ts'
 import { getKeyCodeFromName, getKeyNameFromCode } from '#@/pages/library/utils/keyboard.ts'
 import { needsCrossOriginIsolation } from '#@/utils/isomorphic/cross-origin-isolation.ts'
 import {
@@ -307,6 +308,36 @@ await describe("starting a game in Dolphin's player", async () => {
     assert.equal(plain.state, undefined)
     assert.equal(plain.settings?.volume, 0)
     assert.equal(getDolphinVolume({ level: 140, muted: false }), 100)
+  })
+})
+
+await describe("a Wii game's Wii Remote", async () => {
+  await it('has a Nunchuk plugged in, but for Wii Sports, known by its game id or before its first start by its title', () => {
+    assert.equal(getDefaultWiiExtension({ gameId: 'RMGE01' }), 'nunchuk')
+    assert.equal(getDefaultWiiExtension({ gameId: 'RSPE01' }), 'none')
+    assert.equal(getDefaultWiiExtension({ gameId: 'rspp01', title: 'Anything' }), 'none')
+    assert.equal(getDefaultWiiExtension({ title: 'Wii Sports (USA) (Rev 1)' }), 'none')
+    assert.equal(getDefaultWiiExtension({ title: 'Wii Sports Resort (Europe)' }), 'nunchuk')
+    assert.equal(getDefaultWiiExtension({ title: 'Super Mario Galaxy' }), 'nunchuk')
+    assert.equal(getDefaultWiiExtension({}), 'nunchuk')
+  })
+
+  await it('is given to the player at the start, and a GameCube game is told nothing of one', () => {
+    const wii = getDolphinStartOptions({
+      fileId: 'w',
+      fileName: 'Wii Sports.wbfs',
+      gameUrl: 'u',
+      volume: { level: 50, muted: false },
+      wiimoteExtension: 'none',
+    })
+    assert.equal(wii.settings?.wiimoteExtension, 'none')
+    const gameCube = getDolphinStartOptions({
+      fileId: 'g',
+      fileName: 'G.iso',
+      gameUrl: 'u',
+      volume: { level: 50, muted: false },
+    })
+    assert.ok(!('wiimoteExtension' in (gameCube.settings ?? {})))
   })
 })
 

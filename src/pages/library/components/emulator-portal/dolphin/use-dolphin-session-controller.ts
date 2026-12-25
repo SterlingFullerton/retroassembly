@@ -9,6 +9,7 @@ import { type DolphinEvents, DolphinPlayer } from '#@/emulator/dolphin/dolphin-e
 import { DolphinGame, type DolphinStartError, DolphinUnsupportedError } from '#@/emulator/dolphin/game.ts'
 import { createDolphinFrame, getDolphinStartOptions, showDolphinFrame } from '#@/emulator/dolphin/launch.ts'
 import { packDolphinSaves, unpackDolphinSaves } from '#@/emulator/dolphin/saves.ts'
+import { getWiiExtension, rememberWiiGameId } from '#@/emulator/dolphin/wii-extension.ts'
 import { saveQueue } from '#@/emulator/save-queue.ts'
 import { useEmulatorLaunched, useIsFullscreen, useLaunchButton } from '#@/pages/library/atoms.ts'
 import { useLibraryRefresh } from '#@/pages/library/hooks/use-library-refresh.ts'
@@ -21,6 +22,7 @@ import { type Download, getLoadingProgress } from '#@/pages/library/utils/loadin
 import { focus, offCancel } from '#@/pages/library/utils/spatial-navigation.ts'
 import type { clientLoader as loader } from '#@/pages/routes/library-platform-rom.tsx'
 import { inFullscreen, leaveFullscreen, toggleFullscreen, wantsGameFullscreen } from '#@/utils/client/fullscreen.ts'
+import { getRomGoodcodes } from '#@/utils/client/library.ts'
 import type { ChosenState } from '../hooks/use-emulator.ts'
 import type { LaunchSession } from '../launch-session.ts'
 
@@ -224,7 +226,7 @@ export function useDolphinSessionController() {
       })
       started = running
       giving.current = running
-      await running.start(
+      const gameId = await running.start(
         getDolphinStartOptions({
           fileId: rom.fileId,
           fileName: rom.fileName,
@@ -232,8 +234,13 @@ export function useDolphinSessionController() {
           saves,
           state: startState,
           volume: getVolume(),
+          wiimoteExtension: rom.platform === 'wii' ? getWiiExtension(rom.id, getRomGoodcodes(rom).rom) : undefined,
         }),
       )
+      // Known for the next start, by which the Wii Remote may get another default
+      if (rom.platform === 'wii' && gameId) {
+        rememberWiiGameId(rom.id, gameId)
+      }
     } catch (launchError) {
       if (started) {
         await started.exit()

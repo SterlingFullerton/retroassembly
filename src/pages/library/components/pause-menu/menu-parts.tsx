@@ -166,7 +166,7 @@ export function FullscreenSwitch({
 }
 
 // A choice of one of several, in the style of the settings page's tabs
-const choiceClass =
+export const choiceClass =
   'h-9 rounded-full border border-solid px-4 text-sm transition-colors aria-pressed:border-white aria-pressed:bg-white aria-pressed:text-black border-white/40 text-white/90 hover:bg-white/15'
 
 /**

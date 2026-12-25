@@ -20,6 +20,7 @@ import { inFullscreen, onFullscreenChange, toggleFullscreen } from '#@/utils/cli
 import { getRomGoodcodes } from '#@/utils/client/library.ts'
 import { useDolphinSession } from './dolphin-session-context.ts'
 import { DolphinStates } from './dolphin-states.tsx'
+import { WiiExtensionChoice } from './wii-extension-choice.tsx'
 
 // The pause menu of a GameCube or Wii game: the same menu as every game's, with what the Dolphin player has. Its
 // snapshots are the player's own, kept with the game's others; it has no shaders, emulator options, rewind or playing
@@ -54,12 +55,14 @@ function useMenuPages(onClose: () => void) {
 function DolphinControls() {
   const { t } = useTranslation()
   const keyboard = useKeyboardMapping()
+  const rom = useRom()
   return (
     <div className='flex flex-col gap-3 text-sm'>
       <div className='flex flex-wrap gap-x-4 gap-y-2'>
         <GameInputMessageItem keyNames={[keyboard.$pause]}>{t('emulator.pause')}</GameInputMessageItem>
       </div>
       <p className='text-white/80'>{t('dolphin.controls')}</p>
+      {rom.platform === 'wii' ? <WiiExtensionChoice romId={rom.id} title={getRomGoodcodes(rom).rom} /> : null}
     </div>
   )
 }

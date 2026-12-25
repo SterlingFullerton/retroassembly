@@ -53,6 +53,7 @@ export function getDolphinStartOptions({
   saves,
   state,
   volume,
+  wiimoteExtension,
 }: {
   fileId: string
   fileName: string
@@ -63,11 +64,17 @@ export function getDolphinStartOptions({
   /** A save state to continue from */
   state?: Uint8Array
   volume: { level: number; muted: boolean }
+  /** What's plugged into a Wii game's Wii Remote; nothing said for a GameCube game */
+  wiimoteExtension?: 'none' | 'nunchuk'
 }): DolphinStartOptions {
   return {
     game: { name: getDolphinGameName(fileId, fileName), url: gameUrl },
     ...(saves && saves.length > 0 ? { saves } : {}),
-    settings: { speedLimit: true, volume: getDolphinVolume(volume) },
+    settings: {
+      speedLimit: true,
+      volume: getDolphinVolume(volume),
+      ...(wiimoteExtension ? { wiimoteExtension } : {}),
+    },
     ...(state ? { state: new Uint8Array(state).buffer } : {}),
   }
 }
