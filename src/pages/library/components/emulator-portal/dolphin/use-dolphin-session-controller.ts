@@ -5,8 +5,8 @@ import { useTranslation } from 'react-i18next'
 import { useLoaderData } from 'react-router'
 import { client } from '#@/api/client.ts'
 import { getVolume } from '#@/emulator/audio.ts'
-import { DolphinPlayer } from '#@/emulator/dolphin/dolphin-embed.js'
-import { DolphinGame, DolphinStartError, DolphinUnsupportedError } from '#@/emulator/dolphin/game.ts'
+import { type DolphinEvents, DolphinPlayer } from '#@/emulator/dolphin/dolphin-embed.js'
+import { DolphinGame, type DolphinStartError, DolphinUnsupportedError } from '#@/emulator/dolphin/game.ts'
 import { createDolphinFrame, getDolphinStartOptions, showDolphinFrame } from '#@/emulator/dolphin/launch.ts'
 import { packDolphinSaves, unpackDolphinSaves } from '#@/emulator/dolphin/saves.ts'
 import { saveQueue } from '#@/emulator/save-queue.ts'
@@ -81,6 +81,15 @@ export function useDolphinSessionController() {
   // The game's own save as this page last knew it, and the server's save it came from (see getGameSave)
   const knownGameSave = useRef<{ content?: Uint8Array; from?: string }>({})
   const launching = useRef(false)
+  // The start being given up, from the notice that it's taking long: it ends quietly, with nothing said under Start
+  const giving = useRef<DolphinGame | undefined>(undefined)
+  const givenUp = useRef(false)
+  // Automatic snapshots held back: the game was to continue from a snapshot that didn't load, and started from the
+  // beginning instead, which a snapshot taken now would put in the good one's place as the newest. Until the player
+  // takes or loads one themselves
+  const [snapshotsHeld, setSnapshotsHeld] = useState(false)
+  // Told of the keys and buttons the frame sends the page (see DolphinPortal)
+  const hostInput = useRef<((input: DolphinEvents['input']) => void) | undefined>(undefined)
   const exitingRef = useRef(false)
   const noSleep = useRef<NoSleep | undefined>(undefined)
 
@@ -145,12 +154,22 @@ export function useDolphinSessionController() {
   }
 
   // A game that stopped by itself, once running: put away, and said with the game's buttons, with Retry
-  async function crash(started: DolphinGame, message: string) {
-    console.error('The Dolphin player stopped:', message)
+  async function crash(started: DolphinGame, crashed: DolphinStartError) {
+    console.error('The Dolphin player stopped:', crashed.message, crashed.log)
     settle(started)
+    setSnapshotsHeld(false)
     await leaveFullscreen()
-    setError(new DolphinStartError(message))
+    setError(crashed)
     notify(t('error.dolphinStopped'))
+  }
+
+  /** Gives up a start that's taking long, as the notice that says so offers */
+  async function giveUp() {
+    const starting = giving.current
+    if (starting) {
+      givenUp.current = true
+      await starting.exit()
+    }
   }
 
   /** Starts the game: from the start, from the newest snapshot (`withState`), or from one picked (`from`) */
@@ -159,6 +178,7 @@ export function useDolphinSessionController() {
       return
     }
     launching.current = true
+    givenUp.current = false
     setError(undefined)
     downloads.current.clear()
     setLoadingProgress(getLoadingProgress([]))
@@ -182,11 +202,28 @@ export function useDolphinSessionController() {
       const shown = createDolphinFrame(document)
       frame = shown
       const running = new DolphinGame(new DolphinPlayer(shown), () => shown.remove(), {
-        onCrash: (message) => crash(running, message),
-        onProgress: (loaded, total) => report('game', { kind: 'game', loaded, total }),
+        onCrash: (crashed) => crash(running, crashed),
+        onInput: (input) => hostInput.current?.(input),
+        // The player's own files, then the game's the first time it's played on this browser
+        onProgress: (what, loaded, total) =>
+          what === 'player'
+            ? report('emulator', { kind: 'emulator', loaded, total })
+            : report('game', { kind: 'game', loaded, total }),
+        onStalled(seconds, log) {
+          console.warn(`The game shows nothing after ${seconds} s`, log)
+          notify(t('dolphin.stalled'), { action: { label: t('common.exit'), run: giveUp }, tone: 'info' })
+        },
+        onStateLoaded(ok) {
+          if (!ok && startState) {
+            setSnapshotsHeld(true)
+            notify(t('dolphin.stateNotLoaded'))
+          }
+        },
         onStats: setStats,
+        onStorageFreed: () => notify(t('dolphin.storageFreed'), { tone: 'info' }),
       })
       started = running
+      giving.current = running
       await running.start(
         getDolphinStartOptions({
           fileId: rom.fileId,
@@ -204,9 +241,14 @@ export function useDolphinSessionController() {
         frame?.remove()
       }
       await leaveLaunchFullscreen(enteringFullscreen)
+      // Given up from the notice: nothing failed
+      if (givenUp.current) {
+        return
+      }
       throw launchError
     } finally {
       launching.current = false
+      giving.current = undefined
       setPreparing(false)
     }
 
@@ -244,14 +286,23 @@ export function useDolphinSessionController() {
     )
   }
 
-  /** Takes a snapshot of the game, with `picture` as its thumbnail where one was taken before the game was paused */
-  async function saveSnapshot(type: 'auto' | 'manual', picture?: Blob) {
+  /**
+   * Takes a snapshot of the game, with a picture of it, which the player takes paused too. An automatic one isn't taken
+   * while they're held back (see snapshotsHeld); one the player takes lets them go on again
+   */
+  async function saveSnapshot(type: 'auto' | 'manual') {
     if (!game?.isStarted()) {
       throw new Error('No game is running')
     }
+    if (type === 'auto' && snapshotsHeld) {
+      return
+    }
     const snapshot = await game.saveState()
-    const thumbnail = picture ?? (await game.screenshot()) ?? (await blankPicture())
+    const thumbnail = (await game.screenshot()) ?? (await blankPicture())
     await saveQueue.save({ core: dolphinCore, rom: rom.id, state: new Blob([snapshot]), thumbnail, type })
+    if (type === 'manual') {
+      setSnapshotsHeld(false)
+    }
   }
 
   /** Puts the game back to a snapshot kept on the server */
@@ -260,7 +311,19 @@ export function useDolphinSessionController() {
       return
     }
     const content = await download('load', 'files', getFileUrl(snapshot.fileId))
+    // Rejected when Dolphin couldn't load it, which the menu says
     await game.loadState(content)
+    setSnapshotsHeld(false)
+  }
+
+  /** Has `listener` told of each key and button the frame sends the page; returns how to stop */
+  function onHostInput(listener: (input: DolphinEvents['input']) => void) {
+    hostInput.current = listener
+    return () => {
+      if (hostInput.current === listener) {
+        hostInput.current = undefined
+      }
+    }
   }
 
   async function setSpeedLimit(on: boolean) {
@@ -277,6 +340,7 @@ export function useDolphinSessionController() {
     try {
       await keepGameSave()
       settle(undefined)
+      setSnapshotsHeld(false)
       await game.exit()
       await leaveFullscreen()
       if (reloadAfterExit) {
@@ -317,8 +381,10 @@ export function useDolphinSessionController() {
     launched,
     launchSession,
     loadSnapshot,
+    onHostInput,
     saveSnapshot,
     setSpeedLimit,
+    snapshotsHeld,
     speedLimit: speedLimited,
     stats,
   }

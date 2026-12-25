@@ -48,6 +48,29 @@ const knownKeyMap = {
   Tab: 'tab',
 }
 
+/**
+ * The key a name of getKeyNameFromCode's is, as KeyboardEvent.code says it (`escape` is `Escape`, `a` is `KeyA`), for
+ * what's told the keys by their codes: the Dolphin player's frame. Nothing for a name no key has
+ */
+export function getKeyCodeFromName(name: string) {
+  const known = Object.entries(knownKeyMap).find(([, keyName]) => keyName === name)
+  if (known) {
+    return known[0]
+  }
+  if (/^[a-z]$/u.test(name)) {
+    return `Key${name.toUpperCase()}`
+  }
+  if (/^num\d$/u.test(name)) {
+    return `Digit${name.slice(3)}`
+  }
+  if (/^f\d{1,2}$/u.test(name)) {
+    return name.toUpperCase()
+  }
+  if (/^keypad\d$/u.test(name)) {
+    return `Numpad${name.slice(6)}`
+  }
+}
+
 export function getKeyNameFromCode(code: string) {
   if (code in knownKeyMap) {
     return knownKeyMap[code]

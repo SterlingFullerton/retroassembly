@@ -13,13 +13,17 @@ import {
   DolphinStartError,
   DolphinUnsupportedError,
 } from '#@/emulator/dolphin/game.ts'
+import { getDolphinHostInput, getPauseButtons } from '#@/emulator/dolphin/host-input.ts'
 import {
   getDolphinFrameAttributes,
   getDolphinGameName,
   getDolphinStartOptions,
   getDolphinVolume,
+  parseDolphinGameName,
 } from '#@/emulator/dolphin/launch.ts'
 import { isDolphinSavePath, packDolphinSaves, unpackDolphinSaves } from '#@/emulator/dolphin/saves.ts'
+import { describeStoredGames } from '#@/emulator/dolphin/storage.ts'
+import { getKeyCodeFromName, getKeyNameFromCode } from '#@/pages/library/utils/keyboard.ts'
 import { needsCrossOriginIsolation } from '#@/utils/isomorphic/cross-origin-isolation.ts'
 import {
   dolphinPlayerFiles,
@@ -38,9 +42,13 @@ function bytes(text: string) {
 }
 
 /** A stand-in for the player: it answers each command as told, and sends events when the test says */
-function createFakePlayer({ unsupported = [] as string[] } = {}) {
+function createFakePlayer({ startFails = [] as string[], stored = [] as string[], unsupported = [] as string[] } = {}) {
   const listeners = new Map<string, Set<(detail: unknown) => void>>()
   const calls: string[] = []
+  // What each start was given, as the player took it
+  const starts: DolphinStartOptions[] = []
+  const games = new Set(stored)
+  const failures = [...startFails]
   let screenshotWaits = false
   const player: DolphinPlayerLike = {
     dispose: () => calls.push('dispose'),
@@ -51,9 +59,17 @@ function createFakePlayer({ unsupported = [] as string[] } = {}) {
         gameId: 'GALE01',
       })
     },
+    listGames: () => {
+      calls.push('listGames')
+      return Promise.resolve({
+        games: [...games].map((name) => ({ name, size: 1, stored: 0 })),
+        quota: 100,
+        usage: 100,
+      })
+    },
     loadState: () => {
       calls.push('loadState')
-      return Promise.resolve('loading')
+      return Promise.resolve('loaded')
     },
     on(event, listener) {
       const set = listeners.get(event) ?? new Set()
@@ -65,7 +81,11 @@ function createFakePlayer({ unsupported = [] as string[] } = {}) {
       calls.push('pause')
       return Promise.resolve('paused')
     },
-    ready: () => Promise.resolve({ finished: false, protocol: 1, ready: true, running: false, unsupported }),
+    ready: () => Promise.resolve({ finished: false, protocol: 2, ready: true, running: false, unsupported }),
+    removeGame: (name) => {
+      calls.push(`removeGame ${name}`)
+      return Promise.resolve(games.delete(name))
+    },
     resume: () => {
       calls.push('resume')
       return Promise.resolve('resumed')
@@ -81,6 +101,10 @@ function createFakePlayer({ unsupported = [] as string[] } = {}) {
       }
       return new Blob(['png'])
     },
+    setHostInput: (input) => {
+      calls.push(`setHostInput ${JSON.stringify(input)}`)
+      return Promise.resolve('set')
+    },
     setSpeedLimit: (on) => {
       calls.push(`setSpeedLimit ${on}`)
       return Promise.resolve(on)
@@ -89,9 +113,15 @@ function createFakePlayer({ unsupported = [] as string[] } = {}) {
       calls.push(`setVolume ${volume}`)
       return Promise.resolve(volume)
     },
-    start: () => {
+    start: (options) => {
       calls.push('start')
-      return Promise.resolve('starting')
+      // Handed over, as postMessage transfers them: the buffers given are emptied
+      starts.push(structuredClone(options))
+      if (options.state) {
+        structuredClone(options.state, { transfer: [options.state] })
+      }
+      const failure = failures.shift()
+      return failure ? Promise.reject(new Error(failure)) : Promise.resolve('starting')
     },
     stop: () => {
       calls.push('stop')
@@ -106,7 +136,9 @@ function createFakePlayer({ unsupported = [] as string[] } = {}) {
   return {
     calls,
     emit,
+    games,
     player,
+    starts,
     waitForScreenshots() {
       screenshotWaits = true
     },
@@ -182,14 +214,67 @@ await describe('GameCube and Wii', async () => {
 })
 
 await describe("starting a game in Dolphin's player", async () => {
-  await it("keeps the game under its file's id, with the extension the disc image is told by", () => {
-    assert.equal(getDolphinGameName('abc123', 'Super Mario Sunshine (USA).RVZ'), 'abc123.rvz')
-    assert.equal(getDolphinGameName('roms/x y', 'Game.iso'), 'roms_x_y.iso')
-    assert.equal(getDolphinGameName('id', 'no extension'), 'id')
-    const long = getDolphinGameName('a'.repeat(300), 'Game.wbfs')
-    assert.equal(long.length, 200)
-    assert.ok(long.endsWith('.wbfs'))
+  await it("keeps the game under its title and its file's id, with the extension the disc image is told by", () => {
+    assert.equal(
+      getDolphinGameName('abc123', 'Super Mario Sunshine (USA).RVZ'),
+      'Super Mario Sunshine (USA) ~abc123.rvz',
+    )
+    assert.equal(getDolphinGameName('roms/x y', 'A/B~C.iso'), 'A B C ~roms_x_y.iso')
+    assert.equal(getDolphinGameName('id', ''), 'id')
+    const long = getDolphinGameName('a'.repeat(300), `${'Long '.repeat(80)}.wbfs`)
+    assert.ok(long.length <= 200)
+    assert.ok(long.endsWith(`~${'a'.repeat(64)}.wbfs`))
     assert.match(long, /^[^/\\]{1,200}$/u)
+    assert.deepEqual(parseDolphinGameName('Super Mario Sunshine (USA) ~abc123.rvz'), {
+      fileId: 'abc123',
+      title: 'Super Mario Sunshine (USA)',
+    })
+    assert.deepEqual(parseDolphinGameName('id.iso'), { fileId: 'id', title: 'id' })
+    assert.equal(parseDolphinGameName('kept by hand: game.iso'), undefined)
+  })
+
+  await it('lists the discs the player keeps by title, the newest first among equals', () => {
+    const listed = describeStoredGames([
+      { name: 'Zelda ~z1.iso', size: 3, stored: 1 },
+      { name: 'Mario ~m1.rvz', size: 1, stored: 1 },
+      { name: 'Mario ~m2.rvz', size: 2, stored: 5 },
+      { name: 'other name.iso', size: 4, stored: 0 },
+    ])
+    assert.deepEqual(
+      listed.map(({ fileId, title }) => [title, fileId]),
+      [
+        ['Mario', 'm2'],
+        ['Mario', 'm1'],
+        ['other name.iso', undefined],
+        ['Zelda', 'z1'],
+      ],
+    )
+  })
+
+  await it('has the frame send the page its pause key and buttons rather than the game', () => {
+    const mapping = { input_player1_l3_btn: '10', input_player1_select_btn: '8', input_player1_start_btn: '9' }
+    assert.deepEqual(getPauseButtons('Select + Start', mapping), [8, 9])
+    assert.equal(getPauseButtons('L3', mapping), 10)
+    assert.equal(getPauseButtons('Select + R3', mapping), undefined)
+    assert.equal(getPauseButtons('', mapping), undefined)
+    assert.equal(getPauseButtons('L3', { input_player1_l3_btn: '' }), undefined)
+    assert.deepEqual(getDolphinHostInput({ buttons: [8, 9], keyCode: 'Escape' }), {
+      buttons: [[8, 9]],
+      keys: ['Escape'],
+    })
+    assert.deepEqual(getDolphinHostInput({}), { buttons: [], keys: [] })
+    for (const [name, code] of [
+      ['escape', 'Escape'],
+      ['a', 'KeyA'],
+      ['num1', 'Digit1'],
+      ['f12', 'F12'],
+      ['keypad4', 'Numpad4'],
+      ['rshift', 'ShiftRight'],
+    ]) {
+      assert.equal(getKeyCodeFromName(name), code)
+      assert.equal(getKeyNameFromCode(code), name)
+    }
+    assert.equal(getKeyCodeFromName('nothing'), undefined)
   })
 
   await it('starts it with its own save and the snapshot to continue from, at the volume set', () => {
@@ -203,7 +288,7 @@ await describe("starting a game in Dolphin's player", async () => {
       state,
       volume: { level: 64.4, muted: false },
     })
-    assert.deepEqual(options.game, { name: 'f1.wbfs', url: 'https://games.example/api/v1/files/f1' })
+    assert.deepEqual(options.game, { name: 'Galaxy ~f1.wbfs', url: 'https://games.example/api/v1/files/f1' })
     assert.equal(options.saves, saves)
     assert.deepEqual(options.settings, { speedLimit: true, volume: 64 })
     assert.ok(options.state instanceof ArrayBuffer)
@@ -343,9 +428,9 @@ await describe('a game in the Dolphin player', async () => {
 
   await it('stops Dolphin and takes its frame away once on exit; a game that crashed is only taken away', async () => {
     const fake = createFakePlayer()
-    const crashes: string[] = []
+    const crashes: DolphinStartError[] = []
     let removed = 0
-    const game = new DolphinGame(fake.player, () => (removed += 1), { onCrash: (message) => crashes.push(message) })
+    const game = new DolphinGame(fake.player, () => (removed += 1), { onCrash: (error) => crashes.push(error) })
     const starting = game.start(startOptions)
     await delay(0)
     fake.emit('running', { gameId: 'GALE01' })
@@ -363,7 +448,7 @@ await describe('a game in the Dolphin player', async () => {
 
     const crashing = createFakePlayer()
     const crashed = new DolphinGame(crashing.player, () => crashing.calls.push('remove'), {
-      onCrash: (message) => crashes.push(message),
+      onCrash: (error) => crashes.push(error),
     })
     const running = crashed.start(startOptions)
     await delay(0)
@@ -371,24 +456,95 @@ await describe('a game in the Dolphin player', async () => {
     await running
     crashing.emit('error', { message: 'The browser stopped the graphics for this page (WebGL context lost).' })
     assert.equal(crashed.getStatus(), 'exited')
-    assert.deepEqual(crashes, ['The browser stopped the graphics for this page (WebGL context lost).'])
+    assert.deepEqual(
+      crashes.map(({ boot, message }) => [message, boot]),
+      [['The browser stopped the graphics for this page (WebGL context lost).', false]],
+    )
     await crashed.exit()
     assert.ok(!crashing.calls.includes('stop'))
     assert.deepEqual(crashing.calls.slice(-2), ['dispose', 'remove'])
   })
 
-  await it("reports the game's download as it's fetched into the player's storage", () => {
+  await it("reports the player's own download apart from the game's", () => {
     const fake = createFakePlayer()
-    const progress: [number, number | undefined][] = []
+    const progress: [string, number, number | undefined][] = []
     const game = new DolphinGame(fake.player, noop, {
-      onProgress: (loaded, total) => progress.push([loaded, total]),
+      onProgress: (what, loaded, total) => progress.push([what, loaded, total]),
     })
+    fake.emit('progress', { loaded: 100, phase: 'player', total: 0 })
     fake.emit('progress', { loaded: 0, phase: 'download', total: 0 })
     fake.emit('progress', { loaded: 5, phase: 'download', total: 10 })
     assert.deepEqual(progress, [
-      [0, undefined],
-      [5, 10],
+      ['player', 100, undefined],
+      ['game', 0, undefined],
+      ['game', 5, 10],
     ])
+    assert.equal(game.getStatus(), 'initial')
+  })
+
+  await it("fails a boot that ends before the game's first picture, with Dolphin's log", async () => {
+    const fake = createFakePlayer()
+    const game = new DolphinGame(fake.player, noop)
+    const starting = game.start(startOptions)
+    await delay(0)
+    fake.emit('error', { log: ['Unknown disc'], message: 'The game could not be started', phase: 'boot' })
+    fake.emit('stopped', { code: 1 })
+    await assert.rejects(starting, (error) => {
+      assert.ok(error instanceof DolphinStartError)
+      assert.ok(error.boot)
+      assert.deepEqual(error.log, ['Unknown disc'])
+      return true
+    })
+  })
+
+  await it('says a start is slow only while it starts, and whether its snapshot loaded', async () => {
+    const fake = createFakePlayer()
+    const said: string[] = []
+    const game = new DolphinGame(fake.player, noop, {
+      onInput: (input) => said.push(`input ${JSON.stringify(input)}`),
+      onStalled: (seconds) => said.push(`stalled ${seconds}`),
+      onStateLoaded: (ok) => said.push(`stateLoaded ${ok}`),
+    })
+    const starting = game.start(startOptions)
+    await delay(0)
+    fake.emit('stalled', { log: [], seconds: 30 })
+    fake.emit('stateLoaded', { ok: false })
+    fake.emit('running', { gameId: 'GALE01' })
+    await starting
+    fake.emit('stalled', { log: [], seconds: 30 })
+    await game.setHostInput({ buttons: [[8, 9]], keys: ['Escape'] })
+    fake.emit('input', { key: 'Escape' })
+    assert.deepEqual(said, ['stalled 30', 'stateLoaded false', 'input {"key":"Escape"}'])
+    assert.ok(fake.calls.includes('setHostInput {"buttons":[[8,9]],"keys":["Escape"]}'))
+  })
+
+  await it('makes room for the game when the storage is full, removing the other discs, and starts again', async () => {
+    const fake = createFakePlayer({
+      startFails: ['Game ~a.iso could not be stored: QuotaExceededError'],
+      stored: ['Game ~a.iso', 'Other ~b.rvz', 'Third ~c.iso'],
+    })
+    const freed: string[][] = []
+    const game = new DolphinGame(fake.player, noop, { onStorageFreed: (removed) => freed.push(removed) })
+    const state = new Uint8Array([7, 7]).buffer
+    const starting = game.start({ game: { name: 'Game ~a.iso', url: 'u' }, state })
+    await delay(0)
+    fake.emit('running', { gameId: 'GALE01' })
+    await starting
+    assert.deepEqual(freed, [['Other ~b.rvz', 'Third ~c.iso']])
+    assert.deepEqual([...fake.games], ['Game ~a.iso'])
+    // Each start was given the snapshot whole: the first one's copy was handed over, not the page's
+    assert.equal(fake.starts.length, 2)
+    for (const { state: given } of fake.starts) {
+      assert.deepEqual([...new Uint8Array(given ?? new ArrayBuffer(0))], [7, 7])
+    }
+    assert.equal(state.byteLength, 2)
+  })
+
+  await it('fails at once for other reasons the player gives', async () => {
+    const fake = createFakePlayer({ startFails: ['start: game.url is missing'], stored: ['Other ~b.rvz'] })
+    const game = new DolphinGame(fake.player, noop)
+    await assert.rejects(game.start(startOptions), /game\.url/u)
+    assert.ok(!fake.calls.includes('listGames'))
     assert.equal(game.getStatus(), 'initial')
   })
 })

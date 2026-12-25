@@ -3,9 +3,13 @@ import type { DolphinSaveFile, DolphinStartOptions } from './dolphin-embed.js'
 
 // What a GameCube or Wii game is started with in the Dolphin web player, and the frame it's played in
 
+// The longest name the player keeps a game under
+const longestName = 200
+
 /**
- * The name the player keeps the game's file under in its storage: the file's id, which no other game has, and the
- * extension Dolphin tells the kind of disc image by. The player takes a plain name of up to 200 characters
+ * The name the player keeps the game's file under in its storage: the game's file name, so its list of stored games
+ * reads as games, then the file's id, which no other game has, and the extension Dolphin tells the kind of disc image
+ * by: `Super Mario Sunshine (USA) ~4fA9x.rvz`. The player takes a name of up to 200 characters without slashes
  */
 export function getDolphinGameName(fileId: string, fileName: string) {
   const dot = fileName.lastIndexOf('.')
@@ -16,8 +20,25 @@ export function getDolphinGameName(fileId: string, fileName: string) {
           .toLowerCase()
           .replaceAll(/[^\w.]/gu, '')
       : ''
-  const id = fileId.replaceAll(/[^\w.-]/gu, '_')
-  return `${id.slice(0, 200 - extension.length)}${extension}`
+  const id = fileId.replaceAll(/[^\w.-]/gu, '_').slice(0, 64)
+  const room = longestName - id.length - extension.length - 2
+  const title = (dot > 0 ? fileName.slice(0, dot) : fileName)
+    .replaceAll(/[\p{Cc}/\\~]/gu, ' ')
+    .replaceAll(/\s+/gu, ' ')
+    .trim()
+    .slice(0, Math.max(0, room))
+    .trim()
+  return title ? `${title} ~${id}${extension}` : `${id}${extension}`
+}
+
+/** A name getDolphinGameName gave: the game's title and its file's id, or nothing for a name of another kind */
+export function parseDolphinGameName(name: string) {
+  const match = /^(?:(?<title>.*) ~)?(?<id>[\w.-]+?)(?<extension>\.[a-z\d]+)?$/u.exec(name)
+  if (!match?.groups) {
+    return
+  }
+  const { id, title } = match.groups
+  return { fileId: id, title: title ?? id }
 }
 
 /** The volume the player is given, from 0 to 100: none when muted */

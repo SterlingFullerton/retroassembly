@@ -3,6 +3,8 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigation } from 'react-router'
 import { followVolume, getVolume } from '#@/emulator/audio.ts'
+import type { DolphinHostButton } from '#@/emulator/dolphin/dolphin-embed.js'
+import { getDolphinHostInput, getPauseButtons } from '#@/emulator/dolphin/host-input.ts'
 import { getDolphinVolume } from '#@/emulator/dolphin/launch.ts'
 import { RadixThemePortal } from '#@/pages/components/radix-theme-portal.tsx'
 import { useShowGameOverlayContent } from '#@/pages/library/atoms.ts'
@@ -13,17 +15,20 @@ import { useNotice } from '#@/pages/library/hooks/use-notice.ts'
 import { usePlayTime } from '#@/pages/library/hooks/use-play-time.ts'
 import { usePreference } from '#@/pages/library/hooks/use-preference.ts'
 import { useRom } from '#@/pages/library/hooks/use-rom.ts'
-import { getKeyNameFromCode } from '#@/pages/library/utils/keyboard.ts'
+import { getKeyCodeFromName, getKeyNameFromCode } from '#@/pages/library/utils/keyboard.ts'
 import { Gamepad } from '#@/utils/client/gamepad.ts'
 import { DolphinPauseMenu } from './dolphin-pause-menu.tsx'
 import { useDolphinSession } from './dolphin-session-context.ts'
 
 // How often the game's own save is read while playing: it's only uploaded when it changed
 const keepSaveMs = 30_000
+// One press of the pause buttons may be heard twice, from the frame and by the page's own look at the controllers:
+// the menu is opened or closed once for presses this close together
+const togglePauseMs = 400
 
 /**
- * The screen of a GameCube or Wii game, over the player's frame: the pause menu, opened by the pause key (in the frame
- * too), a controller's pause buttons or the menu button, and what runs while the game does: snapshots taken as it's
+ * The screen of a GameCube or Wii game, over the player's frame: the pause menu, opened by the pause key or a
+ * controller's pause buttons (which the frame sends the page rather than the game) or the menu button, and what runs while the game does: snapshots taken as it's
  * played, its own save kept, play time counted, and Back opening the menu rather than leaving the game
  */
 export function DolphinPortal() {
@@ -34,11 +39,10 @@ export function DolphinPortal() {
   const { preference } = usePreference()
   const keyboardMapping = useKeyboardMapping()
   const gamepadMapping = useGamepadMapping()
-  const { exit, frame, game, keepGameSave, launched, saveSnapshot } = useDolphinSession()
+  const { exit, frame, game, keepGameSave, launched, onHostInput, saveSnapshot } = useDolphinSession()
   const [visible, setVisible] = useShowGameOverlayContent()
-  // A picture of the game as the menu opened, taken before pausing it: a paused game draws no frame to take one from
-  const picture = useRef<Blob | undefined>(undefined)
   const opening = useRef(false)
+  const lastToggle = useRef(0)
 
   usePlayTime(launched ? rom.id : undefined, () => !visible && game?.getStatus() === 'running')
 
@@ -49,7 +53,6 @@ export function DolphinPortal() {
     opening.current = true
     try {
       setVisible(true)
-      picture.current = await game.screenshot(500)
       await attemptAsync(() => game.pause())
       // oxlint-disable-next-line typescript/no-floating-promises -- it answers for its own failures
       keepGameSave()
@@ -60,14 +63,12 @@ export function DolphinPortal() {
 
   async function hide() {
     setVisible(false)
-    picture.current = undefined
     await attemptAsync(async () => await game?.resume())
     frame?.focus()
   }
 
   async function leave() {
     setVisible(false)
-    picture.current = undefined
     await exit({ reloadAfterExit: true })
   }
 
@@ -80,7 +81,7 @@ export function DolphinPortal() {
 
   async function saveFromMenu() {
     try {
-      await saveSnapshot('manual', picture.current)
+      await saveSnapshot('manual')
     } catch (error) {
       notify(t('emulator.snapshotFailed'))
       throw error
@@ -88,11 +89,33 @@ export function DolphinPortal() {
   }
 
   const toggle = useEffectEvent(async () => {
+    const now = performance.now()
+    if (now - lastToggle.current < togglePauseMs) {
+      return
+    }
+    lastToggle.current = now
     await (visible ? hide() : show())
   })
 
-  // The pause key, on the page and in the player's frame, which has the keyboard while the game runs: the frame is on
-  // the app's own origin, so its keys can be heard here
+  // The pause key and buttons while the frame has the focus, as the game runs: the frame sends them here, and the game
+  // doesn't get them
+  const pauseButtons = getPauseButtons(gamepadMapping.$pause, gamepadMapping)
+  const pauseKey = getKeyCodeFromName(keyboardMapping.$pause)
+  const pauseButtonsKey = JSON.stringify(pauseButtons)
+  useEffect(() => {
+    if (!game) {
+      return
+    }
+    const buttons: DolphinHostButton | undefined = pauseButtonsKey ? JSON.parse(pauseButtonsKey) : undefined
+    // oxlint-disable-next-line typescript/no-floating-promises -- setHostInput answers for its own failures
+    attemptAsync(() => game.setHostInput(getDolphinHostInput({ buttons, keyCode: pauseKey })))
+    return onHostInput(() => {
+      // oxlint-disable-next-line typescript/no-floating-promises -- it answers for its own failures
+      toggle()
+    })
+  }, [game, onHostInput, pauseButtonsKey, pauseKey])
+
+  // The pause key on the page itself, as while the menu has the focus
   useEffect(() => {
     if (!launched) {
       return
@@ -106,11 +129,8 @@ export function DolphinPortal() {
       }
     }
     document.body.addEventListener('keydown', handleKeydown, { signal: controller.signal })
-    try {
-      frame?.contentWindow?.addEventListener('keydown', handleKeydown, { capture: true, signal: controller.signal })
-    } catch {}
     return () => controller.abort()
-  }, [frame, keyboardMapping.$pause, launched])
+  }, [keyboardMapping.$pause, launched])
 
   // A controller's pause buttons, as for every game
   const handleGamepadPress = useEffectEvent(async (event: { gamepad: Gamepad; button: number }) => {

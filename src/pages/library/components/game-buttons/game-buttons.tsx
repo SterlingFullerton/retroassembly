@@ -629,7 +629,7 @@ function startErrorText(error: unknown, t: TFunction) {
     return t('error.dolphinUnsupported')
   }
   if (error instanceof DolphinStartError) {
-    return t('error.dolphinStopped')
+    return error.boot ? t('error.dolphinBootFailed') : t('error.dolphinStopped')
   }
   if (!(error instanceof DownloadError)) {
     return t('error.failedToLoadEmulator')
