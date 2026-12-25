@@ -220,6 +220,12 @@
               "rewindEnabled": true,
               "shader": "inherit"
             },
+            "gc": {
+              "bioses": [],
+              "core": "dolphin",
+              "rewindEnabled": false,
+              "shader": "inherit"
+            },
             "n64": {
               "bioses": [],
               "core": "mupen64plus_next",
@@ -278,6 +284,12 @@
               "bioses": [],
               "core": "o2em",
               "rewindEnabled": true,
+              "shader": "inherit"
+            },
+            "wii": {
+              "bioses": [],
+              "core": "dolphin",
+              "rewindEnabled": false,
               "shader": "inherit"
             },
             "gamegear": {
@@ -521,6 +533,12 @@
               "rewindEnabled": true,
               "shader": "inherit"
             },
+            "gc": {
+              "bioses": [],
+              "core": "dolphin",
+              "rewindEnabled": false,
+              "shader": "inherit"
+            },
             "n64": {
               "bioses": [],
               "core": "mupen64plus_next",
@@ -579,6 +597,12 @@
               "bioses": [],
               "core": "o2em",
               "rewindEnabled": true,
+              "shader": "inherit"
+            },
+            "wii": {
+              "bioses": [],
+              "core": "dolphin",
+              "rewindEnabled": false,
               "shader": "inherit"
             },
             "gamegear": {
@@ -826,6 +850,12 @@
               "rewindEnabled": true,
               "shader": "inherit"
             },
+            "gc": {
+              "bioses": [],
+              "core": "dolphin",
+              "rewindEnabled": false,
+              "shader": "inherit"
+            },
             "n64": {
               "bioses": [],
               "core": "mupen64plus_next",
@@ -884,6 +914,12 @@
               "bioses": [],
               "core": "o2em",
               "rewindEnabled": true,
+              "shader": "inherit"
+            },
+            "wii": {
+              "bioses": [],
+              "core": "dolphin",
+              "rewindEnabled": false,
               "shader": "inherit"
             },
             "gamegear": {
@@ -1131,6 +1167,12 @@
               "rewindEnabled": true,
               "shader": "inherit"
             },
+            "gc": {
+              "bioses": [],
+              "core": "dolphin",
+              "rewindEnabled": false,
+              "shader": "inherit"
+            },
             "n64": {
               "bioses": [],
               "core": "mupen64plus_next",
@@ -1189,6 +1231,12 @@
               "bioses": [],
               "core": "o2em",
               "rewindEnabled": true,
+              "shader": "inherit"
+            },
+            "wii": {
+              "bioses": [],
+              "core": "dolphin",
+              "rewindEnabled": false,
               "shader": "inherit"
             },
             "gamegear": {
@@ -1436,6 +1484,12 @@
               "rewindEnabled": true,
               "shader": "inherit"
             },
+            "gc": {
+              "bioses": [],
+              "core": "dolphin",
+              "rewindEnabled": false,
+              "shader": "inherit"
+            },
             "n64": {
               "bioses": [],
               "core": "mupen64plus_next",
@@ -1494,6 +1548,12 @@
               "bioses": [],
               "core": "o2em",
               "rewindEnabled": true,
+              "shader": "inherit"
+            },
+            "wii": {
+              "bioses": [],
+              "core": "dolphin",
+              "rewindEnabled": false,
               "shader": "inherit"
             },
             "gamegear": {
@@ -1742,6 +1802,12 @@
               "rewindEnabled": true,
               "shader": "inherit"
             },
+            "gc": {
+              "bioses": [],
+              "core": "dolphin",
+              "rewindEnabled": false,
+              "shader": "inherit"
+            },
             "n64": {
               "bioses": [],
               "core": "mupen64plus_next",
@@ -1800,6 +1866,12 @@
               "bioses": [],
               "core": "o2em",
               "rewindEnabled": true,
+              "shader": "inherit"
+            },
+            "wii": {
+              "bioses": [],
+              "core": "dolphin",
+              "rewindEnabled": false,
               "shader": "inherit"
             },
             "gamegear": {
@@ -2048,6 +2120,12 @@
               "rewindEnabled": true,
               "shader": "inherit"
             },
+            "gc": {
+              "bioses": [],
+              "core": "dolphin",
+              "rewindEnabled": false,
+              "shader": "inherit"
+            },
             "n64": {
               "bioses": [],
               "core": "mupen64plus_next",
@@ -2106,6 +2184,12 @@
               "bioses": [],
               "core": "o2em",
               "rewindEnabled": true,
+              "shader": "inherit"
+            },
+            "wii": {
+              "bioses": [],
+              "core": "dolphin",
+              "rewindEnabled": false,
               "shader": "inherit"
             },
             "gamegear": {
@@ -2355,6 +2439,12 @@
               "rewindEnabled": true,
               "shader": "inherit"
             },
+            "gc": {
+              "bioses": [],
+              "core": "dolphin",
+              "rewindEnabled": false,
+              "shader": "inherit"
+            },
             "n64": {
               "bioses": [],
               "core": "mupen64plus_next",
@@ -2413,6 +2503,12 @@
               "bioses": [],
               "core": "o2em",
               "rewindEnabled": true,
+              "shader": "inherit"
+            },
+            "wii": {
+              "bioses": [],
+              "core": "dolphin",
+              "rewindEnabled": false,
               "shader": "inherit"
             },
             "gamegear": {
@@ -2638,6 +2734,12 @@
               "rewindEnabled": true,
               "shader": "inherit"
             },
+            "gc": {
+              "bioses": [],
+              "core": "dolphin",
+              "rewindEnabled": false,
+              "shader": "inherit"
+            },
             "n64": {
               "bioses": [],
               "core": "mupen64plus_next",
@@ -2696,6 +2798,12 @@
               "bioses": [],
               "core": "o2em",
               "rewindEnabled": true,
+              "shader": "inherit"
+            },
+            "wii": {
+              "bioses": [],
+              "core": "dolphin",
+              "rewindEnabled": false,
               "shader": "inherit"
             },
             "gamegear": {
@@ -2957,6 +3065,12 @@
               "rewindEnabled": true,
               "shader": "inherit"
             },
+            "gc": {
+              "bioses": [],
+              "core": "dolphin",
+              "rewindEnabled": false,
+              "shader": "inherit"
+            },
             "n64": {
               "bioses": [],
               "core": "mupen64plus_next",
@@ -3020,6 +3134,12 @@
               "bioses": [],
               "core": "o2em",
               "rewindEnabled": true,
+              "shader": "inherit"
+            },
+            "wii": {
+              "bioses": [],
+              "core": "dolphin",
+              "rewindEnabled": false,
               "shader": "inherit"
             },
             "gamegear": {
@@ -3267,6 +3387,12 @@
               "rewindEnabled": true,
               "shader": "inherit"
             },
+            "gc": {
+              "bioses": [],
+              "core": "dolphin",
+              "rewindEnabled": false,
+              "shader": "inherit"
+            },
             "n64": {
               "bioses": [],
               "core": "mupen64plus_next",
@@ -3325,6 +3451,12 @@
               "bioses": [],
               "core": "o2em",
               "rewindEnabled": true,
+              "shader": "inherit"
+            },
+            "wii": {
+              "bioses": [],
+              "core": "dolphin",
+              "rewindEnabled": false,
               "shader": "inherit"
             },
             "gamegear": {
@@ -3572,6 +3704,12 @@
               "rewindEnabled": true,
               "shader": "inherit"
             },
+            "gc": {
+              "bioses": [],
+              "core": "dolphin",
+              "rewindEnabled": false,
+              "shader": "inherit"
+            },
             "n64": {
               "bioses": [],
               "core": "mupen64plus_next",
@@ -3630,6 +3768,12 @@
               "bioses": [],
               "core": "o2em",
               "rewindEnabled": true,
+              "shader": "inherit"
+            },
+            "wii": {
+              "bioses": [],
+              "core": "dolphin",
+              "rewindEnabled": false,
               "shader": "inherit"
             },
             "gamegear": {

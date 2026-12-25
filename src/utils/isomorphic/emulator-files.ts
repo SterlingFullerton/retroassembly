@@ -12,6 +12,15 @@ export function isBundledCore(core: string) {
   return getSource(core) === 'bundled'
 }
 
+/**
+ * Emulators that aren't RetroArch cores but a player page of their own, shown in a frame and driven by messages (the
+ * Dolphin web player, see emulator/dolphin/): none of what's RetroArch's (shaders, rewind, core options, playing
+ * together) applies to them
+ */
+export function isFrameCore(core: string) {
+  return getSource(core) === 'frame'
+}
+
 // Every emulator is served by the app: RetroArch's official ones packed into public/cores, in a folder that carries the
 // version, so a browser keeps each file for good and picks up a new version at its new address; the rest built for this
 // fork and bundled (bundled-cores.ts)

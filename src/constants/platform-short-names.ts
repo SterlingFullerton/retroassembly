@@ -10,6 +10,7 @@ const shortNames: Record<string, string> = {
   gb: 'GB',
   gba: 'GBA',
   gbc: 'GBC',
+  gc: 'GC',
   n64: 'N64',
   nds: 'NDS',
   ngp: 'NGP',

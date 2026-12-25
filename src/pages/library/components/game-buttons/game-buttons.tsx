@@ -6,9 +6,9 @@ import { type MouseEvent, type ReactNode, useEffect, useRef, useState, useSyncEx
 import { useTranslation } from 'react-i18next'
 import { generatePath, useLoaderData, useLocation, useNavigate } from 'react-router'
 import { platformMap } from '#@/constants/platform.ts'
+import { DolphinStartError, DolphinUnsupportedError } from '#@/emulator/dolphin/game.ts'
 import { getLinkedKind } from '#@/emulator/linked-ds/kinds.ts'
 import { useLaunchButton } from '#@/pages/library/atoms.ts'
-import { useSession } from '#@/pages/library/components/emulator-portal/emulator-session-provider.tsx'
 import { useFocusIndicator } from '#@/pages/library/hooks/use-focus-indicator.ts'
 import { usePreference } from '#@/pages/library/hooks/use-preference.ts'
 import { DownloadError } from '#@/pages/library/utils/download.ts'
@@ -21,8 +21,9 @@ import { needsCrossOriginIsolation } from '#@/utils/isomorphic/cross-origin-isol
 import { InGameSave } from '../../platform/rom/components/in-game-save.tsx'
 import { LaunchButton, type LaunchButtonProgress } from '../../platform/rom/components/launch-button.tsx'
 import { type Snapshot, Snapshots } from '../../platform/rom/components/snapshots.tsx'
-import { EmulatorPortal } from '../emulator-portal/emulator-portal.tsx'
 import { EmulatorSessionProvider } from '../emulator-portal/emulator-session-provider.tsx'
+import { GamePortal } from '../emulator-portal/game-portal.tsx'
+import { useLaunchSession } from '../emulator-portal/launch-session.ts'
 import { BioseMissingMessage } from './biose-missing-message.tsx'
 import { OnDeviceLine } from './on-device-line.tsx'
 import { useCanHostLinked } from './use-can-host-linked.ts'
@@ -75,7 +76,7 @@ function GameButtonsContent({
     prepare,
     startWithFriends,
     warmUp,
-  } = useSession()
+  } = useLaunchSession()
   const linkable = useCanHostLinked(rom.platform)
   // Which button was pressed, while its game loads, and whether it's taken long enough to show how far it's got.
   // Loads under half a second show nothing, so a small game doesn't flash anything up
@@ -369,8 +370,13 @@ function GameButtonsContent({
           <span className='icon-[mdi--warning-decagram] shrink-0' />
           <span className='min-w-0 text-sm'>
             <span className='opacity-60'>{startErrorText(error, t)}</span>
-            {/* What went wrong, in the browser's or the emulator's own words: for whoever looks into it */}
-            {error instanceof Error && error.message && !(error instanceof DownloadError) ? (
+            {/* What went wrong, in the browser's or the emulator's own words: for whoever looks into it. The Dolphin
+                player's says what the app's words say already, so it's left to the console */}
+            {error instanceof Error &&
+            error.message &&
+            !(error instanceof DownloadError) &&
+            !(error instanceof DolphinStartError) &&
+            !(error instanceof DolphinUnsupportedError) ? (
               <span className='block text-xs [overflow-wrap:anywhere] opacity-60' data-testid='start-error-reason'>
                 {error.message}
               </span>
@@ -490,7 +496,7 @@ function GameButtonsContent({
         {startContent(startIconOnly)}
       </LaunchButton>
 
-      <EmulatorPortal />
+      <GamePortal />
     </div>
   )
 
@@ -607,7 +613,7 @@ function GameButtonsContent({
             </DropdownMenu.Content>
           </DropdownMenu.Root>
         ) : null}
-        <EmulatorPortal />
+        <GamePortal />
       </div>
       {serverStatus}
     </div>
@@ -623,6 +629,13 @@ function GameButtonsContent({
 
 /** What a failed start is said to be: a game whose file isn't on the server, a download, or the emulator */
 function startErrorText(error: unknown, t: TFunction) {
+  // The GameCube's and Wii's player: a browser without what it needs, or the player stopping
+  if (error instanceof DolphinUnsupportedError) {
+    return t('error.dolphinUnsupported')
+  }
+  if (error instanceof DolphinStartError) {
+    return error.boot ? t('error.dolphinBootFailed') : t('error.dolphinStopped')
+  }
   if (!(error instanceof DownloadError)) {
     return t('error.failedToLoadEmulator')
   }

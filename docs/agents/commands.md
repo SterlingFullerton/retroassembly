@@ -23,7 +23,8 @@ change state other tests can see get tagged, so they can be split out:
 - Parallel-safe tests only (fast loop): `pnpm test:parallel`
 - Tagged tests only, one at a time: `pnpm test:state`
 - Convention: tag state-changing tests with `{ tag: '@state' }` in the test options (currently `delete roms` in
-  `rom-management.spec.ts` and `delete my account` in `account-deletion.spec.ts`). Everything else must stay
+  `rom-management.spec.ts` and `delete my account` in `account-deletion.spec.ts`, and the GameCube game in `dolphin.spec.ts`, as a console with games in
+  the shared library is offered in Add in place of the usual ones). Everything else must stay
   parallel-safe — no shared accounts, no deleting or altering games another test could be using. Device-local state
   (like the theme, which lives in localStorage) doesn't need the tag.
 

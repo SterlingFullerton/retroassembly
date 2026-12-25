@@ -15,6 +15,11 @@
       "displayName": "DeSmuME 2015",
       "url": "/cores/retroarch-1.22.2/desmume2015_libretro.zip"
     },
+    "dolphin": {
+      "bundled": false,
+      "displayName": "Dolphin",
+      "url": "/dolphin/e1fed4d00bf69bfe/"
+    },
     "fbneo": {
       "bundled": false,
       "displayName": "FinalBurn Neo",
@@ -650,6 +655,27 @@
       "libretroName": "Nintendo - Game Boy Color",
       "players": 1
     },
+    "gc": {
+      "name": "gc",
+      "cores": [
+        "dolphin"
+      ],
+      "displayNameI18nKey": "platform.gc",
+      "fileExtensions": [
+        ".iso",
+        ".rvz",
+        ".gcz",
+        ".ciso"
+      ],
+      "info": {
+        "developer": "Nintendo IRD",
+        "manufacturer": "Nintendo",
+        "notesI18nKey": "platform.gcNote",
+        "releaseDate": "2001-11-18T00:00:00-08:00"
+      },
+      "libretroName": "Nintendo - GameCube",
+      "players": 4
+    },
     "genesis": {
       "name": "genesis",
       "bioses": [
@@ -1069,6 +1095,28 @@
       "libretroName": "Nintendo - Virtual Boy",
       "players": 1
     },
+    "wii": {
+      "name": "wii",
+      "cores": [
+        "dolphin"
+      ],
+      "displayNameI18nKey": "platform.wii",
+      "fileExtensions": [
+        ".iso",
+        ".rvz",
+        ".gcz",
+        ".wbfs",
+        ".ciso"
+      ],
+      "info": {
+        "developer": "Nintendo IRD",
+        "manufacturer": "Nintendo",
+        "notesI18nKey": "platform.wiiNote",
+        "releaseDate": "2006-11-19T00:00:00-08:00"
+      },
+      "libretroName": "Nintendo - Wii",
+      "players": 4
+    },
     "videopac": {
       "name": "videopac",
       "bioses": [
@@ -1148,6 +1196,7 @@
     "gba",
     "gbc",
     "gamegear",
+    "gc",
     "genesis",
     "odyssey2",
     "sms",
@@ -1166,6 +1215,7 @@
     "sfc",
     "snes",
     "vb",
+    "wii",
     "wonderswan",
     "wonderswancolor"
   ]

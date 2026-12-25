@@ -282,6 +282,8 @@ func (s *Server) scanFile(ctx context.Context, scope library.Scope, report *Scan
 	fields = append(fields, library.RomField{Column: "platform", Value: found.Platform},
 		library.RomField{Column: "user_id", Value: scope.LibraryOwnerID})
 	rom, _, err := library.SaveUploadedRom(ctx, scope, found.Platform, fileName, fields)
+	// Its console shows at once, for a console's first game
+	s.preference.ForgetLibraryPlatforms(scope.LibraryOwnerID)
 	if err != nil {
 		item.Reason = err.Error()
 		report.add(&report.Skipped, &report.SkippedCount, item)

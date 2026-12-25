@@ -268,7 +268,9 @@ func (s *Server) removeThumbnail(w http.ResponseWriter, r *http.Request, scope l
 }
 
 func (s *Server) deleteRom(w http.ResponseWriter, r *http.Request, scope library.Scope) {
-	if err := library.DeleteRom(r.Context(), scope, r.PathValue("id")); err != nil {
+	err := library.DeleteRom(r.Context(), scope, r.PathValue("id"))
+	s.preference.ForgetLibraryPlatforms(scope.LibraryOwnerID)
+	if err != nil {
 		writeError(w, err)
 		return
 	}
@@ -289,7 +291,9 @@ func (s *Server) deleteRoms(w http.ResponseWriter, r *http.Request, scope librar
 			gameIDs = append(gameIDs, id)
 		}
 	}
-	if err := library.DeleteRoms(r.Context(), scope, gameIDs); err != nil {
+	err := library.DeleteRoms(r.Context(), scope, gameIDs)
+	s.preference.ForgetLibraryPlatforms(scope.LibraryOwnerID)
+	if err != nil {
 		writeError(w, err)
 		return
 	}

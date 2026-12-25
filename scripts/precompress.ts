@@ -7,7 +7,20 @@ import { promisify } from 'node:util'
 import { brotliCompress, constants, gzip } from 'node:zlib'
 
 const root = path.resolve(import.meta.dirname, '../dist/client')
-const textExtensions = new Set(['.css', '.html', '.js', '.json', '.mjs', '.svg', '.txt', '.webmanifest', '.xml'])
+// With the Dolphin web player's program and data (.wasm, .data), which shrink by more than half
+const textExtensions = new Set([
+  '.css',
+  '.data',
+  '.html',
+  '.js',
+  '.json',
+  '.mjs',
+  '.svg',
+  '.txt',
+  '.wasm',
+  '.webmanifest',
+  '.xml',
+])
 // Below this, compressing saves too little to be worth a second request path
 const minimumSize = 1024
 

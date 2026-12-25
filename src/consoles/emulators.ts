@@ -15,6 +15,15 @@ export const emulators = {
     saveFileType: 'dsv',
     source: 'bundled',
   },
+  // The GameCube's and Wii's: the Dolphin web player, not a RetroArch core. It runs in a frame of its own, driven by
+  // messages (see src/emulator/dolphin/), on threads, so its games' pages are cross-origin isolated. Its own saves are
+  // a folder of files (memory card files, a Wii title's data), kept as one zip
+  dolphin: {
+    displayName: 'Dolphin',
+    launch: { heavy: true, threads: true },
+    saveFileType: 'zip',
+    source: 'frame',
+  },
   fbneo: { displayName: 'FinalBurn Neo', launch: { attachVirtualGamepad: true }, source: 'retroarch' },
   fceumm: { displayName: 'FCEUmm', source: 'retroarch' },
   freechaf: { displayName: 'FreeChaF', launch: { attachVirtualGamepad: true }, source: 'retroarch' },

@@ -4,7 +4,7 @@ import { describe, it } from 'node:test'
 import { emulators } from '#@/consoles/emulators.ts'
 import { consoles, resolveConsole } from '#@/consoles/registry.ts'
 import type { ConsoleDefinition } from '#@/consoles/types.ts'
-import { getCoreUrl, isBundledCore } from '#@/utils/isomorphic/emulator-files.ts'
+import { getCoreUrl, isBundledCore, isFrameCore } from '#@/utils/isomorphic/emulator-files.ts'
 
 // Checks every console in the registry hangs together, so adding or changing one can't leave a piece out
 const entries = Object.entries(consoles as Record<string, ConsoleDefinition>)
@@ -42,7 +42,8 @@ await describe('console registry conformance', async () => {
 
   await it('serves every emulator from the app itself', () => {
     const used = new Set(entries.flatMap(([, { cores }]) => cores))
-    for (const core of [...used].filter((name) => !isBundledCore(name))) {
+    // An emulator in a frame of its own (the Dolphin web player) ships with the app too: see dolphin-player.test.ts
+    for (const core of [...used].filter((name) => !isBundledCore(name) && !isFrameCore(name))) {
       assert.ok(getCoreUrl(core).startsWith('/cores/retroarch-'), `${core} isn't served by the app`)
     }
   })

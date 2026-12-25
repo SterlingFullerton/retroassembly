@@ -15,6 +15,8 @@ func TestStaticFilesCaching(t *testing.T) {
 	cases := map[string]string{
 		"/assets/entry-AbCd1234.js":                 kept,
 		"/cores/retroarch-1.22.2/mgba_libretro.zip": kept,
+		"/dolphin/2cb4d320dfa9b20a/main.js":         kept,
+		"/dolphin/main.js":                          "no-cache",
 		"/assets/platforms/icons/psp.png":           "public, max-age=86400",
 		"/assets/shaders/original.png":              "public, max-age=86400",
 		"/favicon.png":                              "no-cache",

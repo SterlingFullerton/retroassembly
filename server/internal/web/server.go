@@ -181,6 +181,9 @@ func (s *Server) globals(next http.Handler) http.Handler {
 var (
 	consoleOrGamePage = regexp.MustCompile(`^/library/(?:platform/([^/]+)(?:/?$|/rom/[^/])|settings/consoles/([^/]+)/?$)`)
 	workerScript      = regexp.MustCompile(`\.worker-[\w-]+\.js$`)
+	// The Dolphin web player's files, in the folder named after its build's fingerprint (see
+	// src/utils/isomorphic/dolphin-player.ts)
+	dolphinPlayerPath = regexp.MustCompile(`^/dolphin/[0-9a-f]{16}/`)
 )
 
 // fromAnotherSite tells whether a browser sent a request from a page somewhere else: another site, or another subdomain
@@ -226,7 +229,9 @@ func sameSiteWrites(next http.Handler) http.Handler {
 
 // isolation sends the pages, settings and game pages of consoles whose emulator runs on several threads (the PSP's) with cross-origin
 // isolation headers, and where linked games are offered, those of consoles whose linked games run their other consoles
-// on threads (the DS's). A stored file opened in a frame on such a page, and a worker such a page starts, allow it too
+// on threads (the DS's). A stored file opened in a frame on such a page, and a worker such a page starts, allow it too.
+// The Dolphin web player is isolated as well, shown in a frame of a GameCube or Wii game's page, and its page may only be
+// shown in a frame of the app's own
 func (s *Server) isolation(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		header := w.Header()
@@ -236,6 +241,13 @@ func (s *Server) isolation(next http.Handler) http.Handler {
 			s.linkedThreadedConsoles[match[1]] || s.linkedThreadedConsoles[match[2]]) {
 			header.Set("Cross-Origin-Embedder-Policy", "require-corp")
 			header.Set("Cross-Origin-Opener-Policy", "same-origin")
+		} else if dolphinPlayerPath.MatchString(r.URL.Path) {
+			header.Set("Cross-Origin-Embedder-Policy", "require-corp")
+			header.Set("Cross-Origin-Opener-Policy", "same-origin")
+			header.Set("Cross-Origin-Resource-Policy", "same-origin")
+			if strings.HasSuffix(r.URL.Path, ".html") {
+				header.Set("Content-Security-Policy", "frame-ancestors 'self'")
+			}
 		} else if strings.HasPrefix(r.URL.Path, "/api/v1/files/") || workerScript.MatchString(r.URL.Path) {
 			header.Set("Cross-Origin-Embedder-Policy", "require-corp")
 		}

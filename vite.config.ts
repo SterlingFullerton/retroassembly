@@ -1,4 +1,5 @@
 import { once } from 'node:events'
+import type { ServerResponse } from 'node:http'
 import net from 'node:net'
 import path from 'node:path'
 import { createConfig } from '@arianrhodsandlot/vite-plus-config'
@@ -11,12 +12,18 @@ import fs from 'fs-extra'
 import { DateTime } from 'luxon'
 import devtoolsJson from 'vite-plugin-devtools-json'
 import { defineConfig, type Plugin, type UserConfig } from 'vite-plus'
+import { readDolphinPlayer } from './scripts/dolphin-player.ts'
 import { logServerInfo } from './scripts/utils.ts'
 import { getDirectories, getSetting } from './src/constants/env.ts'
 import {
   crossOriginIsolationHeaders,
   isSentCrossOriginIsolated,
 } from './src/utils/isomorphic/cross-origin-isolation.ts'
+import {
+  dolphinPlayerFolder,
+  getDolphinPlayerContentType,
+  getDolphinPlayerHeaders,
+} from './src/utils/isomorphic/dolphin-player.ts'
 
 defaults(process.env, {
   RETROASSEMBLY_BUILD_TIME_VITE_BUILD_TIME: DateTime.now().setZone('utc').toISO(),
@@ -118,6 +125,62 @@ function consoleFrame() {
   return plugin
 }
 
+/**
+ * The Dolphin web player's files, from its zip in src/assets/cores: answered by the dev server, and written into the
+ * build, in the folder named after the zip's fingerprint (see utils/isomorphic/dolphin-player.ts), with the headers the
+ * Go server sends them with in production
+ */
+function dolphinPlayer() {
+  let files: ReturnType<typeof readDolphinPlayer> | undefined
+  function load() {
+    files ??= readDolphinPlayer()
+    return files
+  }
+  async function serve(file: string, response: ServerResponse) {
+    const player = await load()
+    const content = player.get(file)
+    if (!content) {
+      response.statusCode = 404
+      response.end()
+      return
+    }
+    response.setHeader('Cache-Control', 'no-cache')
+    response.setHeader('Content-Type', getDolphinPlayerContentType(file))
+    for (const [name, value] of Object.entries(getDolphinPlayerHeaders(file))) {
+      response.setHeader(name, value)
+    }
+    response.end(content)
+  }
+  const plugin: Plugin = {
+    configureServer(server) {
+      server.middlewares.use((request, response, next) => {
+        const pathname = (request.url ?? '').split('?')[0]
+        if (!pathname.startsWith(dolphinPlayerFolder)) {
+          next()
+          return
+        }
+        ;(async () => {
+          try {
+            await serve(pathname.slice(dolphinPlayerFolder.length), response)
+          } catch (error) {
+            next(error)
+          }
+        })()
+      })
+    },
+    async generateBundle() {
+      if (this.environment.name !== 'client') {
+        return
+      }
+      for (const [file, source] of await load()) {
+        this.emitFile({ fileName: `${dolphinPlayerFolder.slice(1)}${file}`, source, type: 'asset' })
+      }
+    },
+    name: 'retroassembly-dolphin-player',
+  }
+  return plugin
+}
+
 function serverInfo() {
   const plugin: Plugin = {
     configureServer(server) {
@@ -147,6 +210,7 @@ export default defineConfig(async (env) => {
     serverInfo(),
     isolation(),
     consoleFrame(),
+    dolphinPlayer(),
   ]
   const config: UserConfig = {
     build: { chunkSizeWarningLimit: 1024 },
@@ -163,8 +227,11 @@ export default defineConfig(async (env) => {
         // The emulators' build folder (scripts/cores): others' sources as they are. Formatted, RetroArch's scripts lost
         // what Emscripten reads in them ({{{ makeSetValue(...) }}} split over lines), and its next build didn't start
         '.cores-build/**',
+        // The Dolphin web player's own module, as its build ships it: a unit test checks it against the player's zip
+        'src/emulator/dolphin/dolphin-embed.js',
       ],
     },
+    lint: { ignorePatterns: ['src/emulator/dolphin/dolphin-embed.js'] },
     plugins: plugins as UserConfig['plugins'],
     server: {
       allowedHosts: true,
