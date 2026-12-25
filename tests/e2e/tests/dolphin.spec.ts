@@ -138,6 +138,16 @@ test(
     await expect(page.locator('.pause-item-resume')).toBeVisible()
     await expect.poll(async () => await sentCommandNames(page)).toContain('pause')
 
+    // Escape on one of the menu's pages goes back to the menu, once, and the game stays paused
+    const menu = page.getByTestId('pause-menu')
+    for (const item of ['Settings', 'Controls', 'Load']) {
+      await menu.getByRole('button', { exact: true, name: item }).click()
+      await expect(page.locator('.pause-item-resume')).toBeHidden()
+      await page.keyboard.press('Escape')
+      await expect(page.locator('.pause-item-resume')).toBeVisible()
+    }
+    expect(await sentCommandNames(page)).not.toContain('resume')
+
     // A snapshot is the player's own, kept with the game's
     const saved = page.waitForResponse(
       (response) => response.request().method() === 'POST' && response.url().endsWith('/api/v1/states'),
@@ -147,8 +157,9 @@ test(
     expect(savedResponse.ok()).toBe(true)
     expect(await sentCommandNames(page)).toContain('saveState')
 
-    // Resume runs it again
-    await page.locator('.pause-item-resume').click()
+    // Escape on the menu itself runs the game again
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.pause-item-resume')).toBeHidden()
     await expect.poll(async () => await sentCommandNames(page)).toContain('resume')
 
     // Exit stops the player and takes its frame away

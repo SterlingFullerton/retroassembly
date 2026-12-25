@@ -92,7 +92,8 @@ export function getDolphinFrameAttributes(origin: string) {
 
 /**
  * The player's frame, over the whole page and out of sight until the game runs: the player loads, and fetches the
- * game, while Start shows how far it's got
+ * game, while Start shows how far it's got. As wide as the window, over the room the page keeps for its scroll bar
+ * (scrollbar-gutter), where the page's red would show beside the game
  */
 export function createDolphinFrame(document: Document) {
   const frame = document.createElement('iframe')
@@ -107,7 +108,7 @@ export function createDolphinFrame(document: Document) {
     opacity: '0',
     pointerEvents: 'none',
     position: 'fixed',
-    width: '100%',
+    width: '100vw',
     zIndex: '2',
   })
   document.body.append(frame)

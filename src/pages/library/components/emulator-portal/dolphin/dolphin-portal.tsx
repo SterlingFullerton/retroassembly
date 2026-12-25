@@ -16,8 +16,11 @@ import { usePlayTime } from '#@/pages/library/hooks/use-play-time.ts'
 import { usePreference } from '#@/pages/library/hooks/use-preference.ts'
 import { useRom } from '#@/pages/library/hooks/use-rom.ts'
 import { getKeyCodeFromName, getKeyNameFromCode } from '#@/pages/library/utils/keyboard.ts'
+import { cancel } from '#@/pages/library/utils/spatial-navigation.ts'
 import { Gamepad } from '#@/utils/client/gamepad.ts'
+import { useBlackBarsWhilePlaying } from '../hooks/use-black-bars-while-playing.ts'
 import { DolphinPauseMenu } from './dolphin-pause-menu.tsx'
+import { DolphinPerfReadout } from './dolphin-perf-readout.tsx'
 import { useDolphinSession } from './dolphin-session-context.ts'
 
 // How often the game's own save is read while playing: it's only uploaded when it changed
@@ -39,12 +42,14 @@ export function DolphinPortal() {
   const { preference } = usePreference()
   const keyboardMapping = useKeyboardMapping()
   const gamepadMapping = useGamepadMapping()
-  const { exit, frame, game, keepGameSave, launched, onHostInput, saveSnapshot } = useDolphinSession()
+  const { exit, frame, game, keepGameSave, launched, onHostInput, saveSnapshot, stats } = useDolphinSession()
   const [visible, setVisible] = useShowGameOverlayContent()
   const opening = useRef(false)
   const lastToggle = useRef(0)
 
   usePlayTime(launched ? rom.id : undefined, () => !visible && game?.getStatus() === 'running')
+  // The page's red, as beside the frame where the page keeps room for its scroll bar, is black while playing
+  useBlackBarsWhilePlaying()
 
   async function show() {
     if (game?.getStatus() !== 'running' || opening.current) {
@@ -88,13 +93,21 @@ export function DolphinPortal() {
     }
   }
 
-  const toggle = useEffectEvent(async () => {
+  // `button`: a controller's press, which may come twice (see togglePauseMs); a key's comes once
+  const toggle = useEffectEvent(async (button = false) => {
     const now = performance.now()
-    if (now - lastToggle.current < togglePauseMs) {
+    if (button && now - lastToggle.current < togglePauseMs) {
       return
     }
-    lastToggle.current = now
-    await (visible ? hide() : show())
+    if (button) {
+      lastToggle.current = now
+    }
+    // With the menu open, the pause key goes back as Back does: from a page to the menu, and from the menu to the game
+    if (visible) {
+      cancel()
+      return
+    }
+    await show()
   })
 
   // The pause key and buttons while the frame has the focus, as the game runs: the frame sends them here, and the game
@@ -109,9 +122,9 @@ export function DolphinPortal() {
     const buttons: DolphinHostButton | undefined = pauseButtonsKey ? JSON.parse(pauseButtonsKey) : undefined
     // oxlint-disable-next-line typescript/no-floating-promises -- setHostInput answers for its own failures
     attemptAsync(() => game.setHostInput(getDolphinHostInput({ buttons, keyCode: pauseKey })))
-    return onHostInput(() => {
+    return onHostInput((input) => {
       // oxlint-disable-next-line typescript/no-floating-promises -- it answers for its own failures
-      toggle()
+      toggle('button' in input)
     })
   }, [game, onHostInput, pauseButtonsKey, pauseKey])
 
@@ -124,6 +137,8 @@ export function DolphinPortal() {
     function handleKeydown(event: KeyboardEvent) {
       if (getKeyNameFromCode(event.code) === keyboardMapping.$pause) {
         event.preventDefault()
+        // Not also taken for Back by the page's own keys, which would go back twice
+        event.stopPropagation()
         // oxlint-disable-next-line typescript/no-floating-promises -- it answers for its own failures
         toggle()
       }
@@ -151,7 +166,7 @@ export function DolphinPortal() {
     }
     const expected = gamepadMapping.$pause.split(/\s+\+\s/u).map((name) => buttonNameMap[name])
     if (expected.every((code) => buttons[code]?.pressed)) {
-      await toggle()
+      await toggle(true)
     }
   })
   useEffect(() => Gamepad.onPress(handleGamepadPress), [])
@@ -247,16 +262,19 @@ export function DolphinPortal() {
         {visible ? (
           <DolphinPauseMenu onClose={hide} onExit={leave} onSave={saveFromMenu} />
         ) : (
-          <button
-            aria-label={t('emulator.pause')}
-            className='absolute top-3 left-3 flex size-10 items-center justify-center rounded-full bg-black/40 opacity-40 transition-opacity hover:opacity-100 focus:opacity-100'
-            data-testid='dolphin-menu'
-            onClick={show}
-            title={t('emulator.pause')}
-            type='button'
-          >
-            <span className='icon-[mdi--menu] size-6' />
-          </button>
+          <>
+            <DolphinPerfReadout stats={stats} />
+            <button
+              aria-label={t('emulator.pause')}
+              className='absolute top-3 left-3 flex size-10 items-center justify-center rounded-full bg-black/40 opacity-40 transition-opacity hover:opacity-100 focus:opacity-100'
+              data-testid='dolphin-menu'
+              onClick={show}
+              title={t('emulator.pause')}
+              type='button'
+            >
+              <span className='icon-[mdi--menu] size-6' />
+            </button>
+          </>
         )}
       </div>
     </RadixThemePortal>
