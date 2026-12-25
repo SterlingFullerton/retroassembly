@@ -23,7 +23,7 @@ export const shadersRepository = {
  * the port it was built from
  */
 export const dolphinPlayer = {
-  commit: '1bcde1dcda28ffc1f9bc434c503434cf921baf15',
+  commit: 'ef0390390439486ef73337f25e781cd5dfc7d711',
   repository: 'cwmagnus/dolphin',
-  sha256: '6d1b7cf33bc2dfb56e33d09a91436758891e18f053d89163d327a5b0eb25178b',
+  sha256: 'e1fed4d00bf69bfe88e6752cbd2eec7e90319abc80605aacdabf37eef7f4df66',
 }
