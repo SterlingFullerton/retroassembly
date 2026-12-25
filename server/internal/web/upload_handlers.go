@@ -409,6 +409,8 @@ func (s *Server) addRom(ctx context.Context, scope library.Scope, file *upload, 
 	add("user_id", scope.LibraryOwnerID)
 
 	rom, replaced, err := library.SaveUploadedRom(ctx, scope, platform, file.fileName, fields)
+	// Its console shows at once, for a console's first game
+	s.preference.ForgetLibraryPlatforms(scope.LibraryOwnerID)
 	if err != nil && moved != "" {
 		// Not added: the file goes back where it came from, as a file that can't be added is left where it is, rather
 		// than staying among the games with no game that uses it. Done before the lock is let go, so nothing else has

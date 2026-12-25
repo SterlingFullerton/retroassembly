@@ -163,6 +163,14 @@ func (s *Settings) Resolve(user Object) Object {
 // Asked on every request, so kept for a short while; a console that gets its first games shows up within a minute
 const libraryPlatformsMaxAge = time.Minute
 
+// ForgetLibraryPlatforms has the consoles with games in a library looked up again at the next request: called once
+// games are added to it or removed from it, so a console's first game shows at once rather than up to a minute later
+func (s *Settings) ForgetLibraryPlatforms(libraryOwnerID string) {
+	s.mutex.Lock()
+	delete(s.cache, libraryOwnerID)
+	s.mutex.Unlock()
+}
+
 // libraryPlatforms are the consoles that have games in a library, in the app's usual order
 func (s *Settings) libraryPlatforms(ctx context.Context, database *sql.DB, libraryOwnerID string) ([]string, error) {
 	s.mutex.Lock()
