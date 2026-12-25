@@ -14,6 +14,7 @@ import { UpdateButton } from '../update-button.tsx'
 import { BIOSOptions } from './bios-options.tsx'
 import { ConsoleControls } from './console-controls.tsx'
 import { CoreOptions } from './core-options.tsx'
+import { DolphinStoredGames } from './dolphin-stored-games.tsx'
 import { PlatformShaderSettings } from './platform-shader-settings.tsx'
 import { RewindSettings } from './rewind-settings.tsx'
 
@@ -124,6 +125,8 @@ export function ConsoleSettings({ platform }: Readonly<{ platform: PlatformName 
           <DeviceSpeed platform={platform} />
         </div>
       ) : null}
+
+      {frame ? <DolphinStoredGames /> : null}
 
       <BIOSOptions platform={platform} />
     </div>

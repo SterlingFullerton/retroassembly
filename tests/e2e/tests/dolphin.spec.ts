@@ -11,14 +11,20 @@ const test = mergeTests(pagesTest, userTest)
 // emulator runs. What's checked is the app's side: the frame, what it's told, and the menu's commands
 const gameFile = path.join('tests', 'e2e', 'fixtures', 'files', 'roms', 'gc', 'dolphin-test.iso')
 
-// Every command the stand-in is sent, kept on the game's page, which outlives the frame
+// Every command the stand-in is sent, kept on the game's page, which outlives the frame. It keeps two discs, as the
+// console's settings list them. \`sendEvent\` has it send the page an event, as the player would
 const standInPlayer = `<!doctype html>
 <script>
   let host = null
   const commands = (parent.dolphinCommands ??= [])
+  const games = [
+    { name: 'Kept Game (USA) ~k1.rvz', size: 1500000000, stored: 1766000000000 },
+    { name: 'Other Game ~k2.iso', size: 1400000000, stored: 1766000000000 },
+  ]
   function post(message, transfer = []) {
     parent.postMessage({ source: 'dolphin', ...message }, host, transfer)
   }
+  globalThis.sendEvent = (event, detail = {}) => post({ event, ...detail })
   async function picture() {
     const canvas = new OffscreenCanvas(4, 3)
     const blob = await canvas.convertToBlob({ type: 'image/png' })
@@ -28,9 +34,9 @@ const standInPlayer = `<!doctype html>
     const { args, command, id, target } = event.data ?? {}
     if (target !== 'dolphin' || event.source !== parent) return
     host ??= event.origin
-    commands.push({ args: command === 'start' ? args : undefined, command })
+    commands.push({ args: command === 'start' || command === 'setHostInput' || command === 'removeGame' ? args : undefined, command })
     const reply = (value, transfer) => post({ id, ok: true, reply: true, value }, transfer)
-    if (command === 'hello') reply({ finished: false, protocol: 1, ready: true, running: false, unsupported: [] })
+    if (command === 'hello') reply({ finished: false, protocol: 2, ready: true, running: false, unsupported: [] })
     else if (command === 'start') {
       reply('starting')
       setTimeout(() => post({ event: 'running', gameId: 'GTST01' }), 50)
@@ -41,7 +47,12 @@ const standInPlayer = `<!doctype html>
       const data = await picture()
       reply({ data }, [data])
     } else if (command === 'getSaves') reply({ files: [], gameId: 'GTST01' })
-    else reply(command)
+    else if (command === 'listGames') reply({ games, quota: 100000000000, usage: 2900000000 })
+    else if (command === 'removeGame') {
+      const index = games.findIndex(({ name }) => name === args.name)
+      if (index !== -1) games.splice(index, 1)
+      reply(index !== -1)
+    } else reply(command)
   })
 </script>`
 
@@ -110,8 +121,20 @@ test(
     expect(new URL(start?.args.game.url).pathname).toMatch(/^\/api\/v1\/files\//u)
     expect(start?.args.settings.speedLimit).toBe(true)
 
-    // The menu pauses the game, after a picture of it for a snapshot
-    await page.getByTestId('dolphin-menu').click()
+    // The pause key and buttons are the page's, not the game's: the frame sends their presses
+    await expect
+      .poll(async () => {
+        const sentNow = await sentCommands(page)
+        return sentNow.find(({ command }) => command === 'setHostInput')
+      })
+      .toBeTruthy()
+    const sentSoFar = await sentCommands(page)
+    const setHostInput = sentSoFar.find(({ command }) => command === 'setHostInput')
+    expect(setHostInput?.args).toEqual({ buttons: [[4, 5]], keys: ['Escape'] })
+
+    // A press of the pause key in the frame opens the menu, which pauses the game
+    const player = page.frames().find((each) => each.url().includes('/dolphin/'))
+    await player?.evaluate(() => Reflect.get(globalThis, 'sendEvent')('input', { key: 'Escape' }))
     await expect(page.locator('.pause-item-resume')).toBeVisible()
     await expect.poll(async () => await sentCommandNames(page)).toContain('pause')
 
@@ -136,3 +159,34 @@ test(
     expect(await sentCommandNames(page)).toContain('stop')
   },
 )
+
+test('lists and removes the GameCube and Wii discs kept in the browser', async ({ page, pages: { login }, user }) => {
+  await page.route('**/dolphin/*/index.html*', async (route) => {
+    await route.fulfill({
+      body: standInPlayer,
+      contentType: 'text/html',
+      headers: {
+        'Cross-Origin-Embedder-Policy': 'require-corp',
+        'Cross-Origin-Opener-Policy': 'same-origin',
+        'Cross-Origin-Resource-Policy': 'same-origin',
+      },
+    })
+  })
+  await login.login(user)
+  // The GameCube among this account's consoles, for its settings to be shown
+  const chosen = await page.request.post('/api/v1/preference', { data: { ui: { platforms: ['gc', 'wii'] } } })
+  expect(chosen.ok()).toBe(true)
+  await page.goto('library/settings/consoles/gc', { waitUntil: 'load' })
+
+  const stored = page.getByTestId('dolphin-stored-games')
+  await stored.getByRole('button', { name: 'Show' }).click()
+  await expect(stored.getByText('Kept Game (USA)')).toBeVisible()
+  await expect(stored.getByText('Other Game')).toBeVisible()
+
+  await stored.getByRole('listitem').filter({ hasText: 'Other Game' }).getByRole('button', { name: 'Delete' }).click()
+  await expect(stored.getByText('Other Game')).toHaveCount(0)
+  await expect(stored.getByText('Kept Game (USA)')).toBeVisible()
+  const sentToStorage = await sentCommands(page)
+  const removed = sentToStorage.find(({ command }) => command === 'removeGame')
+  expect(removed?.args).toEqual({ name: 'Other Game ~k2.iso' })
+})
