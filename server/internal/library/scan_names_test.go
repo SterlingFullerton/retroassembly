@@ -7,7 +7,8 @@ import (
 var scanConsoles = map[string][]string{
 	"gb": {".gb", ".zip"}, "gba": {".gba", ".zip"}, "gbc": {".gb", ".gbc", ".zip"}, "nes": {".nes", ".zip"},
 	"psp": {".iso", ".cso"}, "psx": {".chd"}, "snes": {".sfc", ".smc", ".zip"}, "genesis": {".md", ".zip"},
-	"megadrive": {".md", ".zip"},
+	"megadrive": {".md", ".zip"}, "gc": {".iso", ".rvz", ".gcz", ".ciso"},
+	"wii": {".iso", ".rvz", ".gcz", ".wbfs", ".ciso"},
 }
 
 func knownScanConsole(name string) bool {
@@ -24,6 +25,13 @@ func TestScanFile(t *testing.T) {
 		"PlayStation/Quest (Disc 1).chd":                           {Platform: "psx"},
 		"Sega Genesis/Quest.md":                                    {Platform: "genesis"},
 		"Mega Drive/Quest.md":                                      {Platform: "megadrive"},
+		"GameCube/Quest (USA).rvz":                                 {Platform: "gc"},
+		"Nintendo - GameCube/Quest.iso":                            {Platform: "gc"},
+		"Nintendo Wii/Quest.wbfs":                                  {Platform: "wii"},
+		"wii/Quest.rvz":                                            {Platform: "wii"},
+		// Only the Wii's games come as .wbfs; a disc of either console's needs its folder
+		"misc/Quest.wbfs": {Platform: "wii"},
+		"misc/Quest.rvz":  {},
 		// The nearest folder with a console's name
 		"snes/hacks/nes/Quest.nes": {Platform: "nes"},
 		// No console's folder: the one console with the extension, and none when more than one has it

@@ -24,6 +24,7 @@ var consoleFolderNames = map[string][]string{
 	"gb":              {"gameboy"},
 	"gba":             {"gameboyadvance"},
 	"gbc":             {"gameboycolor"},
+	"gc":              {"gamecube", "ngc", "gcn", "dolphin"},
 	"genesis":         {"genesis", "segagenesis", "md"},
 	"megadrive":       {"megadrive", "segamegadrive"},
 	"n64":             {"nintendo64", "n64"},
@@ -42,6 +43,7 @@ var consoleFolderNames = map[string][]string{
 	"snes":            {"snes", "supernintendo", "supernintendoentertainmentsystem", "supernes"},
 	"vb":              {"vb", "virtualboy"},
 	"videopac":        {"videopac", "philipsvideopac"},
+	"wii":             {"wii", "nintendowii", "revolution"},
 	"wonderswan":      {"wonderswan", "ws"},
 	"wonderswancolor": {"wonderswancolor", "wsc"},
 }
